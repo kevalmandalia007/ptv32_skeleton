@@ -99,6 +99,10 @@
   "//": "Magic sees stripes over the macro's Metal4 obstruction (LEF abstract) as illegal overlaps.",
   "ERROR_ON_ILLEGAL_OVERLAPS": 0,
 
+  "//": "No signal wires on Metal4 over the SRAMs: 64 of the last 66 violations of the 24 Dec routing trial were there",
+  "//": "(shorts to the macro power columns). The SRAM signal pins are on Metal2, so access is not affected.",
+  "ROUTING_OBSTRUCTIONS": [["Metal4", 273.12, 3.78, 509.92, 68.14], ["Metal4", 273.12, 638.82, 509.92, 703.18], ["Metal4", 677.76, 3.78, 914.56, 68.14], ["Metal4", 677.76, 638.82, 914.56, 703.18], ["Metal4", 1082.4, 3.78, 1319.2, 68.14], ["Metal4", 1082.4, 638.82, 1319.2, 703.18], ["Metal4", 1352.16, 3.78, 1588.96, 68.14], ["Metal4", 1352.16, 638.82, 1588.96, 703.18]],
+
   "//": "PDN stripes matched to the macro Metal4 power columns (11.24 um pitch; VPWR->VGND 5.62 um).",
   "//": "PDN stripes matched to the macro columns (see PDN_VPITCH below): VPWR->VGND 5.62 um, first VPWR at 9.03 um.",
   "PDN_VSPACING": 3.52,
