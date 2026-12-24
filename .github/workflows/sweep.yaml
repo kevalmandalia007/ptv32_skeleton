@@ -12,12 +12,18 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - {id: f7-adj05, a: '7 GRT_ADJUSTMENT=0.05'}
-          - {id: f7-adj12, a: '7 GRT_ADJUSTMENT=0.12'}
-          - {id: f7-adj10-d50, a: '7 GRT_ADJUSTMENT=0.1 PL_TARGET_DENSITY_PCT=50'}
-          - {id: f14-adj15, a: '14 GRT_ADJUSTMENT=0.15'}
-          - {id: f0-adj15, a: '0 GRT_ADJUSTMENT=0.15'}
-          - {id: f0-adj05, a: '0 GRT_ADJUSTMENT=0.05'}
+          - id: f7-slow-td
+            a: |-
+              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' PL_RESIZER_HOLD_SLACK_MARGIN=0.3
+          - id: f7-all-td-adj05
+            a: |-
+              7 GRT_ADJUSTMENT=0.05
+          - id: f0-all-td
+            a: |-
+              0
+          - id: f7-all-td-s1
+            a: |-
+              7 PL_RESIZER_SETUP_SLACK_MARGIN=0.8
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
