@@ -12,14 +12,12 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - {id: f0-block,         a: '0 RUN_ANTENNA_REPAIR=false'}
-          - {id: f0-open,          a: '0 RUN_ANTENNA_REPAIR=false NOBLOCK=1'}
-          - {id: f7-block-diodes,  a: '7'}
-          - {id: f7-block,         a: '7 RUN_ANTENNA_REPAIR=false'}
-          - {id: f7-open,          a: '7 RUN_ANTENNA_REPAIR=false NOBLOCK=1'}
-          - {id: f7-open-d52,      a: '7 RUN_ANTENNA_REPAIR=false NOBLOCK=1 PL_TARGET_DENSITY_PCT=52'}
-          - {id: f7-open-halo20,   a: '7 RUN_ANTENNA_REPAIR=false NOBLOCK=1 FP_MACRO_VERTICAL_HALO=20'}
-          - {id: f14-open,         a: '14 RUN_ANTENNA_REPAIR=false NOBLOCK=1'}
+          - {id: f0-seal,          a: '0 SEAL=234'}
+          - {id: f7-seal,          a: '7 SEAL=234'}
+          - {id: f14-seal,         a: '14 SEAL=234'}
+          - {id: f7-seal34,        a: '7 SEAL=34'}
+          - {id: f7-seal-d54,      a: '7 SEAL=234 PL_TARGET_DENSITY_PCT=54'}
+          - {id: f7-seal-d66,      a: '7 SEAL=234 PL_TARGET_DENSITY_PCT=66'}
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
@@ -30,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: '3.11'}
       - run: pip install -r tt/requirements.txt librelane==3.1.0rc1
-      - run: python3 scripts/variant.py ${{ matrix.v.a }} DRT_OPT_ITERS=14 DRT_ANTENNA_REPAIR_ITERS=0
+      - run: python3 scripts/variant.py ${{ matrix.v.a }} DRT_OPT_ITERS=30 DRT_ANTENNA_REPAIR_ITERS=1
       - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
       - name: Harden
         run: ./tt/tt_tool.py --harden --pdk $PDK
