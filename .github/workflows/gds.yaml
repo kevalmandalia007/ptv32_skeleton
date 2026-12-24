@@ -18,6 +18,12 @@ jobs:
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
 
+      - name: Graded report
+        if: always()
+        run: |
+          ./scripts/congestion.sh
+          python3 scripts/report.py runs/wokwi || true
+
   precheck:
     needs: gds
     runs-on: ubuntu-26.04

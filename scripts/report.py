@@ -103,5 +103,18 @@ if ir:
 else:
     print("  irdrop.rpt not found"); worst = max(worst, 1)
 
+# Worst setup path of the worst corner (post-route STA), for reading in the CI log
+rpts = glob.glob(os.path.join(run, "*-openroad-stapostpnr", "*", "max.rpt"))
+slow = [r for r in rpts if "slow" in r] or rpts
+if slow:
+    lines = open(sorted(slow)[0], errors="ignore").read().splitlines()
+    i = next((k for k, l in enumerate(lines) if l.startswith("Startpoint")), None)
+    if i is not None:
+        print(f"\nWorst setup path: {sorted(slow)[0]}")
+        for l in lines[i:i + 140]:
+            print("  " + l[:130])
+            if "slack" in l:
+                break
+
 print("\nOVERALL:", ["PASS", "CHECK (read the lines marked CHECK)", "FAIL"][worst])
 sys.exit(1 if worst == 2 else 0)
