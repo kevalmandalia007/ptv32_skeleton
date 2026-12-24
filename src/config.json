@@ -137,6 +137,11 @@
 
   "GRT_ALLOW_CONGESTION": 1,
 
+  "//": "Reserve kept back by the global router (default 0.3). At 0.3 the Metal3 budget overflows by 7,000-10,000 and the",
+  "//": "excess is dumped over the SRAMs, where nothing fits: detailed routing never converges. At 0.1 the overflow is 0 for",
+  "//": "every design size tried (36k-49k instances, 25 Dec). Rule: only start detailed routing when the overflow is about 0-50.",
+  "GRT_ADJUSTMENT": 0.1,
+
   "IO_PIN_H_LENGTH": 2,
   "IO_PIN_V_LENGTH": 2,
 

@@ -8,7 +8,7 @@
  * Host frame (48 bits, MSB first, CS low): [47:44] cmd, [43:42] engine, [41:32] addr, [31:0] data.
  */
 `default_nettype none
-module tt_um_ptv32_skeleton #(parameter FILL = 7) (
+module tt_um_ptv32_skeleton #(parameter FILL = 7, TXA = 1, RXA = 1) (
     input  wire [7:0] ui_in, output wire [7:0] uo_out,
     input  wire [7:0] uio_in, output wire [7:0] uio_out, output wire [7:0] uio_oe,
     input  wire ena, input wire clk, input wire rst_n);
@@ -30,8 +30,16 @@ module tt_um_ptv32_skeleton #(parameter FILL = 7) (
       sh <= {sh[46:0], mosi}; nbit <= nbit + 1; miso_sh <= {miso_sh[30:0], 1'b0};
       if (nbit == 6'd47) begin {cmd, heng, haddr, hdata} <= {sh[46:0], mosi}; hstrobe <= 1'b1; nbit <= 0; end
     end
-    if (hstrobe && cmd == 4'd3) miso_sh <= rxq[heng];   // RX read: load the reply (single driver of miso_sh)
+    if (hstrobe && cmd == 4'd3) miso_sh <= rword;
+    // engine link: a routed word borrows the host data register, so the chip keeps ONE 32-bit broadcast bus
+    rdst_q <= rst_n ? rdst : 4'd0;
+    if (rgo) hdata <= rword;
   end
+  wire host_load = !cs && sck && !sck_d && nbit == 6'd47, host_rd = hstrobe && cmd == 4'd3;
+  wire [19:0] tags; wire [3:0] room, rdst; reg [3:0] rdst_q; wire [1:0] rsrc; wire rgo;
+  wire [31:0] rword = rxq[host_rd ? heng : rsrc];
+  ptv_link u_link(.clk(clk), .rst_n(rst_n), .tags(tags), .room(room), .hold(host_load | host_rd), .src(rsrc), .go(rgo), .dst(rdst));
+  genvar q; generate for (q = 0; q < 4; q = q + 1) begin : lv assign room[q] = (txl[q] + {2'd0, rdst_q[q]}) < (3'd1 << TXA); end endgenerate
   reg [3:0] run; reg [47:0] owner;  // 2 bits per pad: owner engine
   reg [23:0] od, own_en; reg [1:0] irq_src_sel;
 
@@ -73,12 +81,13 @@ module tt_um_ptv32_skeleton #(parameter FILL = 7) (
     reg pc6;  // which pair the fetched word came from (registered with the fetch address)
     always @(posedge clk) pc6 <= ldst[e] ? la[e][6] : faddr[e][6];
     assign ins[e] = pc6 ? nb_w : own_w;
-    ptv_engine_skel u (
+    ptv_engine_skel #(.TXA(TXA), .RXA(RXA)) u (
       .clk(clk), .rst_n(rst_n), .run(run[e]), .ins(ins[e]), .fetch_addr(faddr[e]),
       .ldst(ldst[e]), .st(st[e]), .ldst_addr(la[e]), .st_data(sd[e]), .ld_data(ins[e]),
       .pads(sync2), .pin_val(pv[e]), .pin_dir(pd[e]),
       .cfg_we(hstrobe && cmd == 4'd1 && heng == e), .cfg_a(haddr[3:0]), .cfg_d(hdata),
-      .tx_we(hstrobe && cmd == 4'd2 && heng == e), .tx_d(hdata), .rx_re(hstrobe && cmd == 4'd3 && heng == e), .rx_q(rxq[e]),
+      .tx_we((hstrobe && cmd == 4'd2 && heng == e) | rdst_q[e]), .tx_d(hdata), .rx_re(host_rd && heng == e), .rx_q(rxq[e]),
+      .rx_tag(tags[5*e +: 5]), .rx_served(rsrc == e ? rdst : 4'd0),
       .tx_lvl(txl[e]), .rx_lvl(rxl[e]), .tb(tb), .flags(flags), .flag_set(fs[e]), .flag_clr(fc[e]), .irq(irqe[e]),
       .crc_val(catt[0] == e ? crcv0 : crcv1), .crc_bit(crcb[e]), .crc_en(crce[e]));
   end endgenerate

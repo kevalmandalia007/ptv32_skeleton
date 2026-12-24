@@ -2,6 +2,7 @@ name: sweep
 # Same flow as gds.yaml (tt-gds-action@ttihp27a) at other design sizes. One job per FILL value.
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -11,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fill: [0, 14]
+        fill: [14, 28]
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
@@ -36,7 +37,7 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo "## FILL=${{ matrix.fill }}"; echo '```'; ./scripts/congestion.sh; python3 scripts/report.py runs/wokwi || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "## FILL=${{ matrix.fill }}"; echo '```'; ./scripts/congestion.sh; python3 scripts/drcmap.py runs/wokwi/*-openroad-detailedrouting/*.drc || true; python3 scripts/report.py runs/wokwi || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
