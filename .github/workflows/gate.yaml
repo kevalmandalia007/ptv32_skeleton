@@ -12,36 +12,38 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - id: base
+          - id: a0-s
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 
-          - id: area2-slow
+              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
+          - id: a0-s-m1
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="AREA 2"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
-          - id: delay0-slow
+              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C"]' PL_RESIZER_SETUP_SLACK_MARGIN=1.0
+          - id: a0-s-td
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 0"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
-          - id: delay1-slow
+              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C"]' PL_TIMING_DRIVEN=true
+          - id: a2-s
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 1"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
-          - id: delay2-slow
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="AREA 2"' 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
+          - id: d1-s
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 2"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
-          - id: delay4-slow
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 1"' 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
+          - id: d3-s
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 4"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
-          - id: area0-slow
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 3"' 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
+          - id: d4-s-nr
+            to: OpenROAD.STAMidPNR-3
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
-          - id: area0-slow-td
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 4"' PL_ROUTABILITY_DRIVEN=false 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
+          - id: a0-all
+            to: OpenROAD.GlobalRouting
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' PL_TIMING_DRIVEN=true
-          - id: delay1-slow-td
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 1"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' PL_TIMING_DRIVEN=true
-          - id: delay4-slow-td
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 4"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' PL_TIMING_DRIVEN=true
+              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' NOMIDSTA=1
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
@@ -56,8 +58,8 @@ jobs:
       - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
       - name: Stop after global routing
         run: |
-          sed -i -E 's#(--force-run-dir runs/wokwi)( \{arg_progress\})#\1 --to OpenROAD.STAMidPNR-3\2#' tt/project.py
-          grep -n "to OpenROAD.STAMidPNR-3" tt/project.py
+          sed -i -E 's#(--force-run-dir runs/wokwi)( \{arg_progress\})#\1 --to ${{ matrix.v.to }}\2#' tt/project.py
+          grep -n "to ${{ matrix.v.to }}" tt/project.py
       - run: ./tt/tt_tool.py --harden --pdk $PDK || true
       - name: Verdict
         if: always()
