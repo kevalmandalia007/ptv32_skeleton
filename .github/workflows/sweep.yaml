@@ -12,12 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - {id: f0-seal,          a: '0 SEAL=234'}
-          - {id: f7-seal,          a: '7 SEAL=234'}
-          - {id: f14-seal,         a: '14 SEAL=234'}
-          - {id: f7-seal34,        a: '7 SEAL=34'}
-          - {id: f7-seal-d54,      a: '7 SEAL=234 PL_TARGET_DENSITY_PCT=54'}
-          - {id: f7-seal-d66,      a: '7 SEAL=234 PL_TARGET_DENSITY_PCT=66'}
+          - {id: f0-adj20, a: '0 GRT_ADJUSTMENT=0.2'}
+          - {id: f0-adj10, a: '0 GRT_ADJUSTMENT=0.1'}
+          - {id: f7-adj25, a: '7 GRT_ADJUSTMENT=0.25'}
+          - {id: f7-adj20, a: '7 GRT_ADJUSTMENT=0.2'}
+          - {id: f7-adj15, a: '7 GRT_ADJUSTMENT=0.15'}
+          - {id: f7-adj10, a: '7 GRT_ADJUSTMENT=0.1'}
+          - {id: f7-adj15-seal, a: '7 GRT_ADJUSTMENT=0.15 SEAL=234'}
+          - {id: f14-adj15, a: '14 GRT_ADJUSTMENT=0.15'}
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
@@ -36,5 +38,6 @@ jobs:
         if: always()
         run: |
           ./scripts/congestion.sh
+          python3 scripts/guidestat.py runs/wokwi/*-openroad-globalrouting/after_grt.guide || true
           python3 scripts/drcmap.py runs/wokwi/*-openroad-detailedrouting/*.drc || true
           python3 scripts/report.py runs/wokwi || true
