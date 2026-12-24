@@ -12,38 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - id: a0-s
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
-          - id: a0-s-m1
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C"]' PL_RESIZER_SETUP_SLACK_MARGIN=1.0
-          - id: a0-s-td
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C"]' PL_TIMING_DRIVEN=true
-          - id: a2-s
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="AREA 2"' 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
-          - id: d1-s
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 1"' 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
-          - id: d3-s
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 3"' 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
-          - id: d4-s-nr
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 4"' PL_ROUTABILITY_DRIVEN=false 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
-          - id: a0-all
+          - id: all-td
             to: OpenROAD.GlobalRouting
             a: |-
-              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' NOMIDSTA=1
+              7 
+          - id: all-td-s1
+            to: OpenROAD.GlobalRouting
+            a: |-
+              7 PL_RESIZER_SETUP_SLACK_MARGIN=0.8
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
