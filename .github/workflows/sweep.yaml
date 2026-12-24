@@ -1,48 +1,42 @@
-name: sweep
-# Same flow as gds.yaml (tt-gds-action@ttihp27a) at other design sizes. One job per FILL value.
+name: routing-lab
+# Short, instrumented routing experiments (branch routing-lab only): stop detailed routing early and print WHERE the clashes are.
 on:
   push:
-  workflow_dispatch:
-
+    branches: [routing-lab]
 jobs:
-  harden:
+  route:
+    name: ${{ matrix.v.id }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 350
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
-        fill: [0, 14]
+        v:
+          - {id: f0-block,         a: '0 RUN_ANTENNA_REPAIR=false'}
+          - {id: f0-open,          a: '0 RUN_ANTENNA_REPAIR=false NOBLOCK=1'}
+          - {id: f7-block-diodes,  a: '7'}
+          - {id: f7-block,         a: '7 RUN_ANTENNA_REPAIR=false'}
+          - {id: f7-open,          a: '7 RUN_ANTENNA_REPAIR=false NOBLOCK=1'}
+          - {id: f7-open-d52,      a: '7 RUN_ANTENNA_REPAIR=false NOBLOCK=1 PL_TARGET_DENSITY_PCT=52'}
+          - {id: f7-open-halo20,   a: '7 RUN_ANTENNA_REPAIR=false NOBLOCK=1 FP_MACRO_VERTICAL_HALO=20'}
+          - {id: f14-open,         a: '14 RUN_ANTENNA_REPAIR=false NOBLOCK=1'}
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with:
-          repository: TinyTapeout/tt-support-tools
-          ref: main
-          path: tt
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
       - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
+        with: {python-version: '3.11'}
       - run: pip install -r tt/requirements.txt librelane==3.1.0rc1
-      - name: Set design size
-        run: |
-          sed -i -E "s/(parameter FILL = )[0-9]+/\\1${{ matrix.fill }}/" src/project.v
-          grep "parameter FILL = ${{ matrix.fill }})" src/project.v
+      - run: python3 scripts/variant.py ${{ matrix.v.a }} DRT_OPT_ITERS=14 DRT_ANTENNA_REPAIR_ITERS=0
       - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
       - name: Harden
         run: ./tt/tt_tool.py --harden --pdk $PDK
-      - name: Summary
+      - name: Where are the clashes
         if: always()
         run: |
-          { echo "## FILL=${{ matrix.fill }}"; echo '```'; ./scripts/congestion.sh; python3 scripts/report.py runs/wokwi || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: logs_fill${{ matrix.fill }}
-          path: |
-            runs/wokwi/**/*.log
-            runs/wokwi/**/*.rpt
-            runs/wokwi/**/*.json
-            runs/wokwi/final/gds/
+          ./scripts/congestion.sh
+          python3 scripts/drcmap.py runs/wokwi/*-openroad-detailedrouting/*.drc || true
+          python3 scripts/report.py runs/wokwi || true

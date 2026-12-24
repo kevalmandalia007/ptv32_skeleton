@@ -22,6 +22,7 @@ project:
     - "ptv_dp.v"
     - "ptv_comb.v"
     - "ptv_filler.v"
+    - "ptv_link.v"
     - "sram_bb.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
