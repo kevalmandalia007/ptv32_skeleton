@@ -30,7 +30,7 @@ jobs:
       - name: Set design size
         run: |
           sed -i -E "s/(parameter FILL = )[0-9]+/\\1${{ matrix.fill }}/" src/project.v
-          grep "parameter FILL = ${{ matrix.fill }})" src/project.v
+          grep "parameter FILL = ${{ matrix.fill }}" src/project.v
       - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
       - name: Harden
         run: ./tt/tt_tool.py --harden --pdk $PDK
