@@ -1,0 +1,56 @@
+name: routing-gate
+# 10-15 minute check: place, global-route, print the overflow. Detailed routing only makes sense when overflow is about 0-50.
+on:
+  push:
+    branches: [routing-gate]
+jobs:
+  gate:
+    name: ${{ matrix.v.id }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        v:
+          - {id: f0-adj10, a: '0 GRT_ADJUSTMENT=0.1'}
+          - {id: f0-adj20, a: '0 GRT_ADJUSTMENT=0.2'}
+          - {id: f7-adj05, a: '7 GRT_ADJUSTMENT=0.05'}
+          - {id: f7-adj10, a: '7 GRT_ADJUSTMENT=0.1'}
+          - {id: f7-adj15, a: '7 GRT_ADJUSTMENT=0.15'}
+          - {id: f7-adj20, a: '7 GRT_ADJUSTMENT=0.2'}
+          - {id: f14-adj05, a: '14 GRT_ADJUSTMENT=0.05'}
+          - {id: f14-adj10, a: '14 GRT_ADJUSTMENT=0.1'}
+          - {id: f14-adj15, a: '14 GRT_ADJUSTMENT=0.15'}
+          - {id: f21-adj05, a: '21 GRT_ADJUSTMENT=0.05'}
+          - {id: f21-adj10, a: '21 GRT_ADJUSTMENT=0.1'}
+          - {id: f28-adj05, a: '28 GRT_ADJUSTMENT=0.05'}
+          - {id: f28-adj10, a: '28 GRT_ADJUSTMENT=0.1'}
+          - {id: f14-adj10-d50, a: '14 GRT_ADJUSTMENT=0.1 PL_TARGET_DENSITY_PCT=50'}
+    env:
+      PDK: ihp-sg13cmos5l
+      PDK_ROOT: /home/runner/pdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: pip install -r tt/requirements.txt librelane==3.1.0rc1
+      - run: python3 scripts/variant.py ${{ matrix.v.a }}
+      - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
+      - name: Stop after global routing
+        run: |
+          sed -i -E 's#(--force-run-dir runs/wokwi)( \{arg_progress\})#\1 --to OpenROAD.GlobalRouting\2#' tt/project.py
+          grep -n "to OpenROAD.GlobalRouting" tt/project.py
+      - run: ./tt/tt_tool.py --harden --pdk $PDK || true
+      - name: Verdict
+        if: always()
+        run: |
+          ./scripts/congestion.sh
+          python3 scripts/guidestat.py runs/wokwi/*-openroad-globalrouting/after_grt.guide || true
+          python3 - <<'P'
+          import glob,json
+          for f in sorted(glob.glob("runs/wokwi/*/state_out.json"))[-1:]:
+              m=json.load(open(f))["metrics"]
+              print({k:v for k,v in m.items() if k in ("design__instance__count","design__instance__area__stdcell","design__instance__utilization__stdcell","timing__setup__ws","timing__hold__ws","route__wirelength__estimated")})
+          P
