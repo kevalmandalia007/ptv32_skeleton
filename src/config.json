@@ -61,7 +61,7 @@
         "sram_e3_hi": { "location": [1352.16, 638.82], "orientation": "N" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
-      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
+      "lef": ["dir::lef/RM_IHPSG13_1P_64x16_c2.lef"],
       "lib": {
         "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"],
         "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"],
@@ -136,6 +136,11 @@
   "FP_SIZING": "absolute",
 
   "GRT_ALLOW_CONGESTION": 1,
+
+  "//": "Reserve kept back by the global router (default 0.3). At 0.3 the Metal3 budget overflows by 7,000-10,000 and the",
+  "//": "excess is dumped over the SRAMs, where nothing fits: detailed routing never converges. At 0.1 the overflow is 0 for",
+  "//": "every design size tried (36k-49k instances, 25 Dec). Rule: only start detailed routing when the overflow is about 0-50.",
+  "GRT_ADJUSTMENT": 0.1,
 
   "IO_PIN_H_LENGTH": 2,
   "IO_PIN_V_LENGTH": 2,
