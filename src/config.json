@@ -23,6 +23,12 @@
   "//": "capacity) while setup slack was +4.2 ns. Trade slack for area: 30.4k cells instead of 40.4k (DELAY 4).",
   "SYNTH_STRATEGY": "AREA 0",
 
+  "//": "Timing repair in ALL corners. The default repairs only the typical corner, so the slow corner (125 C, 1.08 V) ended at",
+  "//": "-4.1 ns (25 Dec). OpenROAD.STAMidPNR is removed above because this report step stops with STA-0103 when there are several",
+  "//": "corners; the signoff timing (OpenROAD.STAPostPNR) still checks all three.",
+  "PNR_CORNERS": ["nom_slow_1p08V_125C", "nom_typ_1p20V_25C", "nom_fast_1p32V_m40C"],
+  "PL_TIMING_DRIVEN": true,
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
@@ -41,7 +47,7 @@
   "//": "Project.ExtendPowerStripes (librelane_plugin_sram_pdn.py) runs after the PDN generator and powers the macros.",
   "meta": {
     "flow": "Classic",
-    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes", "OpenROAD.STAMidPNR*": null }
   },
 
   "//": "Floorplan v5 (24 Dec, hardening/02_routing_study.md): ONE COLUMN PER ENGINE, lo macro at the bottom (FS, pins",
