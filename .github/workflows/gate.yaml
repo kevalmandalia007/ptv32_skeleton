@@ -12,20 +12,36 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - {id: f0-adj10, a: '0 GRT_ADJUSTMENT=0.1'}
-          - {id: f0-adj20, a: '0 GRT_ADJUSTMENT=0.2'}
-          - {id: f7-adj05, a: '7 GRT_ADJUSTMENT=0.05'}
-          - {id: f7-adj10, a: '7 GRT_ADJUSTMENT=0.1'}
-          - {id: f7-adj15, a: '7 GRT_ADJUSTMENT=0.15'}
-          - {id: f7-adj20, a: '7 GRT_ADJUSTMENT=0.2'}
-          - {id: f14-adj05, a: '14 GRT_ADJUSTMENT=0.05'}
-          - {id: f14-adj10, a: '14 GRT_ADJUSTMENT=0.1'}
-          - {id: f14-adj15, a: '14 GRT_ADJUSTMENT=0.15'}
-          - {id: f21-adj05, a: '21 GRT_ADJUSTMENT=0.05'}
-          - {id: f21-adj10, a: '21 GRT_ADJUSTMENT=0.1'}
-          - {id: f28-adj05, a: '28 GRT_ADJUSTMENT=0.05'}
-          - {id: f28-adj10, a: '28 GRT_ADJUSTMENT=0.1'}
-          - {id: f14-adj10-d50, a: '14 GRT_ADJUSTMENT=0.1 PL_TARGET_DENSITY_PCT=50'}
+          - id: base
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 
+          - id: area2-slow
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="AREA 2"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
+          - id: delay0-slow
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 0"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
+          - id: delay1-slow
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 1"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
+          - id: delay2-slow
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 2"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
+          - id: delay4-slow
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 4"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
+          - id: area0-slow
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]'
+          - id: area0-slow-td
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' PL_TIMING_DRIVEN=true
+          - id: delay1-slow-td
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 1"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' PL_TIMING_DRIVEN=true
+          - id: delay4-slow-td
+            a: |-
+              7 GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 4"' 'PNR_CORNERS=["nom_slow_1p08V_125C","nom_typ_1p20V_25C","nom_fast_1p32V_m40C"]' PL_TIMING_DRIVEN=true
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
@@ -40,8 +56,8 @@ jobs:
       - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
       - name: Stop after global routing
         run: |
-          sed -i -E 's#(--force-run-dir runs/wokwi)( \{arg_progress\})#\1 --to OpenROAD.GlobalRouting\2#' tt/project.py
-          grep -n "to OpenROAD.GlobalRouting" tt/project.py
+          sed -i -E 's#(--force-run-dir runs/wokwi)( \{arg_progress\})#\1 --to OpenROAD.STAMidPNR-3\2#' tt/project.py
+          grep -n "to OpenROAD.STAMidPNR-3" tt/project.py
       - run: ./tt/tt_tool.py --harden --pdk $PDK || true
       - name: Verdict
         if: always()
@@ -52,5 +68,5 @@ jobs:
           import glob,json
           for f in sorted(glob.glob("runs/wokwi/*/state_out.json"))[-1:]:
               m=json.load(open(f))["metrics"]
-              print({k:v for k,v in m.items() if k in ("design__instance__count","design__instance__area__stdcell","design__instance__utilization__stdcell","timing__setup__ws","timing__hold__ws","route__wirelength__estimated")})
+              print({k:v for k,v in m.items() if "setup__ws__corner" in k or "hold__ws__corner" in k or k in ("design__instance__count","design__instance__area__stdcell","design__instance__utilization__stdcell","timing__setup__ws","timing__hold__ws","route__wirelength__estimated")})
           P

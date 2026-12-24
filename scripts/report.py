@@ -56,7 +56,7 @@ typ_ok = all(v >= 0 for k, v in m.items()
 gate("setup WNS, worst corner", pick("timing__setup__ws"), lambda v: v >= 0,
      lambda v: bool(typ_ok), unit=" ns")   # CHECK = only the slow corner fails
 gate("hold WNS, worst corner", pick("timing__hold__ws"), lambda v: v >= 0, unit=" ns")
-gate("routing DRC errors", pick("route__drc_errors", max), lambda v: v == 0)
+gate("routing DRC errors", m.get("route__drc_errors"), lambda v: v == 0)   # exact key: the __iter keys are the earlier passes
 gate("LVS errors", pick("design__lvs_error__count", max), lambda v: v == 0)
 gate("KLayout DRC errors", pick("klayout__drc_error__count", max), lambda v: v == 0)
 gate("power-grid violations", pick("design__power_grid_violation__count", max),
