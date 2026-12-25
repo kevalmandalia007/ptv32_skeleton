@@ -12,14 +12,30 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - id: all-td
+          - id: s-m0
+            to: OpenROAD.STAMidPNR-3
+            a: |-
+              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1
+          - id: s-m2
+            to: OpenROAD.STAMidPNR-3
+            a: |-
+              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=2
+          - id: s-m4
+            to: OpenROAD.STAMidPNR-3
+            a: |-
+              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=4
+          - id: s-m4-slew
+            to: OpenROAD.STAMidPNR-3
+            a: |-
+              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=4 DESIGN_REPAIR_MAX_SLEW_PCT=50 DESIGN_REPAIR_MAX_CAP_PCT=50
+          - id: s-m6-slew
+            to: OpenROAD.STAMidPNR-3
+            a: |-
+              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=6 DESIGN_REPAIR_MAX_SLEW_PCT=50 DESIGN_REPAIR_MAX_CAP_PCT=50
+          - id: all-m4-slew
             to: OpenROAD.GlobalRouting
             a: |-
-              7 
-          - id: all-td-s1
-            to: OpenROAD.GlobalRouting
-            a: |-
-              7 PL_RESIZER_SETUP_SLACK_MARGIN=0.8
+              7 PL_RESIZER_SETUP_SLACK_MARGIN=4 DESIGN_REPAIR_MAX_SLEW_PCT=50 DESIGN_REPAIR_MAX_CAP_PCT=50
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
