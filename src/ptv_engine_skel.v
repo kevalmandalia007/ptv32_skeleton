@@ -26,9 +26,11 @@ module ptv_engine_skel #(parameter TXA = 1, RXA = 1) (
   wire [RXA:0] rxl_i; wire [TXA:0] txl_i = txw - txr;
   // ---------------- fields (approximate decode)
   wire [3:0] op = ins[31:28]; wire e = ins[27]; wire [4:0] side = ins[26:22]; wire [3:0] dly = ins[21:18];
-  wire [15:0] pinwin_in; wire tick; wire [31:0] timer_n; wire [24:0] acc_n; wire [3:0] delay_n; wire tz, oe_, if_;
+  wire [15:0] pinwin_in; wire tick; wire [31:0] timer_n; wire [24:0] acc_n; wire [3:0] delay_n; wire oe_, if_;
+  // Registered copy of (timer == 0). Computing it from 32 bits every clock cost ~8 ns in the slow corner (25 Dec).
+  reg tz;
   misc u_misc(.timer(timer), .div(div), .acc(acc), .delay(delay), .ocnt(ocnt), .icnt(icnt), .othr(othr), .ithr(ithr),
-              .timer_n(timer_n), .acc_n(acc_n), .tick(tick), .delay_n(delay_n), .tz(tz), .oe(oe_), .if_(if_));
+              .timer_n(timer_n), .acc_n(acc_n), .tick(tick), .delay_n(delay_n), .tz(), .oe(oe_), .if_(if_));
   wire txne = txw != txr, rxfull;
   wire [6:0] npc; wire take;
   wire busy = (delay != 0) | ~tick | ~run;
@@ -55,7 +57,7 @@ module ptv_engine_skel #(parameter TXA = 1, RXA = 1) (
   integer k;
   always @(posedge clk) begin
     if (!rst_n) begin
-      pc <= 0; timer <= 0; acc <= 0; delay <= 0; ev <= 0; ocnt <= 0; icnt <= 0; txw <= 0; txr <= 0;
+      pc <= 0; timer <= 0; tz <= 1'b1; acc <= 0; delay <= 0; ev <= 0; ocnt <= 0; icnt <= 0; txw <= 0; txr <= 0;
       flag_set <= 0; flag_clr <= 0; irq <= 0; pin_prev <= 0; st_cnt <= 0;
     end else begin
       if (cfg_we) case (cfg_a)
@@ -65,7 +67,7 @@ module ptv_engine_skel #(parameter TXA = 1, RXA = 1) (
         3: {wrap_top, wrap_bot, flagxor} <= cfg_d[16:0];
         4: {evb_cfg, eva_cfg} <= cfg_d;
         5: {route, pinmode} <= cfg_d[20:0];
-        6: x <= cfg_d; 7: y <= cfg_d; 8: z <= cfg_d; 9: w <= cfg_d; 10: osr <= cfg_d; 11: isr <= cfg_d; 12: timer <= cfg_d;
+        6: x <= cfg_d; 7: y <= cfg_d; 8: z <= cfg_d; 9: w <= cfg_d; 10: osr <= cfg_d; 11: isr <= cfg_d; 12: begin timer <= cfg_d; tz <= cfg_d == 0; end
         13: pc <= cfg_d[6:0];
         14: pin_val <= cfg_d[23:0];
         default: pin_dir <= cfg_d[23:0];
@@ -76,6 +78,7 @@ module ptv_engine_skel #(parameter TXA = 1, RXA = 1) (
       if (run && tick) begin
         pc <= npc;
         timer <= (op == 4'd6 && ins[17:15] == 3'd6) ? {17'd0, ins[14:0]} : (tz ? 32'd0 : timer_n);
+        tz <= (op == 4'd6 && ins[17:15] == 3'd6) ? ins[14:0] == 0 : (tz | (timer == 32'd1));
         delay <= (delay != 0) ? delay_n : dly;
         if (we[0]) x <= wbus; if (we[1]) y <= wbus; if (we[2]) z <= wbus; if (we[3]) w <= wbus;
         if (op == 4'd3) begin osr <= osr_next; ocnt <= ocnt + {1'b0, ins[13:9]}; end

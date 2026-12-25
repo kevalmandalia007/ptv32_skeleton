@@ -57,11 +57,13 @@ module tt_um_ptv32_skeleton #(parameter FILL = 7, TXA = 1, RXA = 1) (
   generate for (m = 0; m < 4; m = m + 1) begin : pairs
     wire host_wr = hstrobe && cmd == 4'd0 && heng == m;
     localparam integer nb = m ^ 1;
-    wire borrow = !run[m] && (ldst[nb] ? la[nb][6] : faddr[nb][6]);
+    // The address source is chosen by the REGISTERED run bit, not by the freshly computed next PC (that put the next-PC
+    // logic in front of the SRAM write enable, 25 Dec). A stopped engine's own fetch is not needed: see run_e below.
+    wire borrow = !run[m];
     wire [6:0] own_a = ldst[m] ? la[m] : faddr[m];
     wire [6:0] nb_a  = ldst[nb] ? la[nb] : faddr[nb];
     assign maddr[m] = host_wr ? haddr[5:0] : (borrow ? nb_a[5:0] : own_a[5:0]);
-    assign mwe[m]   = host_wr | (borrow ? (ldst[nb] & st[nb]) : (ldst[m] & st[m] & !la[m][6]));
+    assign mwe[m]   = host_wr | (borrow ? (ldst[nb] & st[nb] & la[nb][6]) : (ldst[m] & st[m] & !la[m][6]));
     assign mdin[m]  = host_wr ? hdata : (borrow ? sd[nb] : sd[m]);
   end endgenerate
 
@@ -78,11 +80,13 @@ module tt_um_ptv32_skeleton #(parameter FILL = 7, TXA = 1, RXA = 1) (
   generate for (e = 0; e < 4; e = e + 1) begin : eng
     localparam integer nb = e ^ 1;
     wire [31:0] own_w = {dout_hi[e], dout_lo[e]}, nb_w = {dout_hi[nb], dout_lo[nb]};
+    reg run_q; always @(posedge clk) run_q <= rst_n & run[e];
+    wire run_e = run[e] & run_q;  // one clock after start: the first word has been fetched from the engine's own address
     reg pc6;  // which pair the fetched word came from (registered with the fetch address)
     always @(posedge clk) pc6 <= ldst[e] ? la[e][6] : faddr[e][6];
     assign ins[e] = pc6 ? nb_w : own_w;
     ptv_engine_skel #(.TXA(TXA), .RXA(RXA)) u (
-      .clk(clk), .rst_n(rst_n), .run(run[e]), .ins(ins[e]), .fetch_addr(faddr[e]),
+      .clk(clk), .rst_n(rst_n), .run(run_e), .ins(ins[e]), .fetch_addr(faddr[e]),
       .ldst(ldst[e]), .st(st[e]), .ldst_addr(la[e]), .st_data(sd[e]), .ld_data(ins[e]),
       .pads(sync2), .pin_val(pv[e]), .pin_dir(pd[e]),
       .cfg_we(hstrobe && cmd == 4'd1 && heng == e), .cfg_a(haddr[3:0]), .cfg_d(hdata),
