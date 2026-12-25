@@ -12,30 +12,26 @@ jobs:
       fail-fast: false
       matrix:
         v:
-          - id: s-m0
+          - id: a0-05
             to: OpenROAD.STAMidPNR-3
             a: |-
-              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1
-          - id: s-m2
+              7 MIDSTA=1 'PNR_CORNERS=["nom_slow_1p08V_125C"]'
+          - id: d0-05
             to: OpenROAD.STAMidPNR-3
             a: |-
-              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=2
-          - id: s-m4
+              7 MIDSTA=1 'PNR_CORNERS=["nom_slow_1p08V_125C"]' 'SYNTH_STRATEGY="DELAY 0"'
+          - id: d0-10
             to: OpenROAD.STAMidPNR-3
             a: |-
-              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=4
-          - id: s-m4-slew
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=4 DESIGN_REPAIR_MAX_SLEW_PCT=50 DESIGN_REPAIR_MAX_CAP_PCT=50
-          - id: s-m6-slew
-            to: OpenROAD.STAMidPNR-3
-            a: |-
-              7 'PNR_CORNERS=["nom_slow_1p08V_125C"]' MIDSTA=1 PL_RESIZER_SETUP_SLACK_MARGIN=6 DESIGN_REPAIR_MAX_SLEW_PCT=50 DESIGN_REPAIR_MAX_CAP_PCT=50
-          - id: all-m4-slew
+              7 MIDSTA=1 'PNR_CORNERS=["nom_slow_1p08V_125C"]' GRT_ADJUSTMENT=0.1 'SYNTH_STRATEGY="DELAY 0"'
+          - id: a0-all
             to: OpenROAD.GlobalRouting
             a: |-
-              7 PL_RESIZER_SETUP_SLACK_MARGIN=4 DESIGN_REPAIR_MAX_SLEW_PCT=50 DESIGN_REPAIR_MAX_CAP_PCT=50
+              7 
+          - id: d0-all
+            to: OpenROAD.GlobalRouting
+            a: |-
+              7  'SYNTH_STRATEGY="DELAY 0"'
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
