@@ -30,6 +30,9 @@
   "PL_TIMING_DRIVEN": true,
   "//": "Real wires cost about 3 ns more than the estimate the repair step sees, so it aims for 5 ns instead of 0.",
   "PL_RESIZER_SETUP_SLACK_MARGIN": 5.0,
+  "//": "More margin when repairing slow edges and overloaded gates: 184 -> 68 slew and 51 -> 3 capacitance warnings (25 Dec).",
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 50,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 50,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
