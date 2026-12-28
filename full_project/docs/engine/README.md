@@ -1,7 +1,7 @@
 # PTV-32 engine RTL: FROZEN 26 Dec 2026 (steps 1 and review of design/engine-rtl-plan.md)
 
-**State: one real engine is written, reviewed and frozen (D66). It equals the simulator on every clock in every test, and its blocks and control rules are proven formally.** ISA v1.3. Not done: host block, full chip, FPGA board, official layout run of the real chip.
-Code: `engine/engine_v13_bundle.txt` (unpack command in its first line). Functionality list: `engine/audit.md`. Not pushed to GitHub: the repo is public, Keval decides.
+**State: one real engine is written, reviewed and frozen (D66). It equals the simulator on every clock in every test, and its blocks and control rules are proven formally.** ISA v1.3. Host block, full chip and official layout are done since (host/README.md, chip/README.md). Not done: FPGA board.
+Code: `engine/engine_v13_bundle.txt` (unpack command in its first line). Functionality list: `engine/audit.md`. On GitHub since 28 Dec (branches `ptv32-v1`, `ptv32-v1-complete`).
 Freeze rule: a change to rtl/ or isa/ needs a DECISIONS.md entry and a clean `sim/all.sh`, `formal/run.py` and `sim/mutate.py`.
 
 ## Results on the frozen files
@@ -60,7 +60,7 @@ Reset the engine, load a short boot program, run it, stop, load the real program
 - The new programs had timing bugs of their own (EnDat start-bit search, LCD cycle time, 32-bit word in pair_rx). They were caught by the models and needed no hardware change.
 
 ## Limits, honestly
-- About 55 of the 134 catalogue protocols are run by a program with its own model. The other ~80 are expected from their families, not proven one by one.
+- About 55 of the 134 catalogue protocols are run by a program with its own model. The other ~80 got their programs on 28 Dec (design/final-review.md).
 - Reduced scope: SD and eMMC read path only (host checks the CRC-16s); CAN FD base frames only, transmitter without arbitration; EnDat position read only; RMII receive only; slow protocols run time-scaled.
 - The 24 original test files of v1.2 were not re-run; regress.py covers the same 43 programs with shorter tests.
 - The proofs cover blocks and control rules; full equality with the simulator rests on testing.

@@ -1,0 +1,963 @@
+Side checks of 28 Dec 2026: Gowin netlist against the chip simulator, Yosys cell counts, LibreLane synthesis script. Large files (netlists, full logs): GitHub branch ptv32-v1-complete, full_project/results. Unpack: isa_final/unpack.py OUTDIR THIS_FILE
+=== FILE: results/gowin/README.md ===
+# Gowin EDA (Tang Nano 20K), 28 Dec 2026
+The chip synthesises: 13,192 logic cells (64 %), 3,105 flip-flops, 8 block RAMs, 0 latches, speed estimate 55.5 MHz without a timing file. Details: `docs/design/fpga-tang-nano-20k.md`.
+
+| File | Content |
+|---|---|
+| gowin_net_sim.v.gz | netlist written by Gowin EDA, with small simulation models of its cells in front (a local folder name was removed) |
+| lockgw.cpp, run.py, run2.py | compare that netlist with the chip simulator on every clock: 675,762 random clocks, 0 differences |
+| adds.py | 1,200 additions and subtractions, all right |
+| yosys_*.txt | cell counts from Yosys: generic, Gowin, Xilinx |
+=== FILE: results/gowin/adds.py ===
+"""add / subtract / shift with random and nasty operands on all four engines of the netlist, over the four host wires; results against Python"""
+import sys, random; sys.path[:0]=['/home/claude/ptv/chip/sim']
+import lock, rp2350; from ptv import assemble
+class R(lock.Rtl): deep=False
+lib=sys.argv[1]; b=lock.Both(rtl=R(lib)); r=random.Random(5); l=rp2350.Link(4.0,88,0,1); a=rp2350.Api(l); N=int(sys.argv[2]); cnt=[0]
+W=assemble("n: pull block\n mov x, osr\n pull block\n mov y, osr\n alu z, x + y\n mov isr, z\n push block\n alu z, x - y\n mov isr, z\n push block\n jmp n")[0]
+def v():
+    k=r.random(); return r.getrandbits(32) if k<.5 else r.choice([0,1,0xFFFFFFFF,0x80000000,0x7FFFFFFF,0x55555555,0xAAAAAAAA]) if k<.7 else (1<<r.randrange(33))-1 if k<.85 else 1<<r.randrange(32)
+def s():
+    yield l.wait(6)
+    for k in range(4): b.poke(k,0,W)
+    yield from a.set_ctrl(on=15); yield from a.set_ctrl(run=15)
+    for i in range(N):
+        k=i&3; x,y=v(),v(); yield from a.push(k,[x,y]); p,q=yield from a.pop(k,2); assert p==(x+y)&0xFFFFFFFF and q==(x-y)&0xFFFFFFFF,(k,hex(x),hex(y),hex(p),hex(q)); cnt[0]+=2
+g=s(); wake=l.t
+try:
+    while True:
+        while wake<=b.t+1: wake=next(g)
+        cs,sck,mosi=l.pads(b.t+1); o=b.clock(mosi<<5|sck<<6|cs<<7,0xFF); l.miso(b.t,o[0]>>7)
+except StopIteration: print(cnt[0],'results right,',b.t,'clocks')
+except (AssertionError,lock.Mismatch) as e: print('WRONG',type(e).__name__,str(e)[:200],'after',cnt[0])
+=== FILE: results/gowin/lockgw.cpp ===
+#include "Vtop.h"
+#include "Vtop___024root.h"
+#include "verilated.h"
+#include <cstdint>
+double sc_time_stamp() { return 0; }
+#define M(n) t->rootp->tt_um_kevalmandalia007_ptv32__DOT__##n##__DOT__mem_mem_0_0_s__DOT__m[a]
+static void word(Vtop* t, int k, int a, SData*& l, SData*& h) { switch (k) { case 0: l=&M(sram_e0_lo); h=&M(sram_e0_hi); break; case 1: l=&M(sram_e1_lo); h=&M(sram_e1_hi); break; case 2: l=&M(sram_e2_lo); h=&M(sram_e2_hi); break; default: l=&M(sram_e3_lo); h=&M(sram_e3_hi); } }
+static void tick(Vtop* t) { t->clk = 1; t->eval(); t->clk = 0; t->eval(); }
+extern "C" {
+void c_wr(Vtop* t, int k, int a, uint32_t v) { SData *l, *h; word(t, k, a, l, h); *l = v; *h = v >> 16; }
+uint32_t c_rd(Vtop* t, int k, int a) { SData *l, *h; word(t, k, a, l, h); return *l | (uint32_t)*h << 16; }
+Vtop* c_new() { auto* t = new Vtop; t->ena = 1; t->rst_n = 1; t->clk = 0; t->ui_in = 0x80; t->uio_in = 0; t->eval(); for (int i = 0; i < 4; i++) tick(t); t->rst_n = 0; t->eval(); for (int k = 0; k < 4; k++) for (int a = 0; a < 64; a++) c_wr(t, k, a, 0xF0000BAD); for (int k = 0; k < 3; k++) tick(t); t->rst_n = 1; t->eval(); return t; }
+void c_del(Vtop* t) { delete t; }
+void c_step(Vtop* t, uint32_t ui, uint32_t uio, uint32_t r, uint32_t* o) { t->ui_in = ui; t->uio_in = uio; t->rst_n = r; tick(t); o[0] = t->uo_out; o[1] = t->uio_out; o[2] = t->uio_oe; }
+}
+=== FILE: results/gowin/run.py ===
+import sys, time; sys.path[:0]=['/home/claude/ptv/chip/sim']; sys.argv=['x']+sys.argv[1:]
+import lock
+class R(lock.Rtl): deep=False
+def rd(self,k): raise RuntimeError
+lock.Rtl=R; seed,secs=int(sys.argv[1]),float(sys.argv[2]); lib='/home/claude/gw/b/libgw.so'
+B=lock.Both.__init__
+def init(s,l=None,rtl=None): B(s,rtl=R(lib))
+lock.Both.__init__=init
+mm=lock.Both.memories; lock.Both.memories=mm
+t=time.time(); n=0
+while time.time()-t<secs: lock.episode(seed*1000003+n); n+=1
+print(n,'episodes',f"{lock.COV['clocks']:,} chip clocks, 0 differences;", 'host words', lock.COV['host words'])
+=== FILE: results/gowin/run2.py ===
+import sys, time; sys.path[:0]=['/home/claude/ptv/chip/sim']; sys.argv=['x']+sys.argv[1:]
+import lock
+class R(lock.Rtl): deep=False
+def rd(self,k): raise RuntimeError
+lock.Rtl=R; seed,secs=int(sys.argv[1]),float(sys.argv[2]); lib='/home/claude/gw/tb/libgw.so'
+B=lock.Both.__init__
+def init(s,l=None,rtl=None): B(s,rtl=R(lib))
+lock.Both.__init__=init
+mm=lock.Both.memories; lock.Both.memories=mm
+t=time.time(); n=0
+while time.time()-t<secs: lock.episode(seed*1000003+n); n+=1
+print(n,'episodes',f"{lock.COV['clocks']:,} chip clocks, 0 differences;", 'host words', lock.COV['host words'])
+=== FILE: results/gowin/yosys_gen.txt ===
+
+4. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    38061 wires
+    70659 wire bits
+     4703 public wires
+    36265 public wire bits
+        8 ports
+       43 port bits
+    50151 cells
+     1410   $_ANDNOT_
+     8762   $_AND_
+     2623   $_DFFE_PN0P_
+       96   $_DFFE_PN1P_
+      128   $_DFFE_PN_
+     8192   $_DFFE_PP_
+      282   $_DFF_PN0_
+      104   $_DFF_PN1_
+    10899   $_MUX_
+     7540   $_NAND_
+     1813   $_NOR_
+      575   $_NOT_
+     1957   $_ORNOT_
+     3635   $_OR_
+      677   $_XNOR_
+      838   $_XOR_
+      620   $scopeinfo
+
+=== FILE: results/gowin/yosys_gow.txt ===
+
+4. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    18026 wires
+    36511 wire bits
+    18026 public wires
+    36511 public wire bits
+        8 ports
+       43 port bits
+    23556 cells
+      620   $scopeinfo
+     1183   ALU
+      282   DFFC
+     2623   DFFCE
+      128   DFFE
+      104   DFFP
+       96   DFFPE
+        1   GND
+       19   IBUF
+     1904   LUT1
+     1687   LUT2
+     4473   LUT3
+     6443   LUT4
+     2926   MUX2_LUT5
+      577   MUX2_LUT6
+      233   MUX2_LUT7
+      104   MUX2_LUT8
+       24   OBUF
+      128   RAM16SDP4
+        1   VCC
+
+=== FILE: results/gowin/yosys_mac.txt ===
+
+4. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    24254 wires
+    48747 wire bits
+     4122 public wires
+    27731 public wire bits
+        8 ports
+       43 port bits
+    28484 cells
+     1083   $_ANDNOT_
+     6463   $_AND_
+     2623   $_DFFE_PN0P_
+       96   $_DFFE_PN1P_
+      282   $_DFF_PN0_
+      104   $_DFF_PN1_
+     5038   $_MUX_
+     5536   $_NAND_
+     1270   $_NOR_
+      543   $_NOT_
+      706   $_ORNOT_
+     2613   $_OR_
+      680   $_XNOR_
+      827   $_XOR_
+      612   $scopeinfo
+        8   RM_IHPSG13_1P_64x16_c2
+
+=== FILE: results/gowin/yosys_xil.txt ===
+
+4. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     9630 wires
+    27355 wire bits
+       15 public wires
+      190 public wire bits
+        8 ports
+       43 port bits
+    13841 cells
+      620   $scopeinfo
+        1   BUFG
+      160   CARRY4
+     2905   FDCE
+      200   FDPE
+      128   FDRE
+       19   IBUF
+      171   INV
+        6   LUT1
+     1909   LUT2
+     2358   LUT3
+     1245   LUT4
+     2615   LUT5
+     1288   LUT6
+       46   MUXF7
+       18   MUXF8
+       24   OBUF
+      128   RAM64X1S
+
+=== FILE: results/layout_study/README.md ===
+# Layout estimates of 28 Dec 2026, before the official run
+Workspace tools (LibreLane's own synthesis script, OpenROAD 2.0-12381). `nom`: normal wires; `pess`: pessimistic wires and 5 % derate. The estimate was 29,293 cells; the official run then needed 31,782. Use the official numbers.
+=== FILE: results/layout_study/librelane_synth/config.json ===
+{"DESIGN_NAME": "tt_um_kevalmandalia007_ptv32", "VERILOG_FILES": ["/home/claude/r3/src/project.v", "/home/claude/r3/src/ptv_core.v", "/home/claude/r3/src/ptv_host.v", "/home/claude/r3/src/ptv_hlink.v", "/home/claude/r3/src/ptv_bus.v", "/home/claude/r3/src/ptv_link.v", "/home/claude/r3/src/ptv_mempair.v", "/home/claude/r3/src/ptv_pads.v", "/home/claude/r3/src/ptv_engine.v", "/home/claude/r3/src/ptv_decode.v", "/home/claude/r3/src/ptv_cond.v", "/home/claude/r3/src/ptv_datapath.v", "/home/claude/r3/src/ptv_add32.v", "/home/claude/r3/src/ptv_tick.v", "/home/claude/r3/src/ptv_txq.v", "/home/claude/r3/src/ptv_rxq.v", "/home/claude/r3/src/ptv_crc.v", "/home/claude/r3/src/ptv_pins.v", "/home/claude/r3/src/ptv_reg.v", "/home/claude/r3/src/sram_bb.v"], "VERILOG_DEFINES": ["PTV_ICG", "PTV_CELLS"], "PDK": "ihp-sg13cmos5l", "STD_CELL_LIBRARY": "sg13cmos5l_stdcell", "PAD_CELL_LIBRARY": "sg13cmos5l_io", "CLOCK_PERIOD": 16.667, "SYNTH_DRIVING_CELL": "sg13cmos5l_buf_4/X", "OUTPUT_CAP_LOAD": 6.0, "SYNTH_BUFFER_CELL": "sg13cmos5l_buf_1/A/X", "SYNTH_TIEHI_CELL": "sg13cmos5l_tiehi/L_HI", "SYNTH_TIELO_CELL": "sg13cmos5l_tielo/L_LO", "SYNTH_STRATEGY": "AREA 0", "SYNTH_LATCH_MAP": "/home/claude/pdkroot/ihp-sg13cmos5l/libs.tech/librelane/sg13cmos5l_stdcell/latch_map.v", "SYNTH_TRISTATE_MAP": "/home/claude/pdkroot/ihp-sg13cmos5l/libs.tech/librelane/sg13cmos5l_stdcell/tribuff_map.v", "SYNTH_PARAMETERS": [], "SYNTH_SHOW": false, "SYNTH_STAT_STDCELLS_ONLY": true, "SYNTH_AUTONAME": false, "SYNTH_ABC_NEW": false, "SYNTH_ABC_DFF": false, "SYNTH_ABC_STRATEGY_SCRIPT": null, "SYNTH_DIRECT_WIRE_BUFFERING": true, "SYNTH_SPLITNETS": true, "SYNTH_HIERARCHY_MODE": "flatten", "SYNTH_SHARE_RESOURCES": true, "SYNTH_ADDER_TYPE": "YOSYS", "SYNTH_ELABORATE_ONLY": false, "SYNTH_MUL_BOOTH": true, "SYNTH_TIE_UNDEFINED": "low", "SYNTH_WRITE_NOATTR": true, "SYNTH_NORMALIZE_SINGLE_BIT_VECTORS": true, "SYNTH_ARITH_TREE": true, "SYNTH_ABC_BUFFERING": false, "SYNTH_ABC_LEGACY_REFACTOR": false, "SYNTH_ABC_LEGACY_REWRITE": false, "SYNTH_ABC_USE_MFS3": false, "SYNTH_ABC_AREA_USE_NF": false, "SYNTH_SIZING": false, "MAX_FANOUT_CONSTRAINT": 10, "MAX_TRANSITION_CONSTRAINT": null, "SYNTH_KEEP_HIERARCHY_INSTANCES": null, "SYNTH_KEEP_HIERARCHY_MODULES": null, "SYNTH_KEEP_HIERARCHY_MIN_COST": null, "SYNTH_CLOCKGATE_MIN_WIDTH": null, "SYNTH_CLOCKGATE_POSEDGE_ICG": null, "SYNTH_CLOCKGATE_NEGEDGE_ICG": null, "SYNTH_CLOCKGATE_TIE_LO": null, "SYNTH_EXTRA_MAPPING_FILE": null, "SYNTH_FA_MAP": null, "SYNTH_CSA_MAP": null, "SYNTH_RCA_MAP": null, "USE_SLANG": null, "SLANG_ARGUMENTS": null, "GHDL_ARGUMENTS": null, "VHDL_FILES": null}
+=== FILE: results/layout_study/librelane_synth/extra.json ===
+{"blackbox_models": ["/home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib", "/home/claude/pdk/sram_slow.lib"], "libs_synth": ["/home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib"], "all_libs": ["/home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib", "/home/claude/pdk/sram_slow.lib"], "excluded_cell_patterns": ["sg13cmos5l_lgcp_1", "sg13cmos5l_sighold", "sg13cmos5l_slgcp_1", "sg13cmos5l_sdfbbp_1", "sg13cmos5l_dfrbp_2"]}
+=== FILE: results/layout_study/librelane_synth/reports/chk.rpt ===
+
+166. Executing CHECK pass (checking for obvious problems).
+Checking module tt_um_kevalmandalia007_ptv32...
+Found and reported 0 problems.
+=== FILE: results/layout_study/librelane_synth/reports/post_dff.json ===
+{
+   "creator": "Yosys 0.72 (git sha1 fef57373c, Release, GNU /opt/rh/gcc-toolset-14/root/usr/bin/c++ 14.2.1)",
+   "invocation": "stat -json -liberty /home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib ",
+   "modules": {
+      "\\tt_um_kevalmandalia007_ptv32": {
+         "num_wires":         22959,
+         "num_wire_bits":     30841,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         29144,
+         "num_submodules":       0,
+         "area":              159491.203200,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_MUX_": 5387,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 954,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+   },
+      "design": {
+         "num_wires":         22959,
+         "num_wire_bits":     30841,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         29144,
+         "num_submodules":       0,
+         "area":              159491.203200,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_MUX_": 5387,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 954,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+}
+
+=== FILE: results/layout_study/librelane_synth/reports/post_dff.json.raw ===
+{
+   "creator": "Yosys 0.72 (git sha1 fef57373c, Release, GNU /opt/rh/gcc-toolset-14/root/usr/bin/c++ 14.2.1)",
+   "invocation": "stat -json -liberty /home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib ",
+   "modules": {
+      "\\tt_um_kevalmandalia007_ptv32": {
+         "num_wires":         22959,
+         "num_wire_bits":     30841,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         29144,
+         "num_submodules":       0,
+         "area":              159491.203200,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_MUX_": 5387,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 954,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+   },
+      "design": {
+         "num_wires":         22959,
+         "num_wire_bits":     30841,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         29144,
+         "num_submodules":       0,
+         "area":              159491.203200,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_MUX_": 5387,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 954,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+}
+
+=== FILE: results/layout_study/librelane_synth/reports/post_dff.rpt ===
+158. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    22959        - wires
+    30841        - wire bits
+     2539        - public wires
+     9532        - public wire bits
+        8        - ports
+       43        - port bits
+    29144 1.59E+05 cells
+      894        -   $_ANDNOT_
+     6678        -   $_AND_
+     5387        -   $_MUX_
+     5407        -   $_NAND_
+     1309        -   $_NOR_
+      954        -   $_NOT_
+      601        -   $_ORNOT_
+     2428        -   $_OR_
+      714        -   $_XNOR_
+      899        -   $_XOR_
+        8        -   RM_IHPSG13_1P_64x16_c2
+      180  1632.96   sg13cmos5l_a21oi_1
+     3105 1.52E+05   sg13cmos5l_dfrbpq_1
+      196 1.07E+03   sg13cmos5l_inv_1
+       84 2.29E+03   sg13cmos5l_lgcp_1
+      120  870.912   sg13cmos5l_nand2_1
+       60  435.456   sg13cmos5l_nor2_1
+      120  1088.64   sg13cmos5l_o21ai_1
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_MUX_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_NOR_ is unknown!
+   Area for cell type $_NOT_ is unknown!
+   Area for cell type $_ORNOT_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+   Chip area for module '\tt_um_kevalmandalia007_ptv32': 159491.203200
+     of which used for sequential elements: 152110.224000 (95.37%)
+
+=== FILE: results/layout_study/librelane_synth/reports/pre_synth_chk.rpt ===
+
+39. Executing CHECK pass (checking for obvious problems).
+Checking module tt_um_kevalmandalia007_ptv32...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000001010...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000001111...
+Checking module ptv_crc...
+Checking module ptv_tick...
+Checking module ptv_pins...
+Checking module ptv_link...
+Checking module ptv_hlink...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000010100...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000100000...
+Checking module ptv_pads...
+Checking module ptv_host...
+Checking module ptv_bus...
+Checking module ptv_engine...
+Checking module ptv_mempair...
+Checking module ptv_core...
+Checking module $paramod$563edf20e03db7920a254093345d96ff44f9e3d7\ptv_reg...
+Checking module ptv_add32...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000000\FLIP=1'0\LAST=1'0...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000000\FLIP=1'1\LAST=1'1...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000001\FLIP=1'0\LAST=1'1...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000000\FLIP=1'1\LAST=1'0...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000001\FLIP=1'0\LAST=1'0...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000001\FLIP=1'1\LAST=1'1...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000000\FLIP=1'0\LAST=1'1...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000000100...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000000001...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000011000...
+Checking module ptv_clkgate...
+Checking module $paramod\ptv_carry\LOW=s32'00000000000000000000000000000001\FLIP=1'1\LAST=1'0...
+Checking module ptv_decode...
+Checking module ptv_cond...
+Checking module ptv_datapath...
+Checking module ptv_reg...
+Checking module ptv_txq...
+Checking module ptv_rxq...
+Checking module $paramod\ptv_reg\W=s32'00000000000000000000000000011110...
+Checking module $paramod$a264f0591f101f380670dff0689080f760db3551\ptv_reg...
+Found and reported 0 problems.
+=== FILE: results/layout_study/librelane_synth/reports/pre_techmap.json ===
+{
+   "creator": "Yosys 0.72 (git sha1 fef57373c, Release, GNU /opt/rh/gcc-toolset-14/root/usr/bin/c++ 14.2.1)",
+   "invocation": "stat -json -liberty /home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib ",
+   "modules": {
+      "\\tt_um_kevalmandalia007_ptv32": {
+         "num_wires":         22152,
+         "num_wire_bits":     30034,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         28337,
+         "num_submodules":       0,
+         "area":              7380.979200,
+         "sequential_area":    0.000000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_DFFE_PN0P_": 383,
+            "$_DFFE_PN1P_": 24,
+            "$_DFF_PN0_": 2522,
+            "$_DFF_PN1_": 176,
+            "$_MUX_": 4980,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 554,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+   },
+      "design": {
+         "num_wires":         22152,
+         "num_wire_bits":     30034,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         28337,
+         "num_submodules":       0,
+         "area":              7380.979200,
+         "sequential_area":    0.000000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_DFFE_PN0P_": 383,
+            "$_DFFE_PN1P_": 24,
+            "$_DFF_PN0_": 2522,
+            "$_DFF_PN1_": 176,
+            "$_MUX_": 4980,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 554,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+}
+
+=== FILE: results/layout_study/librelane_synth/reports/pre_techmap.json.raw ===
+{
+   "creator": "Yosys 0.72 (git sha1 fef57373c, Release, GNU /opt/rh/gcc-toolset-14/root/usr/bin/c++ 14.2.1)",
+   "invocation": "stat -json -liberty /home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib ",
+   "modules": {
+      "\\tt_um_kevalmandalia007_ptv32": {
+         "num_wires":         22152,
+         "num_wire_bits":     30034,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         28337,
+         "num_submodules":       0,
+         "area":              7380.979200,
+         "sequential_area":    0.000000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_DFFE_PN0P_": 383,
+            "$_DFFE_PN1P_": 24,
+            "$_DFF_PN0_": 2522,
+            "$_DFF_PN1_": 176,
+            "$_MUX_": 4980,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 554,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+   },
+      "design": {
+         "num_wires":         22152,
+         "num_wire_bits":     30034,
+         "num_pub_wires":     2539,
+         "num_pub_wire_bits": 9532,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         28337,
+         "num_submodules":       0,
+         "area":              7380.979200,
+         "sequential_area":    0.000000,
+         "num_cells_by_type": {
+            "$_ANDNOT_": 894,
+            "$_AND_": 6678,
+            "$_DFFE_PN0P_": 383,
+            "$_DFFE_PN1P_": 24,
+            "$_DFF_PN0_": 2522,
+            "$_DFF_PN1_": 176,
+            "$_MUX_": 4980,
+            "$_NAND_": 5407,
+            "$_NOR_": 1309,
+            "$_NOT_": 554,
+            "$_ORNOT_": 601,
+            "$_OR_": 2428,
+            "$_XNOR_": 714,
+            "$_XOR_": 899,
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21oi_1": 180,
+            "sg13cmos5l_inv_1": 196,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_nand2_1": 120,
+            "sg13cmos5l_nor2_1": 60,
+            "sg13cmos5l_o21ai_1": 120
+         }
+      }
+}
+
+=== FILE: results/layout_study/librelane_synth/reports/pre_techmap.rpt ===
+152. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    22152        - wires
+    30034        - wire bits
+     2539        - public wires
+     9532        - public wire bits
+        8        - ports
+       43        - port bits
+    28337 7.38E+03 cells
+      894        -   $_ANDNOT_
+     6678        -   $_AND_
+      383        -   $_DFFE_PN0P_
+       24        -   $_DFFE_PN1P_
+     2522        -   $_DFF_PN0_
+      176        -   $_DFF_PN1_
+     4980        -   $_MUX_
+     5407        -   $_NAND_
+     1309        -   $_NOR_
+      554        -   $_NOT_
+      601        -   $_ORNOT_
+     2428        -   $_OR_
+      714        -   $_XNOR_
+      899        -   $_XOR_
+        8        -   RM_IHPSG13_1P_64x16_c2
+      180  1632.96   sg13cmos5l_a21oi_1
+      196 1.07E+03   sg13cmos5l_inv_1
+       84 2.29E+03   sg13cmos5l_lgcp_1
+      120  870.912   sg13cmos5l_nand2_1
+       60  435.456   sg13cmos5l_nor2_1
+      120  1088.64   sg13cmos5l_o21ai_1
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_DFFE_PN0P_ is unknown!
+   Area for cell type $_DFFE_PN1P_ is unknown!
+   Area for cell type $_DFF_PN0_ is unknown!
+   Area for cell type $_DFF_PN1_ is unknown!
+   Area for cell type $_MUX_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_NOR_ is unknown!
+   Area for cell type $_NOT_ is unknown!
+   Area for cell type $_ORNOT_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+   Chip area for module '\tt_um_kevalmandalia007_ptv32': 7380.979200
+     of which used for sequential elements: 0.000000 (0.00%)
+
+=== FILE: results/layout_study/librelane_synth/reports/stat.json ===
+{
+   "creator": "Yosys 0.72 (git sha1 fef57373c, Release, GNU /opt/rh/gcc-toolset-14/root/usr/bin/c++ 14.2.1)",
+   "invocation": "stat -json -liberty /home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib ",
+   "modules": {
+      "\\tt_um_kevalmandalia007_ptv32": {
+         "num_wires":         23585,
+         "num_wire_bits":     23620,
+         "num_pub_wires":     5418,
+         "num_pub_wire_bits": 5453,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         23481,
+         "num_submodules":       0,
+         "area":              359713.872000,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21o_1": 416,
+            "sg13cmos5l_a21oi_1": 2510,
+            "sg13cmos5l_a221oi_1": 523,
+            "sg13cmos5l_a22oi_1": 1632,
+            "sg13cmos5l_and2_1": 562,
+            "sg13cmos5l_and3_1": 61,
+            "sg13cmos5l_and4_1": 31,
+            "sg13cmos5l_buf_1": 2,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 1249,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_mux2_1": 1228,
+            "sg13cmos5l_mux4_1": 247,
+            "sg13cmos5l_nand2_1": 2420,
+            "sg13cmos5l_nand2b_1": 683,
+            "sg13cmos5l_nand3_1": 627,
+            "sg13cmos5l_nand3b_1": 62,
+            "sg13cmos5l_nand4_1": 268,
+            "sg13cmos5l_nor2_1": 2198,
+            "sg13cmos5l_nor2b_1": 496,
+            "sg13cmos5l_nor3_1": 474,
+            "sg13cmos5l_nor4_1": 269,
+            "sg13cmos5l_o21ai_1": 2767,
+            "sg13cmos5l_or2_1": 222,
+            "sg13cmos5l_or3_1": 52,
+            "sg13cmos5l_or4_1": 30,
+            "sg13cmos5l_tiehi": 17,
+            "sg13cmos5l_xnor2_1": 797,
+            "sg13cmos5l_xor2_1": 441
+         }
+      }
+   },
+      "design": {
+         "num_wires":         23585,
+         "num_wire_bits":     23620,
+         "num_pub_wires":     5418,
+         "num_pub_wire_bits": 5453,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         23481,
+         "num_submodules":       0,
+         "area":              359713.872000,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21o_1": 416,
+            "sg13cmos5l_a21oi_1": 2510,
+            "sg13cmos5l_a221oi_1": 523,
+            "sg13cmos5l_a22oi_1": 1632,
+            "sg13cmos5l_and2_1": 562,
+            "sg13cmos5l_and3_1": 61,
+            "sg13cmos5l_and4_1": 31,
+            "sg13cmos5l_buf_1": 2,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 1249,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_mux2_1": 1228,
+            "sg13cmos5l_mux4_1": 247,
+            "sg13cmos5l_nand2_1": 2420,
+            "sg13cmos5l_nand2b_1": 683,
+            "sg13cmos5l_nand3_1": 627,
+            "sg13cmos5l_nand3b_1": 62,
+            "sg13cmos5l_nand4_1": 268,
+            "sg13cmos5l_nor2_1": 2198,
+            "sg13cmos5l_nor2b_1": 496,
+            "sg13cmos5l_nor3_1": 474,
+            "sg13cmos5l_nor4_1": 269,
+            "sg13cmos5l_o21ai_1": 2767,
+            "sg13cmos5l_or2_1": 222,
+            "sg13cmos5l_or3_1": 52,
+            "sg13cmos5l_or4_1": 30,
+            "sg13cmos5l_tiehi": 17,
+            "sg13cmos5l_xnor2_1": 797,
+            "sg13cmos5l_xor2_1": 441
+         }
+      }
+}
+
+=== FILE: results/layout_study/librelane_synth/reports/stat.json.raw ===
+{
+   "creator": "Yosys 0.72 (git sha1 fef57373c, Release, GNU /opt/rh/gcc-toolset-14/root/usr/bin/c++ 14.2.1)",
+   "invocation": "stat -json -liberty /home/claude/pdk/sg13cmos5l_stdcell_typ_1p20V_25C.lib ",
+   "modules": {
+      "\\tt_um_kevalmandalia007_ptv32": {
+         "num_wires":         23585,
+         "num_wire_bits":     23620,
+         "num_pub_wires":     5418,
+         "num_pub_wire_bits": 5453,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         23481,
+         "num_submodules":       0,
+         "area":              359713.872000,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21o_1": 416,
+            "sg13cmos5l_a21oi_1": 2510,
+            "sg13cmos5l_a221oi_1": 523,
+            "sg13cmos5l_a22oi_1": 1632,
+            "sg13cmos5l_and2_1": 562,
+            "sg13cmos5l_and3_1": 61,
+            "sg13cmos5l_and4_1": 31,
+            "sg13cmos5l_buf_1": 2,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 1249,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_mux2_1": 1228,
+            "sg13cmos5l_mux4_1": 247,
+            "sg13cmos5l_nand2_1": 2420,
+            "sg13cmos5l_nand2b_1": 683,
+            "sg13cmos5l_nand3_1": 627,
+            "sg13cmos5l_nand3b_1": 62,
+            "sg13cmos5l_nand4_1": 268,
+            "sg13cmos5l_nor2_1": 2198,
+            "sg13cmos5l_nor2b_1": 496,
+            "sg13cmos5l_nor3_1": 474,
+            "sg13cmos5l_nor4_1": 269,
+            "sg13cmos5l_o21ai_1": 2767,
+            "sg13cmos5l_or2_1": 222,
+            "sg13cmos5l_or3_1": 52,
+            "sg13cmos5l_or4_1": 30,
+            "sg13cmos5l_tiehi": 17,
+            "sg13cmos5l_xnor2_1": 797,
+            "sg13cmos5l_xor2_1": 441
+         }
+      }
+   },
+      "design": {
+         "num_wires":         23585,
+         "num_wire_bits":     23620,
+         "num_pub_wires":     5418,
+         "num_pub_wire_bits": 5453,
+         "num_ports":         8,
+         "num_port_bits":     43,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         23481,
+         "num_submodules":       0,
+         "area":              359713.872000,
+         "sequential_area":    152110.224000,
+         "num_cells_by_type": {
+            "RM_IHPSG13_1P_64x16_c2": 8,
+            "sg13cmos5l_a21o_1": 416,
+            "sg13cmos5l_a21oi_1": 2510,
+            "sg13cmos5l_a221oi_1": 523,
+            "sg13cmos5l_a22oi_1": 1632,
+            "sg13cmos5l_and2_1": 562,
+            "sg13cmos5l_and3_1": 61,
+            "sg13cmos5l_and4_1": 31,
+            "sg13cmos5l_buf_1": 2,
+            "sg13cmos5l_dfrbpq_1": 3105,
+            "sg13cmos5l_inv_1": 1249,
+            "sg13cmos5l_lgcp_1": 84,
+            "sg13cmos5l_mux2_1": 1228,
+            "sg13cmos5l_mux4_1": 247,
+            "sg13cmos5l_nand2_1": 2420,
+            "sg13cmos5l_nand2b_1": 683,
+            "sg13cmos5l_nand3_1": 627,
+            "sg13cmos5l_nand3b_1": 62,
+            "sg13cmos5l_nand4_1": 268,
+            "sg13cmos5l_nor2_1": 2198,
+            "sg13cmos5l_nor2b_1": 496,
+            "sg13cmos5l_nor3_1": 474,
+            "sg13cmos5l_nor4_1": 269,
+            "sg13cmos5l_o21ai_1": 2767,
+            "sg13cmos5l_or2_1": 222,
+            "sg13cmos5l_or3_1": 52,
+            "sg13cmos5l_or4_1": 30,
+            "sg13cmos5l_tiehi": 17,
+            "sg13cmos5l_xnor2_1": 797,
+            "sg13cmos5l_xor2_1": 441
+         }
+      }
+}
+
+=== FILE: results/layout_study/librelane_synth/reports/stat.rpt ===
+167. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    23585        - wires
+    23620        - wire bits
+     5418        - public wires
+     5453        - public wire bits
+        8        - ports
+       43        - port bits
+    23481  3.6E+05 cells
+        8        -   RM_IHPSG13_1P_64x16_c2
+      416 5.28E+03   sg13cmos5l_a21o_1
+     2510 2.28E+04   sg13cmos5l_a21oi_1
+      523  7591.45   sg13cmos5l_a221oi_1
+     1632 1.77E+04   sg13cmos5l_a22oi_1
+      562  5.1E+03   sg13cmos5l_and2_1
+       61  774.749   sg13cmos5l_and3_1
+       31  449.971   sg13cmos5l_and4_1
+        2   14.515   sg13cmos5l_buf_1
+     3105 1.52E+05   sg13cmos5l_dfrbpq_1
+     1249  6.8E+03   sg13cmos5l_inv_1
+       84 2.29E+03   sg13cmos5l_lgcp_1
+     1228 2.23E+04   sg13cmos5l_mux2_1
+      247 9.41E+03   sg13cmos5l_mux4_1
+     2420 1.76E+04   sg13cmos5l_nand2_1
+      683  6.2E+03   sg13cmos5l_nand2b_1
+      627 5.69E+03   sg13cmos5l_nand3_1
+       62   787.45   sg13cmos5l_nand3b_1
+      268 2.92E+03   sg13cmos5l_nand4_1
+     2198  1.6E+04   sg13cmos5l_nor2_1
+      496  4.5E+03   sg13cmos5l_nor2b_1
+      474  4.3E+03   sg13cmos5l_nor3_1
+      269 2.93E+03   sg13cmos5l_nor4_1
+     2767 2.51E+04   sg13cmos5l_o21ai_1
+      222 2.01E+03   sg13cmos5l_or2_1
+       52  660.442   sg13cmos5l_or3_1
+       30  435.456   sg13cmos5l_or4_1
+       17  123.379   sg13cmos5l_tiehi
+      797 1.16E+04   sg13cmos5l_xnor2_1
+      441  6.4E+03   sg13cmos5l_xor2_1
+
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+   Chip area for module '\tt_um_kevalmandalia007_ptv32': 359713.872000
+     of which used for sequential elements: 152110.224000 (42.29%)
+
+=== FILE: results/layout_study/librelane_synth/run.py ===
+import json, subprocess, sys, os
+R = "/home/claude/r3/src"; L = "/home/claude/ref/ll/librelane"; P = "/home/claude/pdk"; K = "/home/claude/pdkroot/ihp-sg13cmos5l/libs.tech/librelane/sg13cmos5l_stdcell/"
+uc = json.load(open(R + "/user_config.json"))
+c = dict(DESIGN_NAME=uc["DESIGN_NAME"], VERILOG_FILES=[f.replace("dir::", R + "/") for f in uc["VERILOG_FILES"]], VERILOG_DEFINES=["PTV_ICG", "PTV_CELLS"], PDK="ihp-sg13cmos5l", STD_CELL_LIBRARY="sg13cmos5l_stdcell", PAD_CELL_LIBRARY="sg13cmos5l_io", CLOCK_PERIOD=16.667,
+  SYNTH_DRIVING_CELL="sg13cmos5l_buf_4/X", OUTPUT_CAP_LOAD=6.0, SYNTH_BUFFER_CELL="sg13cmos5l_buf_1/A/X", SYNTH_TIEHI_CELL="sg13cmos5l_tiehi/L_HI", SYNTH_TIELO_CELL="sg13cmos5l_tielo/L_LO", SYNTH_STRATEGY="AREA 0", SYNTH_LATCH_MAP=K + "latch_map.v", SYNTH_TRISTATE_MAP=K + "tribuff_map.v",
+  SYNTH_PARAMETERS=[], SYNTH_SHOW=False, SYNTH_STAT_STDCELLS_ONLY=True, SYNTH_AUTONAME=False, SYNTH_ABC_NEW=False, SYNTH_ABC_DFF=False, SYNTH_ABC_STRATEGY_SCRIPT=None, SYNTH_DIRECT_WIRE_BUFFERING=True, SYNTH_SPLITNETS=True, SYNTH_HIERARCHY_MODE="flatten", SYNTH_SHARE_RESOURCES=True, SYNTH_ADDER_TYPE="YOSYS",
+  SYNTH_ELABORATE_ONLY=False, SYNTH_MUL_BOOTH=True, SYNTH_TIE_UNDEFINED="low", SYNTH_WRITE_NOATTR=True, SYNTH_NORMALIZE_SINGLE_BIT_VECTORS=True, SYNTH_ARITH_TREE=True, SYNTH_ABC_BUFFERING=False, SYNTH_ABC_LEGACY_REFACTOR=False, SYNTH_ABC_LEGACY_REWRITE=False, SYNTH_ABC_USE_MFS3=False, SYNTH_ABC_AREA_USE_NF=False, SYNTH_SIZING=False, MAX_FANOUT_CONSTRAINT=10, MAX_TRANSITION_CONSTRAINT=None)
+class D(dict):
+    pass
+for k in "SYNTH_KEEP_HIERARCHY_INSTANCES SYNTH_KEEP_HIERARCHY_MODULES SYNTH_KEEP_HIERARCHY_MIN_COST SYNTH_CLOCKGATE_MIN_WIDTH SYNTH_CLOCKGATE_POSEDGE_ICG SYNTH_CLOCKGATE_NEGEDGE_ICG SYNTH_CLOCKGATE_TIE_LO SYNTH_EXTRA_MAPPING_FILE SYNTH_FA_MAP SYNTH_CSA_MAP SYNTH_RCA_MAP USE_SLANG SLANG_ARGUMENTS GHDL_ARGUMENTS VHDL_FILES".split(): c[k] = None
+ex = [l.strip() for l in open(K + "pnr_exclude.cells") if l.strip() and l[0] != "#"]; lib = P + "/sg13cmos5l_stdcell_typ_1p20V_25C.lib"
+json.dump(c, open("config.json", "w")); json.dump(dict(blackbox_models=[lib, P + "/sram_slow.lib"], libs_synth=[lib], all_libs=[lib, P + "/sram_slow.lib"], excluded_cell_patterns=ex), open("extra.json", "w"))
+os.environ["PYTHONPATH"] = L + "/scripts/pyosys"; os.makedirs("out", exist_ok=True)
+r = subprocess.run([sys.executable, L + "/scripts/pyosys/synthesize.py", "--config-in", "config.json", "--extra-in", "extra.json", "--output", "out/nl.v"], capture_output=True, text=True); open("log", "w").write(r.stdout + r.stderr); print(r.returncode, r.stderr[-600:])

@@ -1,5 +1,7 @@
 # Final review before the freeze (28 Dec 2026)
 
+**Added 29 Dec: the official layout passes. It has 31,782 cells before fill (this review estimated 29,293), setup +1.67 ns, hold +0.060 ns: still under 32K, but with no room for more logic.** The numbers in section 1 are the estimates of 28 Dec.
+
 **Result: the chip does what the architecture promises, sits under 32K cells, and all 134 catalogue protocols have a program that ran on the final RTL behind four host wires.** Every one of the 28 families and every ID is covered; a few IDs with the same signals share a test (MDIO 22/45, the time codes, IRIG, USB host/device). "Ran" means: real top level, 60 MHz, 64-word programs (or one borrowed memory), 2-word FIFOs, the 20 protocol pads, a host with a 15 MHz link; the partner is a model in Python or one of our own programs. It does not mean a real device: that starts with the FPGA. **Largest gap: USB low speed (6, 7) ran as single packets in both directions, not as a device that answers a token in time.**
 
 ## 1. Cells

@@ -2,7 +2,7 @@
 
 **A simulated RP2350 that touches only CS, SCK, MOSI and MISO boots the chip, loads a UART program, runs it, exchanges data, takes interrupts and reads the status**, at 15, 13.7, 10 and 7.5 MHz SCK and with a host that pauses. The complete RTL chip (four real engines) also runs 50 of 57 protocol tests that way.
 **Freeze rule:** a change to host/rtl or to the map needs a DECISIONS.md entry and a clean `sim/all.sh`, `sim/review.py timing`, `formal/run.py`, `sim/mutate.py`, `sim/gate.sh`. Only the real layout (timing, hold) may reopen it. sha256 (first 16) of the frozen files: ptv_bus 3a8bb07cbd1cbc1c, ptv_core 28384ae333868889, ptv_hlink ca6424eb7b60b102, ptv_host 1c8efbb72e50f0f3, ptv_mempair 9eaad86702b96b59, ptv_pads 1227686b31a1bc1c.
-Register map: host/register-map.md. Decisions: D67-D73. Code: host/host_bundle.txt. Not pushed to GitHub. Nothing has run on hardware yet.
+Register map: host/register-map.md. Decisions: D67-D73. Code: host/host_bundle.txt. On GitHub since 28 Dec (branches `ptv32-v1`, `ptv32-v1-complete`). Nothing has run on hardware yet.
 **Fix of 28 Dec (D75, Keval's yes):** an illegal word that halts its engine no longer sets the memory clash bit. Two gates in ptv_mempair, one connection in ptv_core; all tests of the freeze rule repeated, 0 differences. The program faults listed below are repaired too: 53 of 57 pass, the other three (sd, quadrature, dvp) expect a host without delay and are replaced by catalogue tests (design/final-review.md).
 
 ## Blocks (host/rtl)
@@ -19,12 +19,12 @@ Ideas worth knowing: one shift register sends and receives at the same time, bec
 ## Fits the limits
 | Limit | Value |
 |---|---|
-| ~32K cells for 8x4 tiles | 24.1K after synthesis, 29.3K placed with buffers, clock tree and hold cells (D79) |
+| ~32K cells for 8x4 tiles | 24.1K after synthesis; **31,782 in the official layout** with buffers, clock tree and hold cells (estimate was 29.3K, D79) |
 | Team gate 75 % of ~652k um2 | 56 % |
 | 60 MHz, slow corner 1.08 V 125 C | **+3.7 ns slack with global routes** in the proven floorplan (own target +3.5; real layout loses 1.3-3.3 ns more). The slowest path is inside an engine |
 | Routing | planned overflow 0; Metal3 38 % (router of the workspace, not the official one) |
 | Pins, clock, reset | 4 host pins as agreed, one clock, every flop reset (memories are not), release of rst_n synchronised |
-| Hold | -0.46 ns before hold repair, which the official flow does: check in build 4 |
+| Hold | +0.060 ns in the official layout, worst corner (-0.46 ns before the repair that the flow does) |
 
 ## Tests
 | Check | Result |
@@ -58,7 +58,7 @@ No fault in the RTL, so it is unchanged since the tests above. Found and fixed a
 - Pad delays (5 ns in, 8 ns out) are estimates. With other delays the sample point of MISO moves; the host can calibrate it with the chip ID.
 - SCK jitter was not tested. The two processes "host" and "chip" run at a fixed frequency ratio with random phase.
 - The filter adds 4 clocks to its pads; the simulator of the engine does not know it.
-- Layout numbers are estimates before detailed routing.
+- Layout numbers above are workspace estimates unless marked official; the official run: hardening/01_run_log.md.
 
 ## Rebuild (rehearsed from an empty folder)
 1. `project_read` engine/engine_v13_bundle.txt, host/host_bundle.txt and isa_final/unpack.py (the bundles arrive as files).

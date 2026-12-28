@@ -39,7 +39,7 @@ The `*_bundle.txt` files in `docs/` hold the same code as `code/` (or older vers
 | 134 catalogue protocols in simulation | all have a program; conditions and gaps: `docs/design/final-review.md` |
 | Real hardware | not tested yet |
 
-Warnings that remain: 51 slow edges, 3 overloaded nets. Some documents quote 29.3K cells: that was an estimate before the official run.
+Warnings that remain: 51 slow edges (46 at SRAM input pins), 3 overloaded nets. Some documents quote 29.3K cells: that was an estimate before the official run.
 
 ## Run it
 The scripts expect the code in `/home/claude/ptv` and the tools in `/home/claude` (Ubuntu 24.04):

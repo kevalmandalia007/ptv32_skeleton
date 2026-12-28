@@ -1,6 +1,6 @@
 # PTV-32 full chip: FROZEN 28 Dec 2026 (build 3 + final review, D78-D80)
 
-**Done: the real Tiny Tapeout top level exists, equals the simulator on every clock, and runs four protocols at once through one host, as RTL and as gate netlist.** The repository tree for GitHub is ready (`chip/make_repo.sh`) and accepted by Tiny Tapeout's own project tool. **All 134 catalogue protocols have run on it behind the four host wires (USB low speed only as single packets; conditions: design/final-review.md), and the placed chip has 29.3K cells.** One host file changed: the two-gate fix D75. Not done: official layout run, FPGA, anything on hardware. Nothing was pushed to GitHub.
+**Done: the real Tiny Tapeout top level exists, equals the simulator on every clock, and runs four protocols at once through one host, as RTL and as gate netlist.** **It passed the official layout, the precheck and 16 of 16 tests on the final netlist (28 Dec, run 52336323412): 31,782 cells, 66.7 MHz, hold +0.060 ns.** **All 134 catalogue protocols have run on it behind the four host wires (USB low speed only as single packets; conditions: design/final-review.md).** One host file changed: the two-gate fix D75. Not done: FPGA, anything on hardware. On GitHub: branch `ptv32-v1` (what was built) and `ptv32-v1-complete` (that plus code, documents, GDS and reports; hardening/github_archive.md).
 Code: `chip/chip_bundle.txt` (on top of the engine and host bundles). Decisions D74-D80.
 **Freeze rule:** rtl/, host/rtl/, chip/rtl/ and isa/ change only with a DECISIONS.md entry and a clean run of everything under "Rebuild" below. Only the official layout run (timing, hold, DRC) may reopen it. sha256: FREEZE.txt in the bundle (`chip/FREEZE.txt`).
 
@@ -39,7 +39,7 @@ Code: `chip/chip_bundle.txt` (on top of the engine and host bundles). Decisions 
 
 **The host link sets the limit of a mix, not the engines:** a lone word costs about 340 clocks (5.7 us) with header and polling. 921,600 baud worked in 4 of the 5 mixes; the SPI target then lost data. Rules for the RP2350 software (D77): serve waiting RX words first, most urgent engine first; one word per turn while others wait; pack 4 bytes per word when a bus cannot wait.
 
-## Layout study (workspace tools, estimate; the official run decides)
+## Layout study (workspace tools, estimates from before the official run; official numbers: hardening/01_run_log.md, last rows)
 | | Value |
 |---|---|
 | Synthesis, LibreLane's own script | 359,714 um2, 84 clock gates kept |
@@ -54,18 +54,18 @@ The 33.2K cells of the first version came from my script: it forbade the delay c
 |---|---|
 | 8x4 tiles, one top `tt_um_...`, exact ports, `yaml_version` 6, every source listed, all pins named | OK, checked with tt_tool.py (create-user-config, check-docs); pin names of MOSI / CS corrected |
 | Reprogrammable, no fixed protocol block | OK, four equal engines |
-| About 32K cells | OK: 24.1K synthesised, **29.3K placed** with clock tree and hold cells; 70 % of the 652k um2 the team counts as usable (own gate 75 %) |
-| 60 MHz, 1.2 V core, 3.3 V pads, 66 MHz output limit | OK in the estimate; outputs change at most once per clock |
+| About 32K cells | OK but full: 24.1K synthesised, **31,782 before fill in the official layout** (estimate was 29.3K); 70 % of the 652k um2 the team counts as usable (own gate 75 %) |
+| 60 MHz, 1.2 V core, 3.3 V pads, 66 MHz output limit | OK: 66.7 MHz in the slowest corner of the official layout; outputs change at most once per clock |
 | Flops not 0 at power-up, reset by rst_n | OK: every flop reset, simulated from unknown values |
 | State lost when deselected | OK: the host loads everything, 0.55 ms for all memories |
-| Only the Tiny Tapeout flow, precheck | flow unchanged; **real design not run yet (build 4)** |
-| SRAM: ExtendPowerStripes, do not only edit the LEF | OK: the step is used. Our LEF copy drops 16 obstruction boxes that the GDS does not have; LVS and power check passed with the stand-in. Mention it in the write-up |
+| Only the Tiny Tapeout flow, precheck | flow unchanged; **real design passes gds and precheck (28 Dec)** |
+| SRAM: ExtendPowerStripes, do not only edit the LEF | OK: the step is used. Our LEF copy drops 16 obstruction boxes that the GDS does not have; LVS and power check passed with the real chip. Mention it in the write-up |
 | Clock-gate cell | the PDK lists `lgcp_1` as "not to be chosen by the tools". We place it in the RTL: LibreLane's synthesis keeps it, the foundry rule deck finds 0 violations. Way back: build without `PTV_ICG`, about 10 % more area (D76) |
 | Tests, docs, public repo, licence | tests and data sheet ready; write-up, assembler command, examples per protocol: builds 5-6 |
 | Submission form | the competition page now says it was sent by e-mail to those who signed up |
 
 ## Limits, honestly
-- Pad and wire delays are not simulated; layout numbers are estimates before detailed routing.
+- Pad and wire delays are not simulated (static timing covers them).
 - The host is a model of the RP2350; its PIO program does not exist yet.
 - The peers in the mixes are our own programs in the simulator (USB: an independent sampler); interoperability with real devices is open.
 
@@ -90,6 +90,6 @@ The 33.2K cells of the first version came from my script: it forbade the delay c
 | Bundle | `python3 bundle.py` |
 
 ## For build 4
-1. Keval: allow a push; enable GitHub Pages (Settings > Pages > Source: GitHub Actions) for the viewer job.
-2. Push the tree first to branch `routing-gate` style planning (overflow 0), then the full build (~3 h): watch hold, 84 clock gates, gl_test.
-3. If hold fails: settings of branch `hold-margin`. If the clock gates cause trouble: remove PTV_ICG from VERILOG_DEFINES in config.json.
+1. Official layout: DONE, passed on the first try (28 Dec).
+2. Optional: a second build on a new branch with the 0.2 ns hold margin of branch `hold-margin`; keep it only if it is better.
+3. Next: the FPGA (design/fpga-tang-nano-20k.md). The viewer job needs GitHub Pages (Settings > Pages > Source: GitHub Actions) and `ptv32-v1` allowed in the environment `github-pages`.
