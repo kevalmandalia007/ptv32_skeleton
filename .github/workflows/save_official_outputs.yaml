@@ -1,0 +1,42 @@
+name: save official outputs
+# One-time job: copies the outputs of the passing layout run into full_project/results/official_layout (GitHub deletes them on 28 Mar 2027).
+on:
+  push:
+    branches: [ptv32-v1-complete]
+    paths: ['.github/workflows/save_official_outputs.yaml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  save:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { run-id: 52336323412, github-token: "${{ github.token }}", path: "${{ runner.temp }}/a", pattern: "[!g][!i]*" }
+      - uses: actions/download-artifact@v8
+        with: { run-id: 52336323412, github-token: "${{ github.token }}", path: "${{ runner.temp }}/a/gds_render", name: gds_render }
+      - uses: actions/download-artifact@v8
+        with: { run-id: 52336323412, github-token: "${{ github.token }}", path: "${{ runner.temp }}/a/gatelevel_test_results", name: gatelevel_test_results }
+      - name: pack
+        run: |
+          set -e
+          A=$RUNNER_TEMP/a; O=$PWD/full_project/results/official_layout; ls $A
+          (cd $A; find . -type f -printf '%s %P\n' | LC_ALL=C sort -k2 > $O/all_outputs_list.txt; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > $O/all_outputs.sha256)
+          for d in $(ls $A | grep -v GDS_logs); do cp -r $A/$d $O/; done
+          cd $A/GDS_logs
+          # every readable log, report and setting of all steps
+          find . -type f \( -name '*.log' -o -name '*.rpt' -o -name '*.json' -o -name '*.txt' -o -name '*.sdc' -o -name '*.csv' -o -name '*.yaml' -o -name '*.tcl' -o -name '*.err' -o -name '*.warnings' -o -name '*.xml' \) -size -40M -print0 | LC_ALL=C sort -z > /tmp/l
+          tar --null -T /tmp/l -c | xz -9 -T0 > $O/flow_logs_and_reports.tar.xz
+          # final views, one compressed file each
+          mkdir -p $O/final; for f in $(find . -path '*/final/*' -type f ! -name '*.gds' ! -name '*.json' ! -name '*.oas'); do t=$O/final/$(echo "${f#./}" | sed 's#.*/final/##'); mkdir -p $(dirname $t); xz -9 -T0 -c $f > $t.xz; done
+          cd $O
+          find . -type f -size +20M ! -name '*.xz' ! -name '*.gz' ! -name '*.png' -exec xz -9 -T0 {} +
+          find . -type f -size +90M -printf 'too large for GitHub, left out: %s %P\n' -delete | tee left_out.txt; [ -s left_out.txt ] || rm left_out.txt
+          du -ah . | sort -h | tail -60; du -sh .
+      - name: commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f full_project/results/official_layout; git status --short | head -100
+          git commit -q -m "Outputs of the official layout run 52336323412: GDS, final netlist, reports, precheck, gate-level results"
+          git push
