@@ -1,0 +1,1015 @@
+# PTV-32 skeleton hardening repo — text bundle (20 Dec 2026)
+# Recreate: split on lines '=== FILE: <path> ===' and write each body to <path>; chmod +x scripts/*
+# Upstream files NOT inlined (copy unchanged from https://github.com/TinyTapeout/ttihp-cmos5l-sram-example, Apache-2.0):
+#   LICENSE, librelane_plugin_sram_pdn.py, odb_stripes.py -> repo root;  src/pdn_cfg.tcl -> src/
+
+=== FILE: .gitignore ===
+.DS_Store
+.idea
+*.vcd
+*.fst
+*.fst.hier
+runs
+tt_submission
+src/user_config.json
+src/config_merged.json
+test/sim_build
+test/__pycache__/
+test/results.xml
+test/gate_level_netlist.v
+tt/
+results/
+__pycache__/
+gds_render*
+*.log
+
+=== FILE: README.md ===
+# PTV-32 skeleton — hardening test for the Jane Street Protocol Emulator ASIC
+
+Tiny Tapeout project (IHP SG13CMOS5L, 8x4 tiles, 60 MHz) with the **real floorplan and size** of the
+PTV-32 v1.1 design but placeholder logic. It answers one question before the real RTL is written:
+*does this fit, route, close timing and pass precheck?*
+
+**Start here: [RUNBOOK.md](RUNBOOK.md)** — `./scripts/harden.sh all` does everything.
+
+| file | what |
+|---|---|
+| `src/project.v` | top `tt_um_ptv32_skeleton`: pad sync, SPI host link, 4 engines, 8 SRAM macros + neighbour borrow, time base, 2 CRC, flags, pin-owner mux, `FILL` area pad |
+| `src/ptv_engine_skel.v` | one engine: regs X/Y/Z/W, OSR/ISR, timer, counters, 4x32 FIFOs, approximate decode |
+| `src/ptv_dp.v`, `src/ptv_comb.v` | real v1.1 datapath, next-PC/condition, rotator, pin window |
+| `src/ptv_filler.v` | `FILL` lanes of LFSR+adder (~5.5k µm² each) to reach the full v1.1 area |
+| `src/sram_bb.v` | black box for `RM_IHPSG13_1P_64x16_c2` (A_DLY tied high, as IHP requires) |
+| `src/config.json` | LibreLane config: 8 macro placements, SRAM PDN hookup, 16.667 ns clock |
+| `src/pdn_cfg.tcl`, `librelane_plugin_sram_pdn.py`, `odb_stripes.py` | SRAM power-stripe plugin from TinyTapeout/ttihp-cmos5l-sram-example (Apache-2.0, see LICENSE) |
+| `scripts/harden.sh` | setup / run N / precheck N / all |
+| `scripts/report.py` | grades a run: utilisation, timing, DRC/LVS, SRAM power |
+
+Floorplan (die 1724.16 × 710.64 µm, I/O pins along the top-left edge): 4 macros bottom row (FS, y=3.78),
+4 macros top row (N, y=638.82), x = 273.12 / 542.88 / 812.64 / 1082.40 — all on the 11.24 µm SRAM column
+grid so the 44.96 µm VPWR stripes land on the macro VDD! columns. Logic fills the band between the rows.
+
+Pre-hardening synthesis (Yosys, IHP slow lib, macros excluded): FILL=0 → 367.5k µm², 25.2k cells, 2,725 flops;
+FILL=14 → 444.8k µm². Not functional — area/timing/routing test only.
+
+=== FILE: RUNBOOK.md ===
+# RUNBOOK — local skeleton hardening on Kubuntu 26.04
+
+Goal: prove that the PTV-32 floorplan (8 SRAM macros + ~370–410k µm² of logic) **places, routes, meets
+60 MHz, powers the SRAMs and passes TT precheck** on IHP SG13CMOS5L, 8x4 tiles — before we write the real RTL.
+
+Tool pins (= what Tiny Tapeout's own CI uses for this shuttle, `tt-gds-action@ttihp27a`):
+
+| item | value |
+|---|---|
+| PDK | `ihp-sg13cmos5l` (LibreLane downloads it on the first run) |
+| LibreLane | `3.1.0rc1` (cmos5l needs Magic ≥ 8.3.657 and ciel ≥ 3; the web guide's 3.1.0.dev8 is older) |
+| container | `ghcr.io/librelane/librelane:3.1.0rc1` (all EDA tools live in here) |
+| precheck PDK commit | `e73adb4045731ddec21634146d536380057f6a26` |
+
+Budget: ~10 GB disk (image ~4 GB, PDK ~1–2 GB, each run 1–3 GB), 16 GB RAM recommended,
+roughly 1–3 h per run on a laptop (first run longer: PDK download). Plug the laptop in.
+
+---
+
+## 1. One-time system packages (≈10 min)
+
+```bash
+sudo apt update
+sudo apt install -y git python3-venv python3-pip docker.io docker-buildx librsvg2-bin pngquant klayout
+sudo usermod -aG docker $USER
+# log out and back in (or reboot) so the docker group applies, then check:
+docker run --rm hello-world
+```
+
+If `docker run` says *permission denied* you have not re-logged in. If `python3 --version` is 3.14 and a
+`pip install` in step 2 fails building a wheel, use Python 3.12 via uv instead:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh     # then open a new terminal
+uv python install 3.12
+uv venv --python 3.12 ~/ttsetup/venv               # harden.sh will reuse this venv
+```
+
+## 2. Unpack and set up (≈10–20 min, mostly the image pull)
+
+```bash
+mkdir -p ~/asic && cd ~/asic
+tar xzf ~/Downloads/ptv32_skeleton.tar.gz
+cd ptv32_skeleton
+./scripts/harden.sh setup
+```
+
+`setup` makes the venv at `~/ttsetup/venv`, clones `tt-support-tools` into `./tt`, installs LibreLane 3.1.0rc1,
+pulls the container, makes a git repo (the TT tool needs one) and runs the docs check. It ends with `setup OK`.
+
+## 3. Run 1 — FILL=0 (skeleton only)
+
+```bash
+./scripts/harden.sh run 0
+```
+
+Everything goes to `results/fill0/`. The last thing printed is the graded summary (`results/fill0/summary.txt`).
+
+## 4. Run 2 — FILL=7 (full v1.1 size)
+
+```bash
+./scripts/harden.sh run 7
+```
+
+`FILL` adds 7 lanes of LFSR+adder (~5.5k µm² each) so the logic matches the full v1.1 estimate (~406k µm²).
+The script rewrites the `parameter FILL = N` default in `src/project.v` for you.
+
+Or run both unattended: `./scripts/harden.sh all` (setup + run 0 + run 7, prints both summaries).
+
+## 5. What to read off
+
+Lint: Verilator reports ~24 `UNUSEDSIGNAL` warnings (skeleton leaves signals unused). Warnings do not stop the flow; errors would.
+
+
+`summary.txt` grades each line PASS / CHECK / FAIL:
+
+| line | pass gate | if it fails |
+|---|---|---|
+| logic utilisation (excl. macros) | < 75 % (we expect ~56–63 %) | logic too big → cut per ISA ablation list |
+| setup WNS | ≥ 0 at all corners; CHECK = only slow corner fails | look at the worst path: is it SRAM DOUT → next-PC → ADDR? |
+| hold WNS | ≥ 0 | usually fixed by the flow; report it |
+| routing DRC / LVS / KLayout DRC | 0 | send me the step log |
+| ExtendPowerStripes log | present, no errors | plugin not loaded → plugin files must sit at the repo root |
+| irdrop.rpt | no unconnected VPWR/VGND shapes | SRAM not powered → stripe offset/macro x wrong |
+| slew / cap / antenna | 0 (CHECK if a few) | usually OK for a skeleton; note them |
+
+Also useful:
+
+- `results/fillN/stats_fillN.txt` (cell counts, utilisation) and `warnings_fillN.txt`.
+- The worst setup path: `results/fillN/run/*-openroad-stapostpnr/*/max.rpt` (one folder per corner).
+- Layout picture: `results/fillN/gds_render.png`. Interactive: `./tt/tt_tool.py --pdk ihp-sg13cmos5l --open-in-klayout`
+  (opens the *current* `runs/wokwi`, i.e. the last run).
+
+## 6. Precheck
+
+Authoritative way (what TT will run on submission): push the repo to GitHub — `.github/workflows/gds.yaml`
+runs harden + precheck on TT's own runners (GL test is off: the skeleton is not functional). Rename the top module first: TT requires
+`tt_um_<github-username>_...`; change it in `info.yaml` **and** `src/project.v`.
+
+Local way (optional, needs nix):
+
+```bash
+sh <(curl -L https://nixos.org/nix/install) --daemon     # one-time, then open a new terminal
+./scripts/harden.sh precheck 7
+```
+
+It fetches the precheck's pinned PDK into `~/ttsetup/pdk-precheck`, then runs `tt/precheck/precheck.py`
+in TT's nix shell (KLayout + Magic of the versions it expects). The log goes to `results/fill7/precheck.log`.
+
+## 7. Send back
+
+```bash
+tar czf ptv32_results.tar.gz results/*/summary.txt results/*/stats_* results/*/warnings_* \
+    results/*/gds_render.png results/*/precheck.log 2>/dev/null
+```
+
+Upload that file (a few hundred kB) here. Do not send `results/*/run/` (GB).
+
+## Troubleshooting
+
+| symptom | fix |
+|---|---|
+| `Failed to pull image` | check `docker run hello-world`; corporate/college proxy → set Docker's proxy |
+| run dies with no message mid-route | out of RAM: close the browser, or add swap (`sudo fallocate -l 16G /swapfile …`) |
+| `[ERROR] … PDN` mentioning macros | `pdn_cfg.tcl` must be the one in `src/`; send `results/fillN/run/*-generatepdn*/*.log` |
+| `Project.ExtendPowerStripes` unknown | `librelane_plugin_sram_pdn.py` and `odb_stripes.py` must be at repo root, run from repo root |
+| `create-user-config` says not a git repo | `git init && git add -A && git commit -m x` |
+| `yosys port read failed` / `project.v not found` | keep the repo under your home folder (the WASM yosys used by tt_tool can't see /tmp) |
+| want to stop a run | Ctrl-C; the next `run` starts clean |
+
+=== FILE: info.yaml ===
+# Tiny Tapeout project information
+project:
+  title:        "PTV-32 protocol emulator (skeleton hardening run)"      # Project title
+  author:       "Keval Mandalia and team"      # Your name
+  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
+  description:  "Skeleton of a 4-engine programmable protocol emulator: 8 IHP SRAM macros, placeholder logic of the real size"      # One line description of what your project does
+  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
+
+  # How many tiles your design occupies? A single tile is about 202x155 uM.
+  tiles: "8x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+
+  # Your top module name must start with "tt_um_". Make it unique by including your github username:
+  top_module:  "tt_um_ptv32_skeleton"
+
+  # List your project's source files here.
+  # Source files must be in ./src and you must list each source file separately, one per line.
+  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  source_files:
+    - "project.v"
+    - "ptv_engine_skel.v"
+    - "ptv_dp.v"
+    - "ptv_comb.v"
+    - "ptv_filler.v"
+    - "sram_bb.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+pinout:
+  # Inputs
+  ui[0]: "P0 protocol in"
+  ui[1]: "P1 protocol in"
+  ui[2]: "P2 protocol in"
+  ui[3]: "P3 protocol in"
+  ui[4]: "P4 protocol in"
+  ui[5]: "host CS (P20)"
+  ui[6]: "host SCK (P21)"
+  ui[7]: "host MOSI (P22)"
+
+  # Outputs
+  uo[0]: "P13 protocol out"
+  uo[1]: "P14 protocol out"
+  uo[2]: "P15 protocol out"
+  uo[3]: "P16 protocol out"
+  uo[4]: "P17 protocol out"
+  uo[5]: "P18 protocol out"
+  uo[6]: "P19 protocol out"
+  uo[7]: "host MISO / IRQ (P23)"
+
+  # Bidirectional pins
+  uio[0]: "P5 protocol in/out"
+  uio[1]: "P6 protocol in/out"
+  uio[2]: "P7 protocol in/out"
+  uio[3]: "P8 protocol in/out"
+  uio[4]: "P9 protocol in/out"
+  uio[5]: "P10 protocol in/out"
+  uio[6]: "P11 protocol in/out"
+  uio[7]: "P12 protocol in/out"
+
+# Do not change!
+yaml_version: 6
+
+=== FILE: .github/workflows/gds.yaml ===
+name: gds
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  gds:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build GDS
+        uses: TinyTapeout/tt-gds-action@ttihp27a
+        with:
+          pdk: ihp-sg13cmos5l # or ihp-sg13g2
+
+  precheck:
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Run Tiny Tapeout Precheck
+        uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
+
+  # gl_test removed: the skeleton is not functional (no cocotb test). Restore it with the real RTL.
+
+  viewer:
+    needs: gds
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to verify the deployment originates from an appropriate source
+    steps:
+      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a
+
+=== FILE: docs/info.md ===
+## How it works
+
+Skeleton of the PTV-32 protocol emulator for the first hardening run: four engines (registers, shift
+registers, timer, divider, FIFOs and the real condition/next-PC and datapath logic), eight IHP
+RM_IHPSG13_1P_64x16_c2 SRAM macros (2 per engine), an SPI host link, pad synchronisers, the pin-owner
+mux, the 48-bit time base, two CRC units and eight flags. It has the size and the critical paths of the
+real design; it is not functional.
+
+## How to test
+
+Not meant to be tested: this run measures area, routability, timing at 60 MHz, SRAM power hookup and
+precheck. The functional RTL replaces `ptv_engine_skel.v` and the host link.
+
+## External hardware
+
+None.
+
+=== FILE: scripts/harden.sh ===
+#!/usr/bin/env bash
+# PTV-32 skeleton: local Tiny Tapeout hardening (IHP SG13CMOS5L, 8x4, 60 MHz).
+#
+#   ./scripts/harden.sh setup      one-time: venv, tt-support-tools, LibreLane, image pull
+#   ./scripts/harden.sh run 0      harden with FILL=0 (skeleton only, ~368k um^2 logic)
+#   ./scripts/harden.sh run 7      harden with FILL=7 (adds ~38k um^2 -> full v1.1 size)
+#   ./scripts/harden.sh precheck 7 local TT precheck on results/fill7 (needs nix)
+#   ./scripts/harden.sh all        setup + run 0 + run 7 + report both
+#
+# Results of each run are copied to results/fillN/ (runs/wokwi is overwritten by the next run).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+
+# Pins: match TinyTapeout/tt-gds-action@ttihp27a for ihp-sg13cmos5l
+export PDK=ihp-sg13cmos5l
+export PDK_ROOT=${PDK_ROOT:-$HOME/ttsetup/pdk}
+export LIBRELANE_TAG=${LIBRELANE_TAG:-3.1.0rc1}
+VENV=${VENV:-$HOME/ttsetup/venv}
+PRECHECK_PDK_VERSION=e73adb4045731ddec21634146d536380057f6a26   # precheck@ttihp27a
+
+act() { source "$VENV/bin/activate"; }
+
+setup() {
+  command -v docker >/dev/null || { echo "Docker missing: see RUNBOOK.md step 1"; exit 1; }
+  docker info >/dev/null 2>&1 || { echo "Docker not usable by $USER (group? daemon?): see RUNBOOK.md step 1"; exit 1; }
+  py=$(command -v python3.13 || command -v python3.12 || command -v python3.11 || command -v python3)
+  "$py" -c 'import sys; assert sys.version_info >= (3,11), sys.version' \
+    || { echo "need Python >= 3.11"; exit 1; }
+  mkdir -p "$PDK_ROOT" "$(dirname "$VENV")"
+  [ -d "$VENV" ] || "$py" -m venv "$VENV"
+  act
+  pip install -q --upgrade pip
+  [ -d tt ] || git clone -q https://github.com/TinyTapeout/tt-support-tools tt
+  pip install -q -r tt/requirements.txt
+  pip install -q "librelane==$LIBRELANE_TAG"
+  docker pull "ghcr.io/librelane/librelane:$LIBRELANE_TAG"
+  [ -d .git ] || { git init -q; git add -A; git -c user.name=ptv -c user.email=ptv@local commit -qm "skeleton"; }
+  ./tt/tt_tool.py --pdk $PDK --check-docs
+  echo "setup OK (PDK will be downloaded into $PDK_ROOT by the first run)"
+}
+
+run() {
+  local n=${1:?FILL value, e.g. 0 or 7}
+  act
+  sed -i -E "s/(parameter FILL = )[0-9]+/\1$n/" src/project.v
+  grep -q "parameter FILL = $n" src/project.v
+  ./tt/tt_tool.py --pdk $PDK --create-user-config
+  local t0=$(date +%s)
+  ./tt/tt_tool.py --pdk $PDK --harden 2>&1 | tee "harden_fill$n.log"
+  echo "harden time: $(( ($(date +%s)-t0)/60 )) min"
+  ./tt/tt_tool.py --pdk $PDK --print-warnings  > "warnings_fill$n.txt" 2>&1 || true
+  ./tt/tt_tool.py --pdk $PDK --print-stats     > "stats_fill$n.txt"    2>&1 || true
+  ./tt/tt_tool.py --pdk $PDK --print-cell-category > "cells_fill$n.txt" 2>&1 || true
+  ./tt/tt_tool.py --pdk $PDK --create-tt-submission || true
+  ./tt/tt_tool.py --pdk $PDK --create-png || echo "(png needs librsvg2-bin + pngquant)"
+  rm -rf "results/fill$n"; mkdir -p "results/fill$n"
+  cp -r runs/wokwi "results/fill$n/run"
+  [ -d tt_submission ] && cp -r tt_submission "results/fill$n/"
+  mv "harden_fill$n.log" "warnings_fill$n.txt" "stats_fill$n.txt" "cells_fill$n.txt" "results/fill$n/"
+  ls gds_render*.png >/dev/null 2>&1 && cp gds_render*.png "results/fill$n/" || true
+  python3 scripts/report.py "results/fill$n/run" | tee "results/fill$n/summary.txt" || true
+}
+
+precheck() {
+  local n=${1:?FILL value}
+  act
+  command -v nix-shell >/dev/null || { echo "nix missing: see RUNBOOK.md step 6 (or use the GitHub precheck)"; exit 1; }
+  pip install -q -r tt/precheck/requirements.txt
+  # precheck pins its own PDK commit; fetch it next to the run PDK
+  local PR=$HOME/ttsetup/pdk-precheck
+  mkdir -p "$PR"
+  ciel enable --pdk-root "$PR" --pdk ihp-sg13cmos5l "$PRECHECK_PDK_VERSION"
+  local gds; gds=$(ls "$ROOT/results/fill$n/tt_submission/"*.gds* | head -1)
+  (cd tt/precheck && PDK_ROOT=$PR PDK=$PDK nix-shell --run "python precheck.py --gds $gds --tech $PDK") \
+    2>&1 | tee "results/fill$n/precheck.log"
+  cp -r tt/precheck/reports "results/fill$n/precheck_reports" || true
+}
+
+case "${1:-}" in
+  setup) setup ;;
+  run) run "${2:-}" ;;
+  precheck) precheck "${2:-}" ;;
+  all) setup; run 0; run 7; echo; cat results/fill0/summary.txt results/fill7/summary.txt ;;
+  *) sed -n 2,11p "$0"; exit 1 ;;
+esac
+
+=== FILE: scripts/report.py ===
+#!/usr/bin/env python3
+"""Summarise one LibreLane run of the PTV-32 skeleton and grade it.
+
+usage: python3 scripts/report.py [RUN_DIR]     (default: runs/wokwi)
+Prints a table and PASS/CHECK/FAIL per gate. Exit code 1 if any gate FAILs.
+"""
+import glob, json, os, re, sys
+
+run = sys.argv[1] if len(sys.argv) > 1 else "runs/wokwi"
+MACRO_AREA = 8 * 236.8 * 64.36          # 8 x RM_IHPSG13_1P_64x16_c2, um^2
+CLOCK_NS = 16.667                        # 60 MHz
+
+mfile = os.path.join(run, "final", "metrics.json")
+if not os.path.exists(mfile):
+    sys.exit(f"no {mfile}: the run did not finish; look at the last step dir in {run}/")
+m = json.load(open(mfile))
+
+
+def pick(prefix, agg=min):
+    """All metrics starting with prefix (over corners); agg over them."""
+    vals = [v for k, v in m.items() if (k == prefix or k.startswith(prefix + "__"))
+            and isinstance(v, (int, float))]
+    return agg(vals) if vals else None
+
+
+def fmt(v, nd=3):
+    return "n/a" if v is None else (f"{v:,.{nd}f}" if isinstance(v, float) else f"{v:,}")
+
+
+core = m.get("design__core__area")
+std = m.get("design__instance__area__stdcell") or m.get("design__instance__area")
+logic_pct = None
+if core and std:
+    std_only = std if "design__instance__area__stdcell" in m else std - MACRO_AREA
+    logic_pct = 100.0 * std_only / (core - MACRO_AREA)
+
+rows, worst = [], 0   # 0 PASS, 1 CHECK, 2 FAIL
+
+
+def gate(name, val, ok, check=None, unit=""):
+    global worst
+    if val is None:
+        st = "CHECK (missing)"; worst = max(worst, 1)
+    elif ok(val):
+        st = "PASS"
+    elif check and check(val):
+        st = "CHECK"; worst = max(worst, 1)
+    else:
+        st = "FAIL"; worst = 2
+    rows.append((name, fmt(val) + unit, st))
+
+
+gate("logic utilisation (excl. macros)", logic_pct, lambda v: v < 75, lambda v: v < 80, " %")
+typ_ok = all(v >= 0 for k, v in m.items()
+             if k.startswith("timing__setup__ws__corner") and "typ" in k) or None
+gate("setup WNS, worst corner", pick("timing__setup__ws"), lambda v: v >= 0,
+     lambda v: bool(typ_ok), unit=" ns")   # CHECK = only the slow corner fails
+gate("hold WNS, worst corner", pick("timing__hold__ws"), lambda v: v >= 0, unit=" ns")
+gate("routing DRC errors", pick("route__drc_errors", max), lambda v: v == 0)
+gate("LVS errors", pick("design__lvs_error__count", max), lambda v: v == 0)
+gate("KLayout DRC errors", pick("klayout__drc_error__count", max), lambda v: v == 0)
+gate("power-grid violations", pick("design__power_grid_violation__count", max),
+     lambda v: v == 0, lambda v: True)   # SRAM plugin leaves these as warnings; see irdrop
+gate("max slew violations", pick("design__max_slew_violation__count", max), lambda v: v == 0, lambda v: v < 50)
+gate("max cap violations", pick("design__max_cap_violation__count", max), lambda v: v == 0, lambda v: v < 50)
+gate("antenna violating nets", pick("antenna__violating__nets", max), lambda v: v == 0, lambda v: v < 10)
+
+print(f"\nPTV-32 skeleton run: {run}")
+print(f"  instances {fmt(m.get('design__instance__count'))}, core area {fmt(core, 0)} um^2, "
+      f"std-cell area {fmt(std, 0)} um^2, macros {MACRO_AREA:,.0f} um^2")
+s = pick("timing__setup__ws")
+if s is not None:
+    print(f"  setup slack {s:.3f} ns at {CLOCK_NS} ns -> fmax ~ {1000/(CLOCK_NS - s):.1f} MHz (worst corner)")
+print()
+w = max(len(r[0]) for r in rows)
+for n, v, st in rows:
+    print(f"  {n:<{w}}  {v:>14}  {st}")
+
+# SRAM power hookup (TT SRAM example checklist)
+print("\nSRAM power hookup:")
+ext = sorted(glob.glob(os.path.join(run, "*-project-extendpowerstripes", "*.log")))
+if ext:
+    txt = open(ext[-1], errors="ignore").read()
+    bad = re.findall(r"(?im)^.*(error|warning|not found|failed).*$", txt)
+    print(f"  ExtendPowerStripes log: {ext[-1]}  ({len(bad)} warning/error lines)")
+    for line in bad[:8]:
+        print("    " + line.strip()[:120])
+else:
+    print("  ExtendPowerStripes log NOT FOUND: the plugin did not run (check librelane_plugin_sram_pdn.py is at repo root)")
+    worst = max(worst, 1)
+ir = sorted(glob.glob(os.path.join(run, "*-openroad-irdropreport", "irdrop.rpt")))
+if ir:
+    txt = open(ir[-1], errors="ignore").read()
+    unconnected = re.findall(r"(?i)(unconnected|disconnected|floating)[^\n]*", txt)
+    print(f"  irdrop.rpt: {ir[-1]}")
+    print("  " + ("no unconnected VPWR/VGND shapes reported" if not unconnected
+                  else f"{len(unconnected)} unconnected-shape lines -> SRAM not powered, FAIL"))
+    if unconnected:
+        worst = 2
+    for line in txt.splitlines():
+        if re.search(r"(?i)worst|average", line):
+            print("    " + line.strip())
+else:
+    print("  irdrop.rpt not found"); worst = max(worst, 1)
+
+print("\nOVERALL:", ["PASS", "CHECK (read the lines marked CHECK)", "FAIL"][worst])
+sys.exit(1 if worst == 2 else 0)
+
+=== FILE: src/config.json ===
+{
+  "//": "DO NOT EDIT THIS FILE before reading the comments below:",
+
+  "//": "This is the default configuration for Tiny Tapeout projects. It should fit most designs.",
+  "//": "If you change it, please make sure you understand what you are doing. We are not responsible",
+  "//": "if your project fails because of a bad configuration.",
+
+  "//": "!!! DO NOT EDIT THIS FILE unless you know what you are doing !!!",
+
+  "//": "If you get stuck with this config, please open an issue or get in touch via the discord.",
+
+  "//": "Here are some of the variables you may want to change:",
+
+  "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
+  "//": "Users have reported that values up to 80 worked well for them.",
+  "PL_TARGET_DENSITY_PCT": 60,
+
+  "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
+  "//": "The value is in nanoseconds: 16.667 ns = 60 MHz, the competition clock (PTV-32 HLD).",
+  "CLOCK_PERIOD": 16.667,
+
+  "//": "Hold slack margin - Increase them in case you are getting hold violations.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+
+  "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
+  "RUN_LINTER": 1,
+  "LINTER_INCLUDE_PDK_MODELS": 1,
+
+  "//": "If you need a custom clock configuration, read the following documentation first:",
+  "//": "https://tinytapeout.com/faq/#how-can-i-map-an-additional-external-clock-to-one-of-the-gpios",
+  "CLOCK_PORT": "clk",
+
+
+  "//": "======== IHP SRAM macros: 8 x RM_IHPSG13_1P_64x16_c2 (PTV-32: 2 per engine) ========",
+  "//": "Adapted from TinyTapeout/ttihp-cmos5l-sram-example (Apache-2.0).",
+  "//": "Project.ExtendPowerStripes (librelane_plugin_sram_pdn.py) runs after the PDN generator and powers the macros.",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+
+  "//": "Floorplan (die 1724.16 x 710.64 um): two rows of four, columns on the macro power-column grid",
+  "//": "x = 3.36 + n x 11.24 um (n = 24, 48, 72, 96); stacked macros share x (stripe rule). Bottom row FS",
+  "//": "(pins face up), top row N (pins face down): all pins face the logic band between the rows. The",
+  "//": "top-left corner (tile I/O pins at x 30-191 um on the top edge) is kept free. E0/E1 bottom, E2/E3 top.",
+  "MACROS": {
+    "RM_IHPSG13_1P_64x16_c2": {
+      "instances": {
+        "sram_e0_lo": { "location": [273.12, 3.78], "orientation": "FS" },
+        "sram_e0_hi": { "location": [542.88, 3.78], "orientation": "FS" },
+        "sram_e1_lo": { "location": [812.64, 3.78], "orientation": "FS" },
+        "sram_e1_hi": { "location": [1082.40, 3.78], "orientation": "FS" },
+        "sram_e2_lo": { "location": [273.12, 638.82], "orientation": "N" },
+        "sram_e2_hi": { "location": [542.88, 638.82], "orientation": "N" },
+        "sram_e3_lo": { "location": [812.64, 638.82], "orientation": "N" },
+        "sram_e3_hi": { "location": [1082.40, 638.82], "orientation": "N" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_slow_1p08V_125C.lib"]
+      }
+    }
+  },
+
+  "//": "Each macro has two supply rails (VDD!, VDDARRAY!) and one ground rail (VSS!).",
+  "PDN_MACRO_CONNECTIONS": [
+    "sram_e0_lo VPWR VGND VDD! VSS!",
+    "sram_e0_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e0_hi VPWR VGND VDD! VSS!",
+    "sram_e0_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e1_lo VPWR VGND VDD! VSS!",
+    "sram_e1_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e1_hi VPWR VGND VDD! VSS!",
+    "sram_e1_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e2_lo VPWR VGND VDD! VSS!",
+    "sram_e2_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e2_hi VPWR VGND VDD! VSS!",
+    "sram_e2_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e3_lo VPWR VGND VDD! VSS!",
+    "sram_e3_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e3_hi VPWR VGND VDD! VSS!",
+    "sram_e3_hi VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "//": "pdngen checks the SRAM power connections before ExtendPowerStripes makes them: errors expected there.",
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+  "//": "Magic DRC flags the macro internals; the TT precheck runs the full KLayout DRC deck on the final GDS.",
+  "RUN_MAGIC_DRC": 0,
+  "//": "Magic sees stripes over the macro's Metal4 obstruction (LEF abstract) as illegal overlaps.",
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+
+  "//": "PDN stripes matched to the macro Metal4 power columns (11.24 um pitch; VPWR->VGND 5.62 um).",
+  "//": "PDN stripes matched to the macro columns (see PDN_VPITCH below): VPWR->VGND 5.62 um, first VPWR at 9.03 um.",
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
+
+  "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
+
+  "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+  "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
+  "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+
+  "//": "Save some time",
+  "RUN_KLAYOUT_XOR": 0,
+  "RUN_KLAYOUT_DRC": 0,
+
+  "//": "Don't put clock buffers on the outputs",
+  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
+
+  "//": "Reduce wasted space",
+  "TOP_MARGIN_MULT": 1,
+  "BOTTOM_MARGIN_MULT": 1,
+  "LEFT_MARGIN_MULT": 6,
+  "RIGHT_MARGIN_MULT": 6,
+
+  "//": "Absolute die size",
+  "FP_SIZING": "absolute",
+
+  "GRT_ALLOW_CONGESTION": 1,
+
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+
+  "//": "SRAM: pitch 44.96 = 4 x the macro's 11.24 um power-column pitch (TT SRAM example); 2.1 um fits the 2.81 um columns.",
+  "PDN_VPITCH": 44.96,
+  "PDN_VWIDTH": 2.1,
+
+  "//": "Clock",
+  "RUN_CTS": 1,
+
+  "//": "Don't generate power rings",
+  "PDN_MULTILAYER": 0,
+
+  "//": "MAGIC_DEF_LABELS may cause issues with LVS",
+  "MAGIC_DEF_LABELS": 0,
+
+  "//": "Only export pin area in LEF (without any connected nets)",
+  "MAGIC_WRITE_LEF_PINONLY": 1
+}
+
+=== FILE: src/project.v ===
+/*
+ * PTV-32 protocol emulator: SKELETON for the first hardening run (20 Dec 2026).
+ * Real floorplan content: 4 engines (state + measured combinational paths), 8 IHP SRAM macros
+ * (2 per engine = 64 x 32, a stopped neighbour's pair lends 64 more words), SPI host link,
+ * 2-flop pad synchronisers, pin-owner mux on the 16 drivable pads, 48-bit time base, 2 CRC units,
+ * 8 flags. NOT functional RTL: decode and host protocol are simplified. Purpose: area, routability,
+ * 60 MHz timing of SRAM DOUT -> next PC -> SRAM ADDR, SRAM power hookup, precheck.
+ * Host frame (48 bits, MSB first, CS low): [47:44] cmd, [43:42] engine, [41:32] addr, [31:0] data.
+ */
+`default_nettype none
+module tt_um_ptv32_skeleton #(parameter FILL = 0) (
+    input  wire [7:0] ui_in, output wire [7:0] uo_out,
+    input  wire [7:0] uio_in, output wire [7:0] uio_out, output wire [7:0] uio_oe,
+    input  wire ena, input wire clk, input wire rst_n);
+
+  // ---------------- pads (P0-P4 ui_in[4:0], P5-P12 uio, P13-P19 uo_out[6:0], P20-P22 ui_in[7:5], P23 uo_out[7])
+  wire [23:0] pad_out_val;  // what the owner mux drives (uo_out read back)
+  wire [23:0] pad_raw = {pad_out_val[23], ui_in[7:5], pad_out_val[19:13], uio_in, ui_in[4:0]};
+  reg  [23:0] sync1, sync2;
+  always @(posedge clk) begin sync1 <= pad_raw; sync2 <= sync1; end
+
+  // ---------------- SPI host link (CS = P20, SCK = P21, MOSI = P22, MISO/IRQ = P23)
+  wire cs = sync2[20], sck = sync2[21], mosi = sync2[22];
+  reg sck_d; reg [47:0] sh; reg [5:0] nbit; reg [31:0] miso_sh;
+  reg [3:0] cmd; reg [1:0] heng; reg [9:0] haddr; reg [31:0] hdata; reg hstrobe;
+  always @(posedge clk) begin
+    sck_d <= sck; hstrobe <= 1'b0;
+    if (!rst_n || cs) begin nbit <= 0; end
+    else if (sck && !sck_d) begin
+      sh <= {sh[46:0], mosi}; nbit <= nbit + 1; miso_sh <= {miso_sh[30:0], 1'b0};
+      if (nbit == 6'd47) begin {cmd, heng, haddr, hdata} <= {sh[46:0], mosi}; hstrobe <= 1'b1; nbit <= 0; end
+    end
+  end
+  reg [3:0] run; reg [47:0] owner;  // 2 bits per pad: owner engine
+  reg [23:0] od, own_en; reg [1:0] irq_src_sel;
+
+  // ---------------- engines + SRAM
+  wire [31:0] ins [0:3]; wire [6:0] faddr [0:3]; wire ldst [0:3]; wire st [0:3]; wire [6:0] la [0:3]; wire [31:0] sd [0:3];
+  wire [23:0] pv [0:3]; wire [23:0] pd [0:3]; wire [31:0] rxq [0:3]; wire [2:0] txl [0:3]; wire [2:0] rxl [0:3];
+  wire [7:0] fs [0:3]; wire [7:0] fc [0:3]; wire irqe [0:3]; wire crcb [0:3]; wire crce [0:3];
+  wire [15:0] dout_lo [0:3]; wire [15:0] dout_hi [0:3];
+  reg [47:0] tb; reg [7:0] flags; reg [31:0] crc [0:1]; reg [31:0] poly [0:1]; reg [4:0] cw [0:1]; reg [1:0] catt [0:1];
+  wire [31:0] crcv0 = crc[0], crcv1 = crc[1];
+
+  // address / data seen by each macro pair m (pair m belongs to engine m; engine m^1 may borrow it when m is stopped)
+  wire [5:0] maddr [0:3]; wire mwe [0:3]; wire [31:0] mdin [0:3];
+  genvar m;
+  generate for (m = 0; m < 4; m = m + 1) begin : pairs
+    wire host_wr = hstrobe && cmd == 4'd0 && heng == m;
+    localparam integer nb = m ^ 1;
+    wire borrow = !run[m] && (ldst[nb] ? la[nb][6] : faddr[nb][6]);
+    wire [6:0] own_a = ldst[m] ? la[m] : faddr[m];
+    wire [6:0] nb_a  = ldst[nb] ? la[nb] : faddr[nb];
+    assign maddr[m] = host_wr ? haddr[5:0] : (borrow ? nb_a[5:0] : own_a[5:0]);
+    assign mwe[m]   = host_wr | (borrow ? (ldst[nb] & st[nb]) : (ldst[m] & st[m] & !la[m][6]));
+    assign mdin[m]  = host_wr ? hdata : (borrow ? sd[nb] : sd[m]);
+  end endgenerate
+
+  RM_IHPSG13_1P_64x16_c2 sram_e0_lo (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[0]), .A_REN(!mwe[0]), .A_ADDR(maddr[0]), .A_DIN(mdin[0][15:0]),  .A_DLY(1'b1), .A_DOUT(dout_lo[0]));
+  RM_IHPSG13_1P_64x16_c2 sram_e0_hi (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[0]), .A_REN(!mwe[0]), .A_ADDR(maddr[0]), .A_DIN(mdin[0][31:16]), .A_DLY(1'b1), .A_DOUT(dout_hi[0]));
+  RM_IHPSG13_1P_64x16_c2 sram_e1_lo (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[1]), .A_REN(!mwe[1]), .A_ADDR(maddr[1]), .A_DIN(mdin[1][15:0]),  .A_DLY(1'b1), .A_DOUT(dout_lo[1]));
+  RM_IHPSG13_1P_64x16_c2 sram_e1_hi (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[1]), .A_REN(!mwe[1]), .A_ADDR(maddr[1]), .A_DIN(mdin[1][31:16]), .A_DLY(1'b1), .A_DOUT(dout_hi[1]));
+  RM_IHPSG13_1P_64x16_c2 sram_e2_lo (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[2]), .A_REN(!mwe[2]), .A_ADDR(maddr[2]), .A_DIN(mdin[2][15:0]),  .A_DLY(1'b1), .A_DOUT(dout_lo[2]));
+  RM_IHPSG13_1P_64x16_c2 sram_e2_hi (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[2]), .A_REN(!mwe[2]), .A_ADDR(maddr[2]), .A_DIN(mdin[2][31:16]), .A_DLY(1'b1), .A_DOUT(dout_hi[2]));
+  RM_IHPSG13_1P_64x16_c2 sram_e3_lo (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[3]), .A_REN(!mwe[3]), .A_ADDR(maddr[3]), .A_DIN(mdin[3][15:0]),  .A_DLY(1'b1), .A_DOUT(dout_lo[3]));
+  RM_IHPSG13_1P_64x16_c2 sram_e3_hi (.A_CLK(clk), .A_MEN(1'b1), .A_WEN(mwe[3]), .A_REN(!mwe[3]), .A_ADDR(maddr[3]), .A_DIN(mdin[3][31:16]), .A_DLY(1'b1), .A_DOUT(dout_hi[3]));
+
+  genvar e;
+  generate for (e = 0; e < 4; e = e + 1) begin : eng
+    localparam integer nb = e ^ 1;
+    wire [31:0] own_w = {dout_hi[e], dout_lo[e]}, nb_w = {dout_hi[nb], dout_lo[nb]};
+    reg pc6;  // which pair the fetched word came from (registered with the fetch address)
+    always @(posedge clk) pc6 <= ldst[e] ? la[e][6] : faddr[e][6];
+    assign ins[e] = pc6 ? nb_w : own_w;
+    ptv_engine_skel u (
+      .clk(clk), .rst_n(rst_n), .run(run[e]), .ins(ins[e]), .fetch_addr(faddr[e]),
+      .ldst(ldst[e]), .st(st[e]), .ldst_addr(la[e]), .st_data(sd[e]), .ld_data(ins[e]),
+      .pads(sync2), .pin_val(pv[e]), .pin_dir(pd[e]),
+      .cfg_we(hstrobe && cmd == 4'd1 && heng == e), .cfg_a(haddr[3:0]), .cfg_d(hdata),
+      .tx_we(hstrobe && cmd == 4'd2 && heng == e), .tx_d(hdata), .rx_re(hstrobe && cmd == 4'd3 && heng == e), .rx_q(rxq[e]),
+      .tx_lvl(txl[e]), .rx_lvl(rxl[e]), .tb(tb), .flags(flags), .flag_set(fs[e]), .flag_clr(fc[e]), .irq(irqe[e]),
+      .crc_val(catt[0] == e ? crcv0 : crcv1), .crc_bit(crcb[e]), .crc_en(crce[e]));
+  end endgenerate
+
+  // ---------------- chip-wide state: host config, time base, flags, CRC units, IRQ
+  integer i;
+  always @(posedge clk) begin
+    if (!rst_n) begin run <= 0; tb <= 0; flags <= 0; own_en <= 0; end
+    else begin
+      tb <= tb + 1;
+      flags <= (flags | fs[0] | fs[1] | fs[2] | fs[3]) & ~(fc[0] | fc[1] | fc[2] | fc[3]);
+      if (hstrobe) case (cmd)
+        4'd4: run <= hdata[3:0];
+        4'd5: owner <= {hdata[15:0], owner[47:16]};
+        4'd6: {od, own_en} <= {hdata[23:0], hdata[23:0] ^ {owner[23:0]}};
+        4'd3: miso_sh <= rxq[heng];
+        4'd7: begin poly[haddr[0]] <= hdata; end
+        4'd8: begin crc[haddr[0]] <= hdata; cw[haddr[0]] <= haddr[5:1]; catt[haddr[0]] <= heng; end
+        default: ;
+      endcase
+      for (i = 0; i < 2; i = i + 1)
+        if (crce[catt[i]]) crc[i] <= {crc[i][30:0], 1'b0} ^ ((crc[i][cw[i]] ^ crcb[catt[i]]) ? poly[i] : 32'd0);
+    end
+  end
+
+  // ---------------- pin-owner mux: only the 16 drivable pads (uio P5-P12, uo_out P13-P19, P23)
+  genvar p;
+  generate for (p = 5; p < 24; p = p + 1) begin : own
+    if (p <= 19 || p == 23) begin : drv
+      wire [1:0] o = owner[2 * p +: 2];
+      wire v = pv[o][p], d = pd[o][p] & own_en[p];
+      assign pad_out_val[p] = od[p] ? 1'b0 : v;
+      if (p <= 12) begin : uio
+        assign uio_out[p - 5] = od[p] ? 1'b0 : v;
+        assign uio_oe[p - 5]  = od[p] ? (d & !v) : d;
+      end
+    end else begin : nodrv
+      assign pad_out_val[p] = 1'b0;
+    end
+  end endgenerate
+  assign pad_out_val[4:0] = 5'd0;
+  wire irq_any = irqe[0] | irqe[1] | irqe[2] | irqe[3];
+  assign uo_out[6:0] = pad_out_val[19:13] ^ {6'd0, ^fill_out};
+  assign uo_out[7] = cs ? (own_en[23] ? pad_out_val[23] : irq_any) : miso_sh[31];
+
+  // ---------------- optional filler: FILL lanes of 32-bit LFSR + adder (about 5.5k um2 each) to bracket the
+  // area estimate (measured, IHP slow lib: FILL = 0 -> 367.5k um2 / 25.2k cells; each lane +5.5k; FILL = 7 -> ~406k = v1.1 estimate)
+  wire [31:0] fill_out;
+  ptv_filler #(.N(FILL)) u_fill(.clk(clk), .seed(tb[31:0] ^ ins[0]), .q(fill_out));
+  wire _unused = &{fill_out, ena, txl[0], txl[1], txl[2], txl[3], rxl[0], rxl[1], rxl[2], rxl[3], pd[0][4:0], 1'b0};
+endmodule
+
+=== FILE: src/ptv_comb.v ===
+// Combinational engine blocks, measured in isa_final/04 and 06 (IHP slow corner). Skeleton use.
+module nextpc(input [31:0] ins, input [6:0] pc, wrap_top, wrap_bot,
+              input [31:0] x, y, z, w, input osr_bit, isr_bit, osr_empty, isr_full, txne, rxfull,
+              input [15:0] pin, pin_prev, input [7:0] flags, input timer_zero, ev_a, ev_b,
+              input [6:0] osr_pc, input delay_busy, stall_other, output [6:0] next_pc, output take);
+  wire [3:0] op = ins[31:28];
+  wire inv = ins[17]; wire [5:0] c = ins[16:11]; wire [6:0] tgt = ins[10:4]; wire [1:0] esc = ins[3:2];
+  wire [3:0] nz = {|w, |z, |y, |x};
+  wire [3:0] sg = {w[31], z[31], y[31], x[31]};
+  wire [15:0] rise = pin & ~pin_prev, fall = ~pin & pin_prev;
+  reg cv;
+  always @* begin
+    casez (c)
+      6'b000000: cv = 1'b1;  6'b000001: cv = osr_bit;  6'b000010: cv = isr_bit;  6'b000011: cv = 1'b0;
+      6'b0001??: cv = ~nz[c[1:0]];          // REG == 0
+      6'b0010??: cv = nz[c[1:0]];           // REG-- (test != 0)
+      6'b0011??: cv = sg[c[1:0]];           // REG < 0
+      6'b01????: cv = pin[c[3:0]];
+      6'b10????: cv = inv ? fall[c[3:0]] : rise[c[3:0]];
+      6'b110???: cv = flags[c[2:0]];
+      6'b111000: cv = timer_zero; 6'b111001: cv = (x == y); 6'b111010: cv = osr_empty; 6'b111011: cv = isr_full;
+      6'b111100: cv = txne; 6'b111101: cv = rxfull; 6'b111110: cv = ev_a; default: cv = ev_b;
+    endcase
+  end
+  wire cond = (c[5:4] == 2'b10) ? cv : cv ^ inv;
+  wire is_jmp = op == 4'd0, is_wait = op == 4'd1, is_outpc = (op == 4'd3) && (ins[17:14] == 4'd6);
+  wire escape = is_wait & ~cond & ((esc[0] & timer_zero) | (esc[1] & ev_a));
+  wire [6:0] seq = (pc == wrap_top) ? wrap_bot : pc + 7'd1;
+  wire hold = delay_busy | stall_other | (is_wait & ~cond & ~escape);
+  assign take = (is_jmp & cond) | escape;
+  assign next_pc = hold ? pc : take ? tgt : is_outpc ? osr_pc : seq;
+endmodule
+
+module rot24(input [23:0] v, input [4:0] k, output [23:0] o);   // rotate left by k mod 24 (k < 24)
+  wire [23:0] s0 = k[0] ? {v[22:0], v[23]} : v;
+  wire [23:0] s1 = k[1] ? {s0[21:0], s0[23:22]} : s0;
+  wire [23:0] s2 = k[2] ? {s1[19:0], s1[23:20]} : s1;
+  wire [23:0] s3 = k[3] ? {s2[15:0], s2[23:16]} : s2;
+  assign o = k[4] ? {s3[7:0], s3[23:8]} : s3;
+endmodule
+
+module misc(input [31:0] timer, input [23:0] div, acc, input [3:0] delay, input [5:0] ocnt, icnt, othr, ithr,
+            output [31:0] timer_n, output [24:0] acc_n, output tick, output [3:0] delay_n, output tz, oe, if_);
+  assign timer_n = timer - 1; assign tz = timer == 0;
+  wire [24:0] a2 = acc + 25'd256; assign tick = a2 >= {1'b0, div}; assign acc_n = tick ? a2 - div : a2;
+  assign delay_n = delay - 1; assign oe = ocnt >= othr; assign if_ = icnt >= ithr;
+endmodule
+
+module pinwin2(input [15:0] wdata, input [4:0] side_data, input [4:0] wbase, side_base, in_base, input [23:0] sync,
+               output [23:0] w_val, side_val, output [15:0] in_win);   // OUT/SET/MOV share one rotator; masks are config flops
+  rot24 r0({8'd0, wdata}, wbase, w_val); rot24 r1({19'd0, side_data}, side_base, side_val);
+  wire [23:0] back; rot24 r2(sync, (5'd24 - in_base) % 24, back); assign in_win = back[15:0];
+endmodule
+
+
+=== FILE: src/ptv_dp.v ===
+// PTV-32 v1.1 datapath (dp_v2 of isa_final/checks/synth with the v1.1 CFG read set: D42 as reduced by D45).
+module ptv_dp(
+  input [3:0] op, input [4:0] n, input [2:0] src, input [2:0] aop, input [1:0] asel, input bi, input [9:0] bimm, input [1:0] bsel,
+  input [1:0] mov_op, input [14:0] simm, input [2:0] cfg_sel,
+  input [31:0] x, y, z, w, osr, isr, input [15:0] pins, input [31:0] ld_data, fifo_word, input rev_pull, rev_push,
+  input [31:0] timer, tb_lo, input [15:0] tb_hi, input [31:0] crc, input [9:0] status,
+  output reg [31:0] wbus, output [31:0] osr_next, isr_next, out_data, osr_load, push_word);
+  wire [5:0] nn = (n == 0) ? 6'd32 : {1'b0, n};
+  wire [31:0] mask = (nn == 32) ? 32'hFFFFFFFF : ((32'd1 << nn) - 1);
+  wire [31:0] r_of [0:3]; assign r_of[0] = x; assign r_of[1] = y; assign r_of[2] = z; assign r_of[3] = w;
+  wire is_alu = op == 7, is_dec = op == 0;
+  wire [31:0] A = r_of[asel], B = bi ? {22'd0, bimm} : r_of[bsel];
+  reg [31:0] s; always @* case (src) 0: s = {16'd0, pins}; 1: s = x; 2: s = y; 3: s = z; 4: s = w; 5: s = 0; 6: s = isr; default: s = osr; endcase
+  wire [5:0] kr = is_alu ? {1'b0, B[4:0]} : nn;
+  wire [31:0] rin = is_alu ? A : osr, lin = is_alu ? A : isr;
+  wire [31:0] rsh = kr[5] ? 32'd0 : rin >> kr[4:0];
+  wire [31:0] lsh = kr[5] ? 32'd0 : lin << kr[4:0];
+  assign out_data = osr & mask;
+  assign osr_next = rsh;
+  assign isr_next = lsh | (s & mask);
+  wire [31:0] fw_r, isr_r, s_r;
+  genvar i; generate for (i = 0; i < 32; i = i + 1) begin : g
+    assign fw_r[i] = fifo_word[31 - i]; assign isr_r[i] = isr[31 - i]; assign s_r[i] = s[31 - i]; end endgenerate
+  assign osr_load = rev_pull ? fw_r : fifo_word;
+  assign push_word = rev_push ? isr_r : isr;
+  wire sub = ~is_dec & (aop == 1);
+  wire [31:0] ad_b = is_dec ? 32'hFFFFFFFF : (sub ? ~B : B);
+  wire [31:0] sum = A + ad_b + {31'd0, sub};
+  reg [31:0] alu_r;
+  always @* case (aop) 0, 1: alu_r = sum; 2: alu_r = A & B; 3: alu_r = A | B; 4: alu_r = A ^ B; 5: alu_r = lsh; default: alu_r = rsh; endcase
+  wire [31:0] movv = mov_op == 1 ? ~s : mov_op == 2 ? s_r : s;
+  reg [31:0] cfgv;
+  always @* case (cfg_sel) 0: cfgv = timer; 1: cfgv = tb_lo; 2: cfgv = {16'd0, tb_hi}; 3: cfgv = crc; default: cfgv = {22'd0, status}; endcase
+  always @* case (op) 0: wbus = sum; 3: wbus = out_data; 5: wbus = movv; 6: wbus = {17'd0, simm}; 7: wbus = alu_r; 9: wbus = ld_data; default: wbus = cfgv; endcase
+endmodule
+
+=== FILE: src/ptv_engine_skel.v ===
+// SKELETON engine for the first hardening run: real v1.1 state (registers, OSR/ISR + counters, timer, divider,
+// delay, event latches, pin latch, 4x32 TX/RX FIFOs, config flops) and the real combinational paths
+// (ptv_dp, nextpc, misc, pinwin2). Decode is approximate (fields taken straight from the instruction word):
+// it is NOT the functional RTL, it only has the right size and the right critical paths:
+//   SRAM DOUT -> condition mux -> next PC -> SRAM ADDR (same cycle), SRAM DOUT -> datapath -> registers.
+module ptv_engine_skel (
+  input clk, input rst_n, input run,
+  input [31:0] ins,                         // {hi, lo} SRAM DOUT
+  output [6:0] fetch_addr,                  // -> SRAM ADDR (combinational, as in the HLD)
+  output ldst, output st, output [6:0] ldst_addr, output [31:0] st_data, input [31:0] ld_data,
+  input [23:0] pads,                        // synchronised pad levels (chip level)
+  output reg [23:0] pin_val, output reg [23:0] pin_dir,
+  input cfg_we, input [3:0] cfg_a, input [31:0] cfg_d,
+  input tx_we, input [31:0] tx_d, input rx_re, output [31:0] rx_q, output [2:0] tx_lvl, rx_lvl,
+  input [47:0] tb, input [7:0] flags, output reg [7:0] flag_set, flag_clr, output reg irq,
+  input [31:0] crc_val, output crc_bit, output crc_en);
+  // ---------------- state
+  reg [6:0] pc; reg [31:0] x, y, z, w, osr, isr, timer; reg [5:0] ocnt, icnt; reg [23:0] acc; reg [3:0] delay;
+  reg [1:0] ev; reg [15:0] pin_prev; reg [2:0] st_cnt;
+  // config (host-written, static while running)
+  reg [23:0] div; reg [4:0] in_base, out_base, set_base, side_base, out_cnt, set_cnt; reg [2:0] side_cnt; reg [9:0] side_roles;
+  reg [5:0] othr, ithr; reg [6:0] wrap_top, wrap_bot; reg [2:0] flagxor; reg [15:0] eva_cfg, evb_cfg, pinmode; reg rev_pull, rev_push, apull, apush;
+  // FIFOs 4 x 32 each
+  reg [31:0] txf [0:3]; reg [31:0] rxf [0:3]; reg [2:0] txw, txr, rxw, rxr;
+  // ---------------- fields (approximate decode)
+  wire [3:0] op = ins[31:28]; wire e = ins[27]; wire [4:0] side = ins[26:22]; wire [3:0] dly = ins[21:18];
+  wire [15:0] pinwin_in; wire tick; wire [31:0] timer_n; wire [24:0] acc_n; wire [3:0] delay_n; wire tz, oe_, if_;
+  misc u_misc(.timer(timer), .div(div), .acc(acc), .delay(delay), .ocnt(ocnt), .icnt(icnt), .othr(othr), .ithr(ithr),
+              .timer_n(timer_n), .acc_n(acc_n), .tick(tick), .delay_n(delay_n), .tz(tz), .oe(oe_), .if_(if_));
+  wire txne = txw != txr, rxfull = (rxw - rxr) == 3'd4;
+  wire [6:0] npc; wire take;
+  wire busy = (delay != 0) | ~tick | ~run;
+  nextpc u_npc(.ins(ins), .pc(pc), .wrap_top(wrap_top), .wrap_bot(wrap_bot), .x(x), .y(y), .z(z), .w(w),
+               .osr_bit(osr[0]), .isr_bit(isr[0]), .osr_empty(oe_), .isr_full(if_), .txne(txne), .rxfull(rxfull),
+               .pin(pinwin_in), .pin_prev(pin_prev), .flags(flags ^ {5'd0, flagxor}), .timer_zero(tz), .ev_a(ev[0]), .ev_b(ev[1]),
+               .osr_pc(osr[6:0]), .delay_busy(busy), .stall_other(op == 4'd4 & ~txne), .next_pc(npc), .take(take));
+  assign fetch_addr = npc;
+  wire [31:0] wbus, osr_next, isr_next, out_data, osr_load, push_word;
+  ptv_dp u_dp(.op(op), .n(ins[13:9]), .src(ins[17:15]), .aop(ins[13:11]), .asel(ins[15:14]), .bi(ins[10]), .bimm(ins[9:0]), .bsel(ins[1:0]),
+              .mov_op(ins[11:10]), .simm(ins[14:0]), .cfg_sel(ins[12:10]), .x(x), .y(y), .z(z), .w(w), .osr(osr), .isr(isr),
+              .pins(pinwin_in), .ld_data(ld_data), .fifo_word(txf[txr[1:0]]), .rev_pull(rev_pull), .rev_push(rev_push),
+              .timer(timer), .tb_lo(tb[31:0]), .tb_hi(tb[47:32]), .crc(crc_val), .status({rxw - rxr, txw - txr, 2'b0, ev}),
+              .wbus(wbus), .osr_next(osr_next), .isr_next(isr_next), .out_data(out_data), .osr_load(osr_load), .push_word(push_word));
+  wire [23:0] w_val, side_val;
+  pinwin2 u_pw(.wdata(op == 4'd6 ? {1'b0, ins[14:0]} : out_data[15:0]), .side_data(side), .wbase(op == 4'd6 ? set_base : out_base),
+               .side_base(side_base), .in_base(in_base), .sync(pads), .w_val(w_val), .side_val(side_val), .in_win(pinwin_in));
+  assign ldst = op == 4'd9; assign st = ins[17]; assign ldst_addr = ins[12:6] + x[6:0]; assign st_data = y;
+  assign crc_bit = (op == 4'd2) ? pinwin_in[0] : out_data[0]; assign crc_en = (op == 4'd2) | (op == 4'd3);
+  wire [3:0] we = (op == 4'd5 || op == 4'd6 || op == 4'd7 || op == 4'd9 || op == 4'd10) ? (4'd1 << ins[16:15]) :
+                  (op == 4'd0 && ins[16:13] == 4'b0010) ? (4'd1 << ins[12:11]) : 4'd0;
+  wire evsrc_a = eva_cfg[2:0] == 3'd1 ? (pinwin_in[eva_cfg[6:3]] ^ eva_cfg[9]) & (~eva_cfg[14] | (pinwin_in[eva_cfg[13:10]] == eva_cfg[15])) : |(pinwin_in ^ pin_prev);
+  wire evsrc_b = evb_cfg[2:0] == 3'd1 ? (pinwin_in[evb_cfg[6:3]] ^ evb_cfg[9]) & (~evb_cfg[14] | (pinwin_in[evb_cfg[13:10]] == evb_cfg[15])) : |(pinwin_in ^ pin_prev);
+  integer k;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      pc <= 0; timer <= 0; acc <= 0; delay <= 0; ev <= 0; ocnt <= 0; icnt <= 0; txw <= 0; txr <= 0; rxw <= 0; rxr <= 0;
+      flag_set <= 0; flag_clr <= 0; irq <= 0; pin_prev <= 0; st_cnt <= 0;
+    end else begin
+      if (cfg_we) case (cfg_a)
+        0: div <= cfg_d[23:0];
+        1: {in_base, out_base, set_base, side_base, out_cnt, set_cnt} <= cfg_d[29:0];
+        2: {side_cnt, side_roles, othr, ithr, rev_pull, rev_push, apull, apush} <= cfg_d[28:0];
+        3: {wrap_top, wrap_bot, flagxor} <= cfg_d[16:0];
+        4: {evb_cfg, eva_cfg} <= cfg_d;
+        5: pinmode <= cfg_d[15:0];
+        6: x <= cfg_d; 7: y <= cfg_d; 8: z <= cfg_d; 9: w <= cfg_d; 10: osr <= cfg_d; 11: isr <= cfg_d; 12: timer <= cfg_d;
+        13: pc <= cfg_d[6:0];
+        14: pin_val <= cfg_d[23:0];
+        default: pin_dir <= cfg_d[23:0];
+      endcase
+      if (tx_we) begin txf[txw[1:0]] <= tx_d; txw <= txw + 1; end
+      if (rx_re && rxw != rxr) rxr <= rxr + 1;
+      acc <= acc_n[23:0]; pin_prev <= pinwin_in;
+      ev <= ev | {evsrc_b, evsrc_a};
+      if (run && tick) begin
+        pc <= npc;
+        timer <= (op == 4'd6 && ins[17:15] == 3'd6) ? {17'd0, ins[14:0]} : (tz ? 32'd0 : timer_n);
+        delay <= (delay != 0) ? delay_n : dly;
+        if (we[0]) x <= wbus; if (we[1]) y <= wbus; if (we[2]) z <= wbus; if (we[3]) w <= wbus;
+        if (op == 4'd3) begin osr <= osr_next; ocnt <= ocnt + {1'b0, ins[13:9]}; end
+        else if (op == 4'd4 && ins[17] && txne) begin osr <= osr_load; ocnt <= 0; txr <= txr + 1; end
+        if (op == 4'd2) begin isr <= isr_next; icnt <= icnt + {1'b0, ins[14:10]}; end
+        if (op == 4'd4 && !ins[17] && !rxfull) begin rxf[rxw[1:0]] <= push_word; rxw <= rxw + 1; isr <= 0; icnt <= 0; end
+        if (take && ins[3]) ev <= 0;
+        flag_set <= (op == 4'd8 && ins[17:16] == 2'd0) ? (8'd1 << (ins[15:13] ^ flagxor)) : 8'd0;
+        flag_clr <= (op == 4'd8 && ins[17:16] == 2'd1) ? (8'd1 << (ins[15:13] ^ flagxor)) : 8'd0;
+        irq <= op == 4'd8 && ins[17:16] == 2'd2;
+        for (k = 0; k < 24; k = k + 1) begin
+          if (e && side_roles[1:0] == 2'd0 && side_val[k]) pin_val[k] <= side[0];
+          if (op == 4'd3 || op == 4'd6) begin if (ins[17]) pin_dir[k] <= w_val[k]; else pin_val[k] <= w_val[k]; end
+        end
+      end
+    end
+  end
+  assign rx_q = rxf[rxr[1:0]]; assign tx_lvl = txw - txr; assign rx_lvl = rxw - rxr;
+endmodule
+
+=== FILE: src/ptv_filler.v ===
+// Area filler for the skeleton run only (not part of the design): N lanes of a 32-bit LFSR feeding an adder.
+`default_nettype none
+module ptv_filler #(parameter N = 0) (input wire clk, input wire [31:0] seed, output wire [31:0] q);
+  genvar i;
+  wire [31:0] acc [0:N];
+  assign acc[0] = seed;
+  generate for (i = 0; i < N; i = i + 1) begin : lane
+    reg [31:0] l, s;
+    always @(posedge clk) begin
+      l <= {l[30:0], l[31] ^ l[21] ^ l[1] ^ l[0]} ^ acc[i];
+      s <= s + (l ^ {l[15:0], l[31:16]});
+    end
+    assign acc[i + 1] = s;
+  end endgenerate
+  assign q = acc[N];
+endmodule
+
+=== FILE: src/sram_bb.v ===
+/*
+ * Black-box declaration of the IHP SRAM macro RM_IHPSG13_1P_64x16_c2 (no bit mask, no BIST),
+ * for synthesis and linting. Layout and timing come from the PDK (MACROS in src/config.json).
+ * Port list from IHP-Open-PDK ihp-sg13g2/libs.ref/sg13g2_sram/verilog/RM_IHPSG13_1P_64x16_c2.v.
+ */
+`default_nettype none
+`ifndef SIM
+/* verilator lint_off UNDRIVEN */
+/* verilator lint_off UNUSEDSIGNAL */
+(* blackbox *)
+module RM_IHPSG13_1P_64x16_c2 (
+    input  wire        A_CLK,
+    input  wire        A_MEN,
+    input  wire        A_WEN,
+    input  wire        A_REN,
+    input  wire [5:0]  A_ADDR,
+    input  wire [15:0] A_DIN,
+    input  wire        A_DLY,
+    output wire [15:0] A_DOUT
+);
+endmodule
+/* verilator lint_on UNUSEDSIGNAL */
+/* verilator lint_on UNDRIVEN */
+`endif

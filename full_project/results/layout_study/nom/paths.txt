@@ -1,0 +1,3894 @@
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40225_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23529/X (sg13cmos5l_buf_1)
+   0.24    3.32 ^ fanout23528/X (sg13cmos5l_buf_4)
+   0.22    3.54 ^ fanout23527/X (sg13cmos5l_buf_4)
+   0.00    3.54 ^ _40225_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.54   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.59   17.26   clock network delay (propagated)
+  -0.25   17.01   clock uncertainty
+   0.00   17.02   clock reconvergence pessimism
+          17.02 ^ _40225_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.79   library recovery time
+          16.79   data required time
+---------------------------------------------------------
+          16.79   data required time
+          -3.54   data arrival time
+---------------------------------------------------------
+          13.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40224_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23529/X (sg13cmos5l_buf_1)
+   0.24    3.32 ^ fanout23528/X (sg13cmos5l_buf_4)
+   0.22    3.54 ^ fanout23527/X (sg13cmos5l_buf_4)
+   0.00    3.54 ^ _40224_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.54   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.59   17.26   clock network delay (propagated)
+  -0.25   17.01   clock uncertainty
+   0.00   17.02   clock reconvergence pessimism
+          17.02 ^ _40224_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.79   library recovery time
+          16.79   data required time
+---------------------------------------------------------
+          16.79   data required time
+          -3.54   data arrival time
+---------------------------------------------------------
+          13.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40223_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23529/X (sg13cmos5l_buf_1)
+   0.24    3.32 ^ fanout23528/X (sg13cmos5l_buf_4)
+   0.22    3.54 ^ fanout23527/X (sg13cmos5l_buf_4)
+   0.00    3.54 ^ _40223_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.54   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.60   17.27   clock network delay (propagated)
+  -0.25   17.02   clock uncertainty
+   0.00   17.02   clock reconvergence pessimism
+          17.02 ^ _40223_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.79   library recovery time
+          16.79   data required time
+---------------------------------------------------------
+          16.79   data required time
+          -3.54   data arrival time
+---------------------------------------------------------
+          13.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40218_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23529/X (sg13cmos5l_buf_1)
+   0.24    3.32 ^ fanout23528/X (sg13cmos5l_buf_4)
+   0.22    3.54 ^ fanout23527/X (sg13cmos5l_buf_4)
+   0.00    3.54 ^ _40218_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.54   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.60   17.27   clock network delay (propagated)
+  -0.25   17.02   clock uncertainty
+   0.00   17.02   clock reconvergence pessimism
+          17.02 ^ _40218_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.79   library recovery time
+          16.79   data required time
+---------------------------------------------------------
+          16.79   data required time
+          -3.54   data arrival time
+---------------------------------------------------------
+          13.25   slack (MET)
+
+
+Startpoint: rst_n (input port clocked by clk)
+Endpoint: _40453_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (propagated)
+   3.33    3.33 ^ input external delay
+   0.00    3.33 ^ rst_n (in)
+   0.00    3.33 ^ _40453_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.33   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.25   16.92   clock network delay (propagated)
+  -0.25   16.67   clock uncertainty
+   0.00   16.67   clock reconvergence pessimism
+          16.67 ^ _40453_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.08   16.59   library recovery time
+          16.59   data required time
+---------------------------------------------------------
+          16.59   data required time
+          -3.33   data arrival time
+---------------------------------------------------------
+          13.26   slack (MET)
+
+
+Startpoint: rst_n (input port clocked by clk)
+Endpoint: _40454_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (propagated)
+   3.33    3.33 ^ input external delay
+   0.00    3.33 ^ rst_n (in)
+   0.00    3.33 ^ _40454_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.33   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.25   16.92   clock network delay (propagated)
+  -0.25   16.67   clock uncertainty
+   0.00   16.67   clock reconvergence pessimism
+          16.67 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07   16.60   library recovery time
+          16.60   data required time
+---------------------------------------------------------
+          16.60   data required time
+          -3.33   data arrival time
+---------------------------------------------------------
+          13.26   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40179_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.23    2.67 ^ fanout23014/X (sg13cmos5l_buf_4)
+   0.22    2.89 ^ fanout23013/X (sg13cmos5l_buf_4)
+   0.20    3.09 ^ fanout23012/X (sg13cmos5l_buf_2)
+   0.22    3.31 ^ fanout23011/X (sg13cmos5l_buf_4)
+   0.00    3.31 ^ _40179_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.31   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.52   17.18   clock network delay (propagated)
+  -0.25   16.93   clock uncertainty
+   0.00   16.94   clock reconvergence pessimism
+          16.94 ^ _40179_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.71   library recovery time
+          16.71   data required time
+---------------------------------------------------------
+          16.71   data required time
+          -3.31   data arrival time
+---------------------------------------------------------
+          13.40   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40188_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.23    2.67 ^ fanout23014/X (sg13cmos5l_buf_4)
+   0.22    2.89 ^ fanout23013/X (sg13cmos5l_buf_4)
+   0.20    3.09 ^ fanout23012/X (sg13cmos5l_buf_2)
+   0.22    3.31 ^ fanout23011/X (sg13cmos5l_buf_4)
+   0.00    3.31 ^ _40188_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.31   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.52   17.18   clock network delay (propagated)
+  -0.25   16.93   clock uncertainty
+   0.00   16.94   clock reconvergence pessimism
+          16.94 ^ _40188_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   16.71   library recovery time
+          16.71   data required time
+---------------------------------------------------------
+          16.71   data required time
+          -3.31   data arrival time
+---------------------------------------------------------
+          13.40   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40836_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.23    2.88 ^ fanout23017/X (sg13cmos5l_buf_2)
+   0.24    3.12 ^ fanout23016/X (sg13cmos5l_buf_4)
+   0.22    3.34 ^ fanout23015/X (sg13cmos5l_buf_4)
+   0.00    3.34 ^ _40836_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.34   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40836_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   16.75   library recovery time
+          16.75   data required time
+---------------------------------------------------------
+          16.75   data required time
+          -3.34   data arrival time
+---------------------------------------------------------
+          13.40   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40185_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.23    2.67 ^ fanout23014/X (sg13cmos5l_buf_4)
+   0.22    2.89 ^ fanout23013/X (sg13cmos5l_buf_4)
+   0.20    3.09 ^ fanout23012/X (sg13cmos5l_buf_2)
+   0.21    3.30 ^ fanout23009/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40185_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.52   17.18   clock network delay (propagated)
+  -0.25   16.93   clock uncertainty
+   0.00   16.94   clock reconvergence pessimism
+          16.94 ^ _40185_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.22   16.71   library recovery time
+          16.71   data required time
+---------------------------------------------------------
+          16.71   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.41   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40187_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.23    2.67 ^ fanout23014/X (sg13cmos5l_buf_4)
+   0.22    2.89 ^ fanout23013/X (sg13cmos5l_buf_4)
+   0.20    3.09 ^ fanout23012/X (sg13cmos5l_buf_2)
+   0.21    3.30 ^ fanout23009/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40187_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.52   17.18   clock network delay (propagated)
+  -0.25   16.93   clock uncertainty
+   0.00   16.94   clock reconvergence pessimism
+          16.94 ^ _40187_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.22   16.71   library recovery time
+          16.71   data required time
+---------------------------------------------------------
+          16.71   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.41   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40180_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.23    2.67 ^ fanout23014/X (sg13cmos5l_buf_4)
+   0.22    2.89 ^ fanout23013/X (sg13cmos5l_buf_4)
+   0.20    3.09 ^ fanout23012/X (sg13cmos5l_buf_2)
+   0.22    3.31 ^ fanout23011/X (sg13cmos5l_buf_4)
+   0.00    3.31 ^ _40180_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.31   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.53   17.19   clock network delay (propagated)
+  -0.25   16.94   clock uncertainty
+   0.00   16.95   clock reconvergence pessimism
+          16.95 ^ _40180_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   16.72   library recovery time
+          16.72   data required time
+---------------------------------------------------------
+          16.72   data required time
+          -3.31   data arrival time
+---------------------------------------------------------
+          13.41   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40462_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23524/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23523/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40462_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40462_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40203_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23524/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23523/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40203_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40203_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40463_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23524/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23523/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40463_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40463_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40230_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23530/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23524/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23523/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40230_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40230_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40410_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40410_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40410_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40427_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40427_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40427_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40428_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40428_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40428_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40430_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40430_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40430_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40429_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40429_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40429_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.42   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40423_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40423_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40423_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40419_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40419_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40419_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40420_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.23    3.09 ^ fanout23512/X (sg13cmos5l_buf_4)
+   0.22    3.32 ^ fanout23511/X (sg13cmos5l_buf_4)
+   0.00    3.32 ^ _40420_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.32   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40420_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.32   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40195_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40195_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40195_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40452_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40452_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40452_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40451_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40451_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40451_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40206_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40206_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40206_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.43   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40411_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40411_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40411_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.44   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40413_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40413_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40413_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.44   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40409_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40409_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40409_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.44   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40450_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.22    3.30 ^ fanout23513/X (sg13cmos5l_buf_4)
+   0.00    3.30 ^ _40450_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.30   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40450_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.30   data arrival time
+---------------------------------------------------------
+          13.44   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40152_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.20    2.85 ^ fanout23027/X (sg13cmos5l_buf_2)
+   0.22    3.07 ^ fanout23026/X (sg13cmos5l_buf_4)
+   0.22    3.29 ^ fanout23025/X (sg13cmos5l_buf_4)
+   0.00    3.29 ^ _40152_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.29   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40152_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   16.74   library recovery time
+          16.74   data required time
+---------------------------------------------------------
+          16.74   data required time
+          -3.29   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40811_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.20    2.85 ^ fanout23027/X (sg13cmos5l_buf_2)
+   0.22    3.07 ^ fanout23024/X (sg13cmos5l_buf_4)
+   0.21    3.28 ^ fanout23023/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40811_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40811_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.24   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40813_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.20    2.85 ^ fanout23027/X (sg13cmos5l_buf_2)
+   0.22    3.07 ^ fanout23024/X (sg13cmos5l_buf_4)
+   0.21    3.28 ^ fanout23023/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40813_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40813_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.24   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40211_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.20    3.28 ^ fanout23514/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40211_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40211_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40823_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.20    2.85 ^ fanout23027/X (sg13cmos5l_buf_2)
+   0.22    3.07 ^ fanout23024/X (sg13cmos5l_buf_4)
+   0.21    3.28 ^ fanout23023/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40823_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40823_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.24   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40822_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.20    2.85 ^ fanout23027/X (sg13cmos5l_buf_2)
+   0.22    3.07 ^ fanout23024/X (sg13cmos5l_buf_4)
+   0.21    3.28 ^ fanout23023/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40822_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40822_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.24   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40194_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.54    0.54   clock network delay (propagated)
+   0.00    0.54 ^ _40454_/CLK (sg13cmos5l_dfrbpq_2)
+   0.37    0.92 ^ _40454_/Q (sg13cmos5l_dfrbpq_2)
+   0.91    1.83 ^ hold25241/X (sg13cmos5l_dlygate4sd3_1)
+   0.35    2.18 ^ fanout23545/X (sg13cmos5l_buf_4)
+   0.23    2.41 ^ fanout23541/X (sg13cmos5l_buf_4)
+   0.23    2.65 ^ fanout23531/X (sg13cmos5l_buf_2)
+   0.22    2.87 ^ fanout23516/X (sg13cmos5l_buf_2)
+   0.21    3.08 ^ fanout23515/X (sg13cmos5l_buf_4)
+   0.20    3.28 ^ fanout23514/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40194_/RESET_B (sg13cmos5l_dfrbpq_2)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.21   clock network delay (propagated)
+  -0.25   16.96   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40194_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.23   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: _40297_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40824_ (recovery check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   1.11    1.11   clock network delay (propagated)
+   0.00    1.11 ^ _40297_/CLK (sg13cmos5l_dfrbpq_2)
+   0.30    1.42 ^ _40297_/Q (sg13cmos5l_dfrbpq_2)
+   0.74    2.16 ^ hold25779/X (sg13cmos5l_dlygate4sd3_1)
+   0.28    2.44 ^ fanout23029/X (sg13cmos5l_buf_4)
+   0.21    2.65 ^ fanout23028/X (sg13cmos5l_buf_2)
+   0.20    2.85 ^ fanout23027/X (sg13cmos5l_buf_2)
+   0.22    3.07 ^ fanout23024/X (sg13cmos5l_buf_4)
+   0.21    3.28 ^ fanout23023/X (sg13cmos5l_buf_2)
+   0.00    3.28 ^ _40824_/RESET_B (sg13cmos5l_dfrbpq_1)
+           3.28   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40824_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.24   16.73   library recovery time
+          16.73   data required time
+---------------------------------------------------------
+          16.73   data required time
+          -3.28   data arrival time
+---------------------------------------------------------
+          13.45   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38818_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.97    5.59 v sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.36    5.95 v _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.15 v fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.32 v fanout23436/X (sg13cmos5l_buf_2)
+   0.21    6.52 v _22503_/Y (sg13cmos5l_nor2b_2)
+   0.15    6.68 v _22536_/X (sg13cmos5l_and2_1)
+   0.19    6.86 v fanout22212/X (sg13cmos5l_buf_2)
+   0.11    6.98 ^ _23292_/Y (sg13cmos5l_nand2_2)
+   0.17    7.14 ^ fanout21957/X (sg13cmos5l_buf_2)
+   0.09    7.23 v _23303_/Y (sg13cmos5l_inv_2)
+   0.17    7.40 v fanout21664/X (sg13cmos5l_buf_4)
+   0.20    7.60 ^ _23314_/Y (sg13cmos5l_a221oi_1)
+   0.13    7.73 v _23325_/Y (sg13cmos5l_a22oi_1)
+   0.45    8.19 v _23959_/X (sg13cmos5l_or4_2)
+   0.23    8.41 ^ _23970_/Y (sg13cmos5l_nor2_2)
+   0.30    8.72 ^ _25036_/X (sg13cmos5l_and4_1)
+   0.20    8.91 ^ fanout21118/X (sg13cmos5l_buf_4)
+   0.18    9.09 ^ fanout21117/X (sg13cmos5l_buf_4)
+   0.18    9.27 ^ fanout21116/X (sg13cmos5l_buf_4)
+   0.34    9.62 v _32271_/Y (sg13cmos5l_nand3_1)
+   0.27    9.89 v fanout21074/X (sg13cmos5l_buf_4)
+   0.30   10.19 v _32272_/X (sg13cmos5l_or2_2)
+   0.37   10.56 v _32305_/X (sg13cmos5l_or4_1)
+   0.33   10.88 v _32307_/X (sg13cmos5l_or4_1)
+   0.19   11.08 ^ _32310_/Y (sg13cmos5l_nor4_2)
+   0.31   11.39 v _32316_/Y (sg13cmos5l_nand4_1)
+   0.38   11.77 v _32318_/X (sg13cmos5l_or4_1)
+   0.17   11.95 ^ _32319_/Y (sg13cmos5l_nor3_2)
+   0.19   12.14 v _32320_/Y (sg13cmos5l_nand2b_1)
+   0.19   12.33 ^ _32321_/Y (sg13cmos5l_nor3_1)
+   0.13   12.46 v _32324_/Y (sg13cmos5l_nor2_1)
+   0.17   12.63 ^ _32327_/Y (sg13cmos5l_o21ai_1)
+   0.10   12.73 v _32328_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.73 v _38818_/D (sg13cmos5l_dfrbpq_1)
+          12.73   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.07   17.74   clock network delay (propagated)
+  -0.25   17.49   clock uncertainty
+   0.00   17.49   clock reconvergence pessimism
+          17.49 ^ _38818_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.20   17.29   library setup time
+          17.29   data required time
+---------------------------------------------------------
+          17.29   data required time
+         -12.73   data arrival time
+---------------------------------------------------------
+           4.57   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37859_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.95    5.57 v sram_e3_hi/A_DOUT[12] (RM_IHPSG13_1P_64x16_c2)
+   0.13    5.70 v wire23479/X (sg13cmos5l_buf_8)
+   0.26    5.96 v _29010_/X (sg13cmos5l_mux2_2)
+   0.16    6.12 v fanout23402/X (sg13cmos5l_buf_8)
+   0.16    6.28 v fanout23401/X (sg13cmos5l_buf_1)
+   0.16    6.44 v _29764_/X (sg13cmos5l_and3_1)
+   0.16    6.60 v fanout22438/X (sg13cmos5l_buf_4)
+   0.15    6.75 v fanout22429/X (sg13cmos5l_buf_8)
+   0.16    6.91 v fanout22428/X (sg13cmos5l_buf_4)
+   0.20    7.11 ^ _31399_/Y (sg13cmos5l_a221oi_1)
+   0.30    7.41 v _31402_/Y (sg13cmos5l_nand4_1)
+   0.17    7.58 ^ _31405_/Y (sg13cmos5l_nand2_2)
+   0.18    7.75 ^ _31406_/Y (sg13cmos5l_nand2b_1)
+   0.12    7.87 v _31423_/Y (sg13cmos5l_nor2_2)
+   0.14    8.02 v fanout21319/X (sg13cmos5l_buf_8)
+   0.12    8.13 v fanout21315/X (sg13cmos5l_buf_16)
+   0.12    8.26 ^ _31443_/Y (sg13cmos5l_a22oi_1)
+   0.28    8.53 v _31445_/Y (sg13cmos5l_nand3_1)
+   0.18    8.71 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+   0.09    8.80 v _31447_/Y (sg13cmos5l_a21oi_2)
+   0.25    9.05 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+   0.35    9.40 ^ _31450_/Y (sg13cmos5l_xnor2_1)
+   0.26    9.67 v _19875_/Y (sg13cmos5l_xnor2_1)
+   0.29    9.96 ^ _19876_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.17 v core.e[3].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.58 ^ core.e[3].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.86 v core.e[3].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.18   11.04 v fanout20473/X (sg13cmos5l_buf_8)
+   0.24   11.28 ^ core.e[3].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.56 ^ fanout20435/X (sg13cmos5l_buf_4)
+   0.15   11.72 ^ fanout20434/X (sg13cmos5l_buf_8)
+   0.04   11.76 v core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_2)
+   0.14   11.90 ^ core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   12.03 v _21486_/X (sg13cmos5l_xor2_1)
+   0.15   12.18 ^ _21493_/Y (sg13cmos5l_a22oi_1)
+   0.41   12.59 v _21494_/Y (sg13cmos5l_nand4_1)
+   0.00   12.59 v _37859_/D (sg13cmos5l_dfrbpq_1)
+          12.59   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.11   17.78   clock network delay (propagated)
+  -0.25   17.53   clock uncertainty
+   0.01   17.54   clock reconvergence pessimism
+          17.54 ^ _37859_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.35   17.20   library setup time
+          17.20   data required time
+---------------------------------------------------------
+          17.20   data required time
+         -12.59   data arrival time
+---------------------------------------------------------
+           4.61   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37891_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.95    5.57 v sram_e3_hi/A_DOUT[12] (RM_IHPSG13_1P_64x16_c2)
+   0.13    5.70 v wire23479/X (sg13cmos5l_buf_8)
+   0.26    5.96 v _29010_/X (sg13cmos5l_mux2_2)
+   0.16    6.12 v fanout23402/X (sg13cmos5l_buf_8)
+   0.16    6.28 v fanout23401/X (sg13cmos5l_buf_1)
+   0.16    6.44 v _29764_/X (sg13cmos5l_and3_1)
+   0.16    6.60 v fanout22438/X (sg13cmos5l_buf_4)
+   0.15    6.75 v fanout22429/X (sg13cmos5l_buf_8)
+   0.16    6.91 v fanout22428/X (sg13cmos5l_buf_4)
+   0.20    7.11 ^ _31399_/Y (sg13cmos5l_a221oi_1)
+   0.30    7.41 v _31402_/Y (sg13cmos5l_nand4_1)
+   0.17    7.58 ^ _31405_/Y (sg13cmos5l_nand2_2)
+   0.18    7.75 ^ _31406_/Y (sg13cmos5l_nand2b_1)
+   0.12    7.87 v _31423_/Y (sg13cmos5l_nor2_2)
+   0.14    8.02 v fanout21319/X (sg13cmos5l_buf_8)
+   0.12    8.13 v fanout21315/X (sg13cmos5l_buf_16)
+   0.12    8.26 ^ _31443_/Y (sg13cmos5l_a22oi_1)
+   0.28    8.53 v _31445_/Y (sg13cmos5l_nand3_1)
+   0.18    8.71 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+   0.09    8.80 v _31447_/Y (sg13cmos5l_a21oi_2)
+   0.25    9.05 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+   0.35    9.40 ^ _31450_/Y (sg13cmos5l_xnor2_1)
+   0.26    9.67 v _19875_/Y (sg13cmos5l_xnor2_1)
+   0.29    9.96 ^ _19876_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.17 v core.e[3].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.58 ^ core.e[3].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.86 v core.e[3].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.18   11.04 v fanout20473/X (sg13cmos5l_buf_8)
+   0.24   11.28 ^ core.e[3].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.56 ^ fanout20435/X (sg13cmos5l_buf_4)
+   0.15   11.72 ^ fanout20434/X (sg13cmos5l_buf_8)
+   0.04   11.76 v core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_2)
+   0.14   11.90 ^ core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   12.03 v _21486_/X (sg13cmos5l_xor2_1)
+   0.15   12.18 ^ _21493_/Y (sg13cmos5l_a22oi_1)
+   0.41   12.59 v _21494_/Y (sg13cmos5l_nand4_1)
+   0.00   12.59 v _37891_/D (sg13cmos5l_dfrbpq_1)
+          12.59   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.11   17.78   clock network delay (propagated)
+  -0.25   17.53   clock uncertainty
+   0.01   17.54   clock reconvergence pessimism
+          17.54 ^ _37891_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.35   17.20   library setup time
+          17.20   data required time
+---------------------------------------------------------
+          17.20   data required time
+         -12.59   data arrival time
+---------------------------------------------------------
+           4.61   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37827_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.95    5.57 v sram_e3_hi/A_DOUT[12] (RM_IHPSG13_1P_64x16_c2)
+   0.13    5.70 v wire23479/X (sg13cmos5l_buf_8)
+   0.26    5.96 v _29010_/X (sg13cmos5l_mux2_2)
+   0.16    6.12 v fanout23402/X (sg13cmos5l_buf_8)
+   0.16    6.28 v fanout23401/X (sg13cmos5l_buf_1)
+   0.16    6.44 v _29764_/X (sg13cmos5l_and3_1)
+   0.16    6.60 v fanout22438/X (sg13cmos5l_buf_4)
+   0.15    6.75 v fanout22429/X (sg13cmos5l_buf_8)
+   0.16    6.91 v fanout22428/X (sg13cmos5l_buf_4)
+   0.20    7.11 ^ _31399_/Y (sg13cmos5l_a221oi_1)
+   0.30    7.41 v _31402_/Y (sg13cmos5l_nand4_1)
+   0.17    7.58 ^ _31405_/Y (sg13cmos5l_nand2_2)
+   0.18    7.75 ^ _31406_/Y (sg13cmos5l_nand2b_1)
+   0.12    7.87 v _31423_/Y (sg13cmos5l_nor2_2)
+   0.14    8.02 v fanout21319/X (sg13cmos5l_buf_8)
+   0.12    8.13 v fanout21315/X (sg13cmos5l_buf_16)
+   0.12    8.26 ^ _31443_/Y (sg13cmos5l_a22oi_1)
+   0.28    8.53 v _31445_/Y (sg13cmos5l_nand3_1)
+   0.18    8.71 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+   0.09    8.80 v _31447_/Y (sg13cmos5l_a21oi_2)
+   0.25    9.05 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+   0.35    9.40 ^ _31450_/Y (sg13cmos5l_xnor2_1)
+   0.26    9.67 v _19875_/Y (sg13cmos5l_xnor2_1)
+   0.29    9.96 ^ _19876_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.17 v core.e[3].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.58 ^ core.e[3].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.86 v core.e[3].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.18   11.04 v fanout20473/X (sg13cmos5l_buf_8)
+   0.24   11.28 ^ core.e[3].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.56 ^ fanout20435/X (sg13cmos5l_buf_4)
+   0.15   11.72 ^ fanout20434/X (sg13cmos5l_buf_8)
+   0.04   11.76 v core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_2)
+   0.14   11.90 ^ core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   12.03 v _21486_/X (sg13cmos5l_xor2_1)
+   0.15   12.18 ^ _21493_/Y (sg13cmos5l_a22oi_1)
+   0.41   12.59 v _21494_/Y (sg13cmos5l_nand4_1)
+   0.00   12.59 v _37827_/D (sg13cmos5l_dfrbpq_1)
+          12.59   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.12   17.78   clock network delay (propagated)
+  -0.25   17.53   clock uncertainty
+   0.01   17.55   clock reconvergence pessimism
+          17.55 ^ _37827_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.35   17.20   library setup time
+          17.20   data required time
+---------------------------------------------------------
+          17.20   data required time
+         -12.59   data arrival time
+---------------------------------------------------------
+           4.61   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39607_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.06    5.62 ^ sram_e1_hi/A_DOUT[15] (RM_IHPSG13_1P_64x16_c2)
+   0.14    5.76 ^ wire23487/X (sg13cmos5l_buf_8)
+   0.19    5.94 ^ _32870_/X (sg13cmos5l_mux2_1)
+   0.15    6.09 ^ fanout23318/X (sg13cmos5l_buf_8)
+   0.12    6.21 ^ fanout23317/X (sg13cmos5l_buf_16)
+   0.06    6.27 v _20570_/Y (sg13cmos5l_nor2b_2)
+   0.13    6.40 v fanout22583/X (sg13cmos5l_buf_8)
+   0.15    6.55 v _20581_/X (sg13cmos5l_and2_2)
+   0.13    6.68 v fanout22258/X (sg13cmos5l_buf_8)
+   0.19    6.87 ^ _33952_/Y (sg13cmos5l_a221oi_1)
+   0.41    7.28 v _33955_/Y (sg13cmos5l_nand3_1)
+   0.30    7.58 v _33956_/X (sg13cmos5l_and4_1)
+   0.19    7.77 v fanout21419/X (sg13cmos5l_buf_2)
+   0.19    7.96 v fanout21417/X (sg13cmos5l_buf_4)
+   0.19    8.15 v fanout21416/X (sg13cmos5l_buf_2)
+   0.13    8.28 ^ _34323_/Y (sg13cmos5l_a22oi_1)
+   1.01    9.29 v _34324_/Y (sg13cmos5l_nand4_1)
+   0.38    9.67 ^ _34326_/Y (sg13cmos5l_a22oi_1)
+   0.34   10.02 ^ _34327_/X (sg13cmos5l_xor2_1)
+   0.20   10.22 v _22401_/Y (sg13cmos5l_xnor2_1)
+   0.13   10.35 ^ _22402_/Y (sg13cmos5l_inv_1)
+   0.12   10.47 v core.e[0].u.u_dp.u_add.level[0].bit_[7].merge.u.aoi.t.u_p/Y (sg13cmos5l_nand2_1)
+   0.20   10.67 ^ core.e[0].u.u_dp.u_add.level[1].bit_[7].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   10.81 v core.e[0].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.19   11.00 v fanout20475/X (sg13cmos5l_buf_8)
+   0.22   11.22 ^ core.e[0].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.49 ^ fanout20449/X (sg13cmos5l_buf_4)
+   0.14   11.64 ^ fanout20448/X (sg13cmos5l_buf_16)
+   0.03   11.67 v core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_4)
+   0.15   11.82 ^ core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   11.95 v _22666_/X (sg13cmos5l_xor2_1)
+   0.23   12.18 ^ _22673_/Y (sg13cmos5l_a221oi_1)
+   0.12   12.30 v _22674_/Y (sg13cmos5l_o21ai_1)
+   0.07   12.37 ^ _22675_/Y (sg13cmos5l_inv_1)
+   0.22   12.60 v _22676_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.60 v _39607_/D (sg13cmos5l_dfrbpq_2)
+          12.60   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.08   17.74   clock network delay (propagated)
+  -0.25   17.49   clock uncertainty
+   0.00   17.50   clock reconvergence pessimism
+          17.50 ^ _39607_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.29   17.21   library setup time
+          17.21   data required time
+---------------------------------------------------------
+          17.21   data required time
+         -12.60   data arrival time
+---------------------------------------------------------
+           4.61   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39703_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.06    5.62 ^ sram_e1_hi/A_DOUT[15] (RM_IHPSG13_1P_64x16_c2)
+   0.14    5.76 ^ wire23487/X (sg13cmos5l_buf_8)
+   0.19    5.94 ^ _32870_/X (sg13cmos5l_mux2_1)
+   0.15    6.09 ^ fanout23318/X (sg13cmos5l_buf_8)
+   0.12    6.21 ^ fanout23317/X (sg13cmos5l_buf_16)
+   0.06    6.27 v _20570_/Y (sg13cmos5l_nor2b_2)
+   0.13    6.40 v fanout22583/X (sg13cmos5l_buf_8)
+   0.15    6.55 v _20581_/X (sg13cmos5l_and2_2)
+   0.13    6.68 v fanout22258/X (sg13cmos5l_buf_8)
+   0.19    6.87 ^ _33952_/Y (sg13cmos5l_a221oi_1)
+   0.41    7.28 v _33955_/Y (sg13cmos5l_nand3_1)
+   0.30    7.58 v _33956_/X (sg13cmos5l_and4_1)
+   0.19    7.77 v fanout21419/X (sg13cmos5l_buf_2)
+   0.19    7.96 v fanout21417/X (sg13cmos5l_buf_4)
+   0.19    8.15 v fanout21416/X (sg13cmos5l_buf_2)
+   0.13    8.28 ^ _34323_/Y (sg13cmos5l_a22oi_1)
+   1.01    9.29 v _34324_/Y (sg13cmos5l_nand4_1)
+   0.38    9.67 ^ _34326_/Y (sg13cmos5l_a22oi_1)
+   0.34   10.02 ^ _34327_/X (sg13cmos5l_xor2_1)
+   0.20   10.22 v _22401_/Y (sg13cmos5l_xnor2_1)
+   0.13   10.35 ^ _22402_/Y (sg13cmos5l_inv_1)
+   0.12   10.47 v core.e[0].u.u_dp.u_add.level[0].bit_[7].merge.u.aoi.t.u_p/Y (sg13cmos5l_nand2_1)
+   0.20   10.67 ^ core.e[0].u.u_dp.u_add.level[1].bit_[7].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   10.81 v core.e[0].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.19   11.00 v fanout20475/X (sg13cmos5l_buf_8)
+   0.22   11.22 ^ core.e[0].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.49 ^ fanout20449/X (sg13cmos5l_buf_4)
+   0.14   11.64 ^ fanout20448/X (sg13cmos5l_buf_16)
+   0.03   11.67 v core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_4)
+   0.15   11.82 ^ core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   11.95 v _22666_/X (sg13cmos5l_xor2_1)
+   0.23   12.18 ^ _22673_/Y (sg13cmos5l_a221oi_1)
+   0.12   12.30 v _22674_/Y (sg13cmos5l_o21ai_1)
+   0.07   12.37 ^ _22675_/Y (sg13cmos5l_inv_1)
+   0.22   12.60 v _22676_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.60 v _39703_/D (sg13cmos5l_dfrbpq_1)
+          12.60   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.08   17.75   clock network delay (propagated)
+  -0.25   17.50   clock uncertainty
+   0.00   17.50   clock reconvergence pessimism
+          17.50 ^ _39703_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.29   17.21   library setup time
+          17.21   data required time
+---------------------------------------------------------
+          17.21   data required time
+         -12.60   data arrival time
+---------------------------------------------------------
+           4.61   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37795_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.95    5.57 v sram_e3_hi/A_DOUT[12] (RM_IHPSG13_1P_64x16_c2)
+   0.13    5.70 v wire23479/X (sg13cmos5l_buf_8)
+   0.26    5.96 v _29010_/X (sg13cmos5l_mux2_2)
+   0.16    6.12 v fanout23402/X (sg13cmos5l_buf_8)
+   0.16    6.28 v fanout23401/X (sg13cmos5l_buf_1)
+   0.16    6.44 v _29764_/X (sg13cmos5l_and3_1)
+   0.16    6.60 v fanout22438/X (sg13cmos5l_buf_4)
+   0.15    6.75 v fanout22429/X (sg13cmos5l_buf_8)
+   0.16    6.91 v fanout22428/X (sg13cmos5l_buf_4)
+   0.20    7.11 ^ _31399_/Y (sg13cmos5l_a221oi_1)
+   0.30    7.41 v _31402_/Y (sg13cmos5l_nand4_1)
+   0.17    7.58 ^ _31405_/Y (sg13cmos5l_nand2_2)
+   0.18    7.75 ^ _31406_/Y (sg13cmos5l_nand2b_1)
+   0.12    7.87 v _31423_/Y (sg13cmos5l_nor2_2)
+   0.14    8.02 v fanout21319/X (sg13cmos5l_buf_8)
+   0.12    8.13 v fanout21315/X (sg13cmos5l_buf_16)
+   0.12    8.26 ^ _31443_/Y (sg13cmos5l_a22oi_1)
+   0.28    8.53 v _31445_/Y (sg13cmos5l_nand3_1)
+   0.18    8.71 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+   0.09    8.80 v _31447_/Y (sg13cmos5l_a21oi_2)
+   0.25    9.05 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+   0.35    9.40 ^ _31450_/Y (sg13cmos5l_xnor2_1)
+   0.26    9.67 v _19875_/Y (sg13cmos5l_xnor2_1)
+   0.29    9.96 ^ _19876_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.17 v core.e[3].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.58 ^ core.e[3].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.86 v core.e[3].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.18   11.04 v fanout20473/X (sg13cmos5l_buf_8)
+   0.24   11.28 ^ core.e[3].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.56 ^ fanout20435/X (sg13cmos5l_buf_4)
+   0.15   11.72 ^ fanout20434/X (sg13cmos5l_buf_8)
+   0.04   11.76 v core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_2)
+   0.14   11.90 ^ core.e[3].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   12.03 v _21486_/X (sg13cmos5l_xor2_1)
+   0.15   12.18 ^ _21493_/Y (sg13cmos5l_a22oi_1)
+   0.41   12.59 v _21494_/Y (sg13cmos5l_nand4_1)
+   0.00   12.59 v _37795_/D (sg13cmos5l_dfrbpq_1)
+          12.59   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.79   clock network delay (propagated)
+  -0.25   17.54   clock uncertainty
+   0.01   17.56   clock reconvergence pessimism
+          17.56 ^ _37795_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.35   17.21   library setup time
+          17.21   data required time
+---------------------------------------------------------
+          17.21   data required time
+         -12.59   data arrival time
+---------------------------------------------------------
+           4.62   slack (MET)
+
+
+Startpoint: sram_e0_lo (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40666_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.56    0.56   clock network delay (propagated)
+   0.00    0.56 ^ sram_e0_lo/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.05    5.61 ^ sram_e0_lo/A_DOUT[11] (RM_IHPSG13_1P_64x16_c2)
+   0.14    5.75 ^ _29876_/Y (sg13cmos5l_nand2b_1)
+   0.23    5.98 ^ _29877_/Y (sg13cmos5l_nor2b_1)
+   0.26    6.24 ^ fanout22414/X (sg13cmos5l_buf_4)
+   0.23    6.47 ^ fanout22413/X (sg13cmos5l_buf_4)
+   0.25    6.72 ^ fanout22411/X (sg13cmos5l_buf_4)
+   0.16    6.88 v _30219_/Y (sg13cmos5l_nand2_2)
+   0.13    7.01 ^ _30532_/Y (sg13cmos5l_nor2_1)
+   0.19    7.19 ^ fanout21853/X (sg13cmos5l_buf_2)
+   0.13    7.33 v _30540_/Y (sg13cmos5l_a22oi_1)
+   0.14    7.47 ^ _30541_/Y (sg13cmos5l_a21oi_1)
+   0.10    7.57 v _30545_/Y (sg13cmos5l_nor4_1)
+   0.15    7.72 ^ _30572_/Y (sg13cmos5l_o21ai_1)
+   0.35    8.06 v _30620_/Y (sg13cmos5l_nand4_1)
+   0.39    8.46 ^ _30630_/Y (sg13cmos5l_nor2_2)
+   0.17    8.63 v _30631_/Y (sg13cmos5l_inv_4)
+   0.15    8.78 ^ _30662_/Y (sg13cmos5l_nor2_1)
+   0.25    9.03 ^ fanout21113/X (sg13cmos5l_buf_4)
+   0.20    9.23 ^ fanout21112/X (sg13cmos5l_buf_2)
+   0.22    9.45 ^ fanout21111/X (sg13cmos5l_buf_4)
+   0.15    9.60 v _35395_/Y (sg13cmos5l_nand2_2)
+   0.19    9.79 ^ _35396_/Y (sg13cmos5l_nor2_1)
+   0.15    9.94 v _35397_/Y (sg13cmos5l_nand2b_1)
+   0.11   10.05 ^ _35400_/Y (sg13cmos5l_nand3_1)
+   0.21   10.26 ^ fanout20581/X (sg13cmos5l_buf_2)
+   0.19   10.45 ^ fanout20580/X (sg13cmos5l_buf_2)
+   0.20   10.64 ^ fanout20579/X (sg13cmos5l_buf_2)
+   0.29   10.93 v _20349_/X (sg13cmos5l_mux2_1)
+   0.26   11.19 ^ _26359_/Y (sg13cmos5l_nor4_1)
+   0.29   11.48 v _26362_/Y (sg13cmos5l_nand4_1)
+   0.36   11.84 v _26365_/X (sg13cmos5l_or4_1)
+   0.22   12.06 ^ _26370_/Y (sg13cmos5l_nor4_2)
+   0.09   12.15 v _26371_/Y (sg13cmos5l_nor2_1)
+   0.00   12.15 v _40666_/D (sg13cmos5l_dfrbpq_1)
+          12.15   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.54   17.20   clock network delay (propagated)
+  -0.25   16.95   clock uncertainty
+   0.00   16.96   clock reconvergence pessimism
+          16.96 ^ _40666_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.18   16.78   library setup time
+          16.78   data required time
+---------------------------------------------------------
+          16.78   data required time
+         -12.15   data arrival time
+---------------------------------------------------------
+           4.62   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39671_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.06    5.62 ^ sram_e1_hi/A_DOUT[15] (RM_IHPSG13_1P_64x16_c2)
+   0.14    5.76 ^ wire23487/X (sg13cmos5l_buf_8)
+   0.19    5.94 ^ _32870_/X (sg13cmos5l_mux2_1)
+   0.15    6.09 ^ fanout23318/X (sg13cmos5l_buf_8)
+   0.12    6.21 ^ fanout23317/X (sg13cmos5l_buf_16)
+   0.06    6.27 v _20570_/Y (sg13cmos5l_nor2b_2)
+   0.13    6.40 v fanout22583/X (sg13cmos5l_buf_8)
+   0.15    6.55 v _20581_/X (sg13cmos5l_and2_2)
+   0.13    6.68 v fanout22258/X (sg13cmos5l_buf_8)
+   0.19    6.87 ^ _33952_/Y (sg13cmos5l_a221oi_1)
+   0.41    7.28 v _33955_/Y (sg13cmos5l_nand3_1)
+   0.30    7.58 v _33956_/X (sg13cmos5l_and4_1)
+   0.19    7.77 v fanout21419/X (sg13cmos5l_buf_2)
+   0.19    7.96 v fanout21417/X (sg13cmos5l_buf_4)
+   0.19    8.15 v fanout21416/X (sg13cmos5l_buf_2)
+   0.13    8.28 ^ _34323_/Y (sg13cmos5l_a22oi_1)
+   1.01    9.29 v _34324_/Y (sg13cmos5l_nand4_1)
+   0.38    9.67 ^ _34326_/Y (sg13cmos5l_a22oi_1)
+   0.34   10.02 ^ _34327_/X (sg13cmos5l_xor2_1)
+   0.20   10.22 v _22401_/Y (sg13cmos5l_xnor2_1)
+   0.13   10.35 ^ _22402_/Y (sg13cmos5l_inv_1)
+   0.12   10.47 v core.e[0].u.u_dp.u_add.level[0].bit_[7].merge.u.aoi.t.u_p/Y (sg13cmos5l_nand2_1)
+   0.20   10.67 ^ core.e[0].u.u_dp.u_add.level[1].bit_[7].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   10.81 v core.e[0].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.19   11.00 v fanout20475/X (sg13cmos5l_buf_8)
+   0.22   11.22 ^ core.e[0].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.49 ^ fanout20449/X (sg13cmos5l_buf_4)
+   0.14   11.64 ^ fanout20448/X (sg13cmos5l_buf_16)
+   0.03   11.67 v core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_4)
+   0.15   11.82 ^ core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   11.95 v _22666_/X (sg13cmos5l_xor2_1)
+   0.23   12.18 ^ _22673_/Y (sg13cmos5l_a221oi_1)
+   0.12   12.30 v _22674_/Y (sg13cmos5l_o21ai_1)
+   0.07   12.37 ^ _22675_/Y (sg13cmos5l_inv_1)
+   0.22   12.60 v _22676_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.60 v _39671_/D (sg13cmos5l_dfrbpq_1)
+          12.60   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.09   17.75   clock network delay (propagated)
+  -0.25   17.50   clock uncertainty
+   0.00   17.51   clock reconvergence pessimism
+          17.51 ^ _39671_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.29   17.22   library setup time
+          17.22   data required time
+---------------------------------------------------------
+          17.22   data required time
+         -12.60   data arrival time
+---------------------------------------------------------
+           4.62   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39639_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.06    5.62 ^ sram_e1_hi/A_DOUT[15] (RM_IHPSG13_1P_64x16_c2)
+   0.14    5.76 ^ wire23487/X (sg13cmos5l_buf_8)
+   0.19    5.94 ^ _32870_/X (sg13cmos5l_mux2_1)
+   0.15    6.09 ^ fanout23318/X (sg13cmos5l_buf_8)
+   0.12    6.21 ^ fanout23317/X (sg13cmos5l_buf_16)
+   0.06    6.27 v _20570_/Y (sg13cmos5l_nor2b_2)
+   0.13    6.40 v fanout22583/X (sg13cmos5l_buf_8)
+   0.15    6.55 v _20581_/X (sg13cmos5l_and2_2)
+   0.13    6.68 v fanout22258/X (sg13cmos5l_buf_8)
+   0.19    6.87 ^ _33952_/Y (sg13cmos5l_a221oi_1)
+   0.41    7.28 v _33955_/Y (sg13cmos5l_nand3_1)
+   0.30    7.58 v _33956_/X (sg13cmos5l_and4_1)
+   0.19    7.77 v fanout21419/X (sg13cmos5l_buf_2)
+   0.19    7.96 v fanout21417/X (sg13cmos5l_buf_4)
+   0.19    8.15 v fanout21416/X (sg13cmos5l_buf_2)
+   0.13    8.28 ^ _34323_/Y (sg13cmos5l_a22oi_1)
+   1.01    9.29 v _34324_/Y (sg13cmos5l_nand4_1)
+   0.38    9.67 ^ _34326_/Y (sg13cmos5l_a22oi_1)
+   0.34   10.02 ^ _34327_/X (sg13cmos5l_xor2_1)
+   0.20   10.22 v _22401_/Y (sg13cmos5l_xnor2_1)
+   0.13   10.35 ^ _22402_/Y (sg13cmos5l_inv_1)
+   0.12   10.47 v core.e[0].u.u_dp.u_add.level[0].bit_[7].merge.u.aoi.t.u_p/Y (sg13cmos5l_nand2_1)
+   0.20   10.67 ^ core.e[0].u.u_dp.u_add.level[1].bit_[7].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   10.81 v core.e[0].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.19   11.00 v fanout20475/X (sg13cmos5l_buf_8)
+   0.22   11.22 ^ core.e[0].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.49 ^ fanout20449/X (sg13cmos5l_buf_4)
+   0.14   11.64 ^ fanout20448/X (sg13cmos5l_buf_16)
+   0.03   11.67 v core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_4)
+   0.15   11.82 ^ core.e[0].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.13   11.95 v _22666_/X (sg13cmos5l_xor2_1)
+   0.23   12.18 ^ _22673_/Y (sg13cmos5l_a221oi_1)
+   0.12   12.30 v _22674_/Y (sg13cmos5l_o21ai_1)
+   0.07   12.37 ^ _22675_/Y (sg13cmos5l_inv_1)
+   0.22   12.60 v _22676_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.60 v _39639_/D (sg13cmos5l_dfrbpq_2)
+          12.60   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.09   17.76   clock network delay (propagated)
+  -0.25   17.51   clock uncertainty
+   0.00   17.51   clock reconvergence pessimism
+          17.51 ^ _39639_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.29   17.22   library setup time
+          17.22   data required time
+---------------------------------------------------------
+          17.22   data required time
+         -12.60   data arrival time
+---------------------------------------------------------
+           4.62   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39000_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.67 ^ sram_e1_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.29    5.96 ^ _29857_/X (sg13cmos5l_mux2_2)
+   0.22    6.18 ^ fanout23356/X (sg13cmos5l_buf_2)
+   0.22    6.40 ^ fanout23355/X (sg13cmos5l_buf_2)
+   0.10    6.50 v _30573_/Y (sg13cmos5l_nor2_2)
+   0.20    6.70 v _30596_/X (sg13cmos5l_and2_2)
+   0.21    6.91 v fanout22065/X (sg13cmos5l_buf_2)
+   0.17    7.07 ^ _32905_/Y (sg13cmos5l_a221oi_1)
+   0.40    7.48 v _32906_/Y (sg13cmos5l_nand3_1)
+   0.26    7.74 v _32922_/X (sg13cmos5l_and3_1)
+   0.18    7.92 v fanout21265/X (sg13cmos5l_buf_2)
+   0.19    8.10 v fanout21263/X (sg13cmos5l_buf_1)
+   0.20    8.31 v fanout21262/X (sg13cmos5l_buf_2)
+   0.15    8.46 ^ _32941_/Y (sg13cmos5l_a22oi_1)
+   0.15    8.61 v _32942_/Y (sg13cmos5l_nand3_1)
+   0.15    8.77 ^ _32943_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.89 v _32944_/Y (sg13cmos5l_a21oi_2)
+   0.22    9.10 ^ _32945_/Y (sg13cmos5l_a22oi_1)
+   0.34    9.44 ^ _32946_/X (sg13cmos5l_xor2_1)
+   0.25    9.70 v _24178_/Y (sg13cmos5l_xnor2_1)
+   0.30   10.00 ^ _24180_/Y (sg13cmos5l_o21ai_1)
+   0.20   10.20 v core.e[1].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.44   10.63 ^ core.e[1].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.26   10.89 v core.e[1].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.23   11.12 v fanout20474/X (sg13cmos5l_buf_2)
+   0.18   11.30 ^ core.e[1].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.24   11.54 ^ fanout20447/X (sg13cmos5l_buf_2)
+   0.22   11.76 ^ fanout20446/X (sg13cmos5l_buf_2)
+   0.08   11.84 v core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.17   12.01 ^ core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.21 ^ _22679_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _22687_/Y (sg13cmos5l_o21ai_1)
+   0.11   12.44 ^ _22688_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _22689_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _39000_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _39000_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.28   17.27   library setup time
+          17.27   data required time
+---------------------------------------------------------
+          17.27   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.63   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40572_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.97    5.59 v sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.36    5.95 v _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.15 v fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.32 v fanout23436/X (sg13cmos5l_buf_2)
+   0.21    6.52 v _22503_/Y (sg13cmos5l_nor2b_2)
+   0.15    6.68 v _22536_/X (sg13cmos5l_and2_1)
+   0.19    6.86 v fanout22212/X (sg13cmos5l_buf_2)
+   0.11    6.98 ^ _23292_/Y (sg13cmos5l_nand2_2)
+   0.17    7.14 ^ fanout21957/X (sg13cmos5l_buf_2)
+   0.09    7.23 v _23303_/Y (sg13cmos5l_inv_2)
+   0.17    7.40 v fanout21664/X (sg13cmos5l_buf_4)
+   0.20    7.60 ^ _23314_/Y (sg13cmos5l_a221oi_1)
+   0.13    7.73 v _23325_/Y (sg13cmos5l_a22oi_1)
+   0.45    8.19 v _23959_/X (sg13cmos5l_or4_2)
+   0.23    8.41 ^ _23970_/Y (sg13cmos5l_nor2_2)
+   0.30    8.72 ^ _25036_/X (sg13cmos5l_and4_1)
+   0.20    8.91 ^ fanout21118/X (sg13cmos5l_buf_4)
+   0.18    9.09 ^ fanout21117/X (sg13cmos5l_buf_4)
+   0.18    9.27 ^ fanout21116/X (sg13cmos5l_buf_4)
+   0.46    9.73 v _32279_/Y (sg13cmos5l_nand3_1)
+   0.26    9.99 ^ _35809_/Y (sg13cmos5l_o21ai_1)
+   0.22   10.21 ^ _35810_/X (sg13cmos5l_a21o_2)
+   0.21   10.42 ^ fanout20731/X (sg13cmos5l_buf_1)
+   0.22   10.64 ^ fanout20729/X (sg13cmos5l_buf_2)
+   0.21   10.84 ^ fanout20728/X (sg13cmos5l_buf_2)
+   0.09   10.93 v _21915_/Y (sg13cmos5l_nor3_1)
+   0.60   11.54 v hold25680/X (sg13cmos5l_dlygate4sd3_1)
+   0.14   11.68 ^ _21916_/Y (sg13cmos5l_a21oi_1)
+   0.11   11.79 v _27265_/Y (sg13cmos5l_nor4_1)
+   0.10   11.89 ^ _27266_/Y (sg13cmos5l_nand4_1)
+   0.09   11.98 v _27267_/Y (sg13cmos5l_nor4_1)
+   0.14   12.13 ^ _27268_/Y (sg13cmos5l_a21oi_1)
+   0.00   12.13 ^ _40572_/D (sg13cmos5l_dfrbpq_2)
+          12.13   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.55   17.22   clock network delay (propagated)
+  -0.25   16.97   clock uncertainty
+   0.00   16.97   clock reconvergence pessimism
+          16.97 ^ _40572_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.21   16.76   library setup time
+          16.76   data required time
+---------------------------------------------------------
+          16.76   data required time
+         -12.13   data arrival time
+---------------------------------------------------------
+           4.63   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39032_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.67 ^ sram_e1_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.29    5.96 ^ _29857_/X (sg13cmos5l_mux2_2)
+   0.22    6.18 ^ fanout23356/X (sg13cmos5l_buf_2)
+   0.22    6.40 ^ fanout23355/X (sg13cmos5l_buf_2)
+   0.10    6.50 v _30573_/Y (sg13cmos5l_nor2_2)
+   0.20    6.70 v _30596_/X (sg13cmos5l_and2_2)
+   0.21    6.91 v fanout22065/X (sg13cmos5l_buf_2)
+   0.17    7.07 ^ _32905_/Y (sg13cmos5l_a221oi_1)
+   0.40    7.48 v _32906_/Y (sg13cmos5l_nand3_1)
+   0.26    7.74 v _32922_/X (sg13cmos5l_and3_1)
+   0.18    7.92 v fanout21265/X (sg13cmos5l_buf_2)
+   0.19    8.10 v fanout21263/X (sg13cmos5l_buf_1)
+   0.20    8.31 v fanout21262/X (sg13cmos5l_buf_2)
+   0.15    8.46 ^ _32941_/Y (sg13cmos5l_a22oi_1)
+   0.15    8.61 v _32942_/Y (sg13cmos5l_nand3_1)
+   0.15    8.77 ^ _32943_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.89 v _32944_/Y (sg13cmos5l_a21oi_2)
+   0.22    9.10 ^ _32945_/Y (sg13cmos5l_a22oi_1)
+   0.34    9.44 ^ _32946_/X (sg13cmos5l_xor2_1)
+   0.25    9.70 v _24178_/Y (sg13cmos5l_xnor2_1)
+   0.30   10.00 ^ _24180_/Y (sg13cmos5l_o21ai_1)
+   0.20   10.20 v core.e[1].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.44   10.63 ^ core.e[1].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.26   10.89 v core.e[1].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.23   11.12 v fanout20474/X (sg13cmos5l_buf_2)
+   0.18   11.30 ^ core.e[1].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.24   11.54 ^ fanout20447/X (sg13cmos5l_buf_2)
+   0.22   11.76 ^ fanout20446/X (sg13cmos5l_buf_2)
+   0.08   11.84 v core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.17   12.01 ^ core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.21 ^ _22679_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _22687_/Y (sg13cmos5l_o21ai_1)
+   0.11   12.44 ^ _22688_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _22689_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _39032_/D (sg13cmos5l_dfrbpq_2)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _39032_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.28   17.28   library setup time
+          17.28   data required time
+---------------------------------------------------------
+          17.28   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.63   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40604_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.15    7.95 v _32179_/Y (sg13cmos5l_nor2_2)
+   0.16    8.11 v fanout21291/X (sg13cmos5l_buf_8)
+   0.14    8.25 v fanout21290/X (sg13cmos5l_buf_4)
+   0.13    8.38 ^ _32764_/Y (sg13cmos5l_a22oi_1)
+   0.64    9.02 v _32766_/Y (sg13cmos5l_nand4_1)
+   0.36    9.38 ^ _32768_/Y (sg13cmos5l_a22oi_1)
+   0.32    9.69 v _32769_/Y (sg13cmos5l_xnor2_1)
+   0.73   10.42 ^ _32771_/Y (sg13cmos5l_o21ai_1)
+   0.36   10.78 ^ fanout20817/X (sg13cmos5l_buf_8)
+   0.09   10.87 v _26628_/Y (sg13cmos5l_nor2_1)
+   0.13   11.01 ^ _26629_/Y (sg13cmos5l_a21oi_1)
+   0.11   11.12 v _26729_/Y (sg13cmos5l_nand2_1)
+   0.09   11.21 ^ _26730_/Y (sg13cmos5l_o21ai_1)
+   0.22   11.42 ^ _26733_/X (sg13cmos5l_mux2_1)
+   0.12   11.54 ^ _26964_/X (sg13cmos5l_or2_1)
+   0.22   11.76 v _26965_/Y (sg13cmos5l_o21ai_1)
+   0.25   12.01 v _26979_/X (sg13cmos5l_mux2_1)
+   0.18   12.20 v _26981_/X (sg13cmos5l_mux2_1)
+   0.00   12.20 v _40604_/D (sg13cmos5l_dfrbpq_2)
+          12.20   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.59   17.26   clock network delay (propagated)
+  -0.25   17.01   clock uncertainty
+   0.00   17.01   clock reconvergence pessimism
+          17.01 ^ _40604_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.18   16.83   library setup time
+          16.83   data required time
+---------------------------------------------------------
+          16.83   data required time
+         -12.20   data arrival time
+---------------------------------------------------------
+           4.63   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39064_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.67 ^ sram_e1_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.29    5.96 ^ _29857_/X (sg13cmos5l_mux2_2)
+   0.22    6.18 ^ fanout23356/X (sg13cmos5l_buf_2)
+   0.22    6.40 ^ fanout23355/X (sg13cmos5l_buf_2)
+   0.10    6.50 v _30573_/Y (sg13cmos5l_nor2_2)
+   0.20    6.70 v _30596_/X (sg13cmos5l_and2_2)
+   0.21    6.91 v fanout22065/X (sg13cmos5l_buf_2)
+   0.17    7.07 ^ _32905_/Y (sg13cmos5l_a221oi_1)
+   0.40    7.48 v _32906_/Y (sg13cmos5l_nand3_1)
+   0.26    7.74 v _32922_/X (sg13cmos5l_and3_1)
+   0.18    7.92 v fanout21265/X (sg13cmos5l_buf_2)
+   0.19    8.10 v fanout21263/X (sg13cmos5l_buf_1)
+   0.20    8.31 v fanout21262/X (sg13cmos5l_buf_2)
+   0.15    8.46 ^ _32941_/Y (sg13cmos5l_a22oi_1)
+   0.15    8.61 v _32942_/Y (sg13cmos5l_nand3_1)
+   0.15    8.77 ^ _32943_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.89 v _32944_/Y (sg13cmos5l_a21oi_2)
+   0.22    9.10 ^ _32945_/Y (sg13cmos5l_a22oi_1)
+   0.34    9.44 ^ _32946_/X (sg13cmos5l_xor2_1)
+   0.25    9.70 v _24178_/Y (sg13cmos5l_xnor2_1)
+   0.30   10.00 ^ _24180_/Y (sg13cmos5l_o21ai_1)
+   0.20   10.20 v core.e[1].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.44   10.63 ^ core.e[1].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.26   10.89 v core.e[1].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.23   11.12 v fanout20474/X (sg13cmos5l_buf_2)
+   0.18   11.30 ^ core.e[1].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.24   11.54 ^ fanout20447/X (sg13cmos5l_buf_2)
+   0.22   11.76 ^ fanout20446/X (sg13cmos5l_buf_2)
+   0.08   11.84 v core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.17   12.01 ^ core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.21 ^ _22679_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _22687_/Y (sg13cmos5l_o21ai_1)
+   0.11   12.44 ^ _22688_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _22689_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _39064_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.14   17.81   clock network delay (propagated)
+  -0.25   17.56   clock uncertainty
+   0.00   17.56   clock reconvergence pessimism
+          17.56 ^ _39064_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.28   17.28   library setup time
+          17.28   data required time
+---------------------------------------------------------
+          17.28   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.64   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39096_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.67 ^ sram_e1_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.29    5.96 ^ _29857_/X (sg13cmos5l_mux2_2)
+   0.22    6.18 ^ fanout23356/X (sg13cmos5l_buf_2)
+   0.22    6.40 ^ fanout23355/X (sg13cmos5l_buf_2)
+   0.10    6.50 v _30573_/Y (sg13cmos5l_nor2_2)
+   0.20    6.70 v _30596_/X (sg13cmos5l_and2_2)
+   0.21    6.91 v fanout22065/X (sg13cmos5l_buf_2)
+   0.17    7.07 ^ _32905_/Y (sg13cmos5l_a221oi_1)
+   0.40    7.48 v _32906_/Y (sg13cmos5l_nand3_1)
+   0.26    7.74 v _32922_/X (sg13cmos5l_and3_1)
+   0.18    7.92 v fanout21265/X (sg13cmos5l_buf_2)
+   0.19    8.10 v fanout21263/X (sg13cmos5l_buf_1)
+   0.20    8.31 v fanout21262/X (sg13cmos5l_buf_2)
+   0.15    8.46 ^ _32941_/Y (sg13cmos5l_a22oi_1)
+   0.15    8.61 v _32942_/Y (sg13cmos5l_nand3_1)
+   0.15    8.77 ^ _32943_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.89 v _32944_/Y (sg13cmos5l_a21oi_2)
+   0.22    9.10 ^ _32945_/Y (sg13cmos5l_a22oi_1)
+   0.34    9.44 ^ _32946_/X (sg13cmos5l_xor2_1)
+   0.25    9.70 v _24178_/Y (sg13cmos5l_xnor2_1)
+   0.30   10.00 ^ _24180_/Y (sg13cmos5l_o21ai_1)
+   0.20   10.20 v core.e[1].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.44   10.63 ^ core.e[1].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.26   10.89 v core.e[1].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.23   11.12 v fanout20474/X (sg13cmos5l_buf_2)
+   0.18   11.30 ^ core.e[1].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.24   11.54 ^ fanout20447/X (sg13cmos5l_buf_2)
+   0.22   11.76 ^ fanout20446/X (sg13cmos5l_buf_2)
+   0.08   11.84 v core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.17   12.01 ^ core.e[1].u.u_dp.u_add.level[4].bit_[18].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.21 ^ _22679_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _22687_/Y (sg13cmos5l_o21ai_1)
+   0.11   12.44 ^ _22688_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _22689_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _39096_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.14   17.81   clock network delay (propagated)
+  -0.25   17.56   clock uncertainty
+   0.00   17.56   clock reconvergence pessimism
+          17.56 ^ _39096_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.28   17.28   library setup time
+          17.28   data required time
+---------------------------------------------------------
+          17.28   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.64   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38819_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.97    5.59 v sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.36    5.95 v _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.15 v fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.32 v fanout23436/X (sg13cmos5l_buf_2)
+   0.21    6.52 v _22503_/Y (sg13cmos5l_nor2b_2)
+   0.15    6.68 v _22536_/X (sg13cmos5l_and2_1)
+   0.19    6.86 v fanout22212/X (sg13cmos5l_buf_2)
+   0.11    6.98 ^ _23292_/Y (sg13cmos5l_nand2_2)
+   0.17    7.14 ^ fanout21957/X (sg13cmos5l_buf_2)
+   0.09    7.23 v _23303_/Y (sg13cmos5l_inv_2)
+   0.17    7.40 v fanout21664/X (sg13cmos5l_buf_4)
+   0.20    7.60 ^ _23314_/Y (sg13cmos5l_a221oi_1)
+   0.13    7.73 v _23325_/Y (sg13cmos5l_a22oi_1)
+   0.45    8.19 v _23959_/X (sg13cmos5l_or4_2)
+   0.23    8.41 ^ _23970_/Y (sg13cmos5l_nor2_2)
+   0.30    8.72 ^ _25036_/X (sg13cmos5l_and4_1)
+   0.20    8.91 ^ fanout21118/X (sg13cmos5l_buf_4)
+   0.18    9.09 ^ fanout21117/X (sg13cmos5l_buf_4)
+   0.18    9.27 ^ fanout21116/X (sg13cmos5l_buf_4)
+   0.34    9.62 v _32271_/Y (sg13cmos5l_nand3_1)
+   0.27    9.89 v fanout21074/X (sg13cmos5l_buf_4)
+   0.30   10.19 v _32272_/X (sg13cmos5l_or2_2)
+   0.37   10.56 v _32305_/X (sg13cmos5l_or4_1)
+   0.33   10.88 v _32307_/X (sg13cmos5l_or4_1)
+   0.19   11.08 ^ _32310_/Y (sg13cmos5l_nor4_2)
+   0.31   11.39 v _32316_/Y (sg13cmos5l_nand4_1)
+   0.38   11.77 v _32318_/X (sg13cmos5l_or4_1)
+   0.17   11.95 ^ _32319_/Y (sg13cmos5l_nor3_2)
+   0.19   12.14 v _32320_/Y (sg13cmos5l_nand2b_1)
+   0.19   12.33 ^ _32321_/Y (sg13cmos5l_nor3_1)
+   0.13   12.46 v _32324_/Y (sg13cmos5l_nor2_1)
+   0.09   12.54 ^ _32465_/Y (sg13cmos5l_o21ai_1)
+   0.10   12.64 v _32466_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38819_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.07   17.74   clock network delay (propagated)
+  -0.25   17.49   clock uncertainty
+   0.00   17.49   clock reconvergence pessimism
+          17.49 ^ _38819_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.20   17.29   library setup time
+          17.29   data required time
+---------------------------------------------------------
+          17.29   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.65   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38463_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _21201_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.32 v _21209_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _21210_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _21211_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38463_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38463_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.26   17.29   library setup time
+          17.29   data required time
+---------------------------------------------------------
+          17.29   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.65   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38495_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _21201_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.32 v _21209_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _21210_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _21211_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38495_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38495_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.26   17.29   library setup time
+          17.29   data required time
+---------------------------------------------------------
+          17.29   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.65   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38399_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _21201_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.32 v _21209_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _21210_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _21211_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38399_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38399_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.26   17.29   library setup time
+          17.29   data required time
+---------------------------------------------------------
+          17.29   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.65   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38431_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[24].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _21201_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.32 v _21209_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _21210_/Y (sg13cmos5l_a21oi_1)
+   0.20   12.64 v _21211_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38431_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38431_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.26   17.29   library setup time
+          17.29   data required time
+---------------------------------------------------------
+          17.29   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.65   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39425_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.67 ^ sram_e1_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.29    5.96 ^ _29857_/X (sg13cmos5l_mux2_2)
+   0.22    6.18 ^ fanout23356/X (sg13cmos5l_buf_2)
+   0.22    6.40 ^ fanout23355/X (sg13cmos5l_buf_2)
+   0.10    6.50 v _30573_/Y (sg13cmos5l_nor2_2)
+   0.20    6.70 v _30596_/X (sg13cmos5l_and2_2)
+   0.21    6.91 v fanout22065/X (sg13cmos5l_buf_2)
+   0.17    7.07 ^ _32905_/Y (sg13cmos5l_a221oi_1)
+   0.40    7.48 v _32906_/Y (sg13cmos5l_nand3_1)
+   0.35    7.82 ^ _32924_/Y (sg13cmos5l_nor3_2)
+   0.29    8.11 ^ fanout21257/X (sg13cmos5l_buf_2)
+   0.23    8.34 ^ fanout21256/X (sg13cmos5l_buf_2)
+   0.12    8.46 v _32975_/Y (sg13cmos5l_a22oi_1)
+   0.15    8.61 v _32976_/X (sg13cmos5l_and3_1)
+   0.26    8.86 ^ _32977_/Y (sg13cmos5l_a22oi_1)
+   0.29    9.16 ^ _33016_/X (sg13cmos5l_a21o_1)
+   0.19    9.35 v _33017_/X (sg13cmos5l_xor2_1)
+   0.44    9.78 v _33018_/X (sg13cmos5l_mux2_2)
+   0.30   10.08 ^ _33024_/Y (sg13cmos5l_nor4_2)
+   0.14   10.22 v _33068_/Y (sg13cmos5l_nand2_1)
+   0.27   10.49 v _33070_/X (sg13cmos5l_or4_1)
+   0.28   10.77 v _33071_/X (sg13cmos5l_or4_1)
+   0.19   10.96 ^ _33072_/Y (sg13cmos5l_nor4_2)
+   0.13   11.09 v _33073_/Y (sg13cmos5l_a22oi_1)
+   0.21   11.30 ^ _33074_/Y (sg13cmos5l_nor4_1)
+   0.14   11.44 v _33075_/Y (sg13cmos5l_o21ai_1)
+   0.20   11.64 v _33076_/X (sg13cmos5l_a21o_1)
+   0.11   11.74 ^ _33077_/Y (sg13cmos5l_a21oi_1)
+   0.62   12.36 ^ hold24786/X (sg13cmos5l_dlygate4sd3_1)
+   0.18   12.54 ^ _33078_/X (sg13cmos5l_a21o_1)
+   0.07   12.62 v _33079_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.62 v _39425_/D (sg13cmos5l_dfrbpq_1)
+          12.62   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.05   17.72   clock network delay (propagated)
+  -0.25   17.47   clock uncertainty
+   0.00   17.47   clock reconvergence pessimism
+          17.47 ^ _39425_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.20   17.28   library setup time
+          17.28   data required time
+---------------------------------------------------------
+          17.28   data required time
+         -12.62   data arrival time
+---------------------------------------------------------
+           4.66   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38231_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.07    5.68 ^ sram_e3_hi/A_DOUT[15] (RM_IHPSG13_1P_64x16_c2)
+   0.14    5.82 ^ wire23478/X (sg13cmos5l_buf_8)
+   0.21    6.03 ^ _29006_/X (sg13cmos5l_mux2_1)
+   0.15    6.19 ^ fanout23407/X (sg13cmos5l_buf_8)
+   0.18    6.37 ^ fanout23406/X (sg13cmos5l_buf_1)
+   0.23    6.61 ^ _29757_/X (sg13cmos5l_or2_1)
+   0.09    6.69 v _29772_/Y (sg13cmos5l_nor2_1)
+   0.16    6.85 v fanout22107/X (sg13cmos5l_buf_4)
+   0.08    6.93 ^ _31391_/Y (sg13cmos5l_nand2_1)
+   0.55    7.47 v _31394_/Y (sg13cmos5l_nand4_1)
+   0.46    7.93 v rebuffer23818/X (sg13cmos5l_dlygate4sd1_1)
+   0.12    8.06 ^ _31424_/Y (sg13cmos5l_nor2_1)
+   0.21    8.26 ^ fanout21314/X (sg13cmos5l_buf_2)
+   0.22    8.48 ^ fanout21311/X (sg13cmos5l_buf_2)
+   0.12    8.60 v _31482_/Y (sg13cmos5l_a22oi_1)
+   0.21    8.81 v _31483_/X (sg13cmos5l_and3_1)
+   0.34    9.16 ^ _31516_/Y (sg13cmos5l_a221oi_1)
+   0.26    9.41 ^ _31520_/X (sg13cmos5l_or3_1)
+   0.32    9.74 v _31523_/Y (sg13cmos5l_nand3_1)
+   0.33   10.06 ^ _31524_/Y (sg13cmos5l_nand2_2)
+   0.11   10.18 v _31526_/Y (sg13cmos5l_inv_1)
+   0.19   10.37 v fanout20972/X (sg13cmos5l_buf_4)
+   0.21   10.58 v fanout20971/X (sg13cmos5l_buf_1)
+   0.09   10.67 ^ _31530_/Y (sg13cmos5l_nand2_1)
+   0.18   10.84 ^ fanout20849/X (sg13cmos5l_buf_2)
+   0.22   11.06 ^ fanout20846/X (sg13cmos5l_buf_2)
+   0.09   11.15 v _21655_/Y (sg13cmos5l_nor3_1)
+   0.61   11.75 v hold25537/X (sg13cmos5l_dlygate4sd3_1)
+   0.10   11.85 ^ _21656_/Y (sg13cmos5l_nor2_1)
+   0.08   11.93 v _21657_/Y (sg13cmos5l_o21ai_1)
+   0.61   12.54 v hold25538/X (sg13cmos5l_dlygate4sd3_1)
+   0.06   12.60 ^ _21658_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.60 ^ _38231_/D (sg13cmos5l_dfrbpq_1)
+          12.60   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.09   17.76   clock network delay (propagated)
+  -0.25   17.51   clock uncertainty
+   0.01   17.52   clock reconvergence pessimism
+          17.52 ^ _38231_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.26   17.26   library setup time
+          17.26   data required time
+---------------------------------------------------------
+          17.26   data required time
+         -12.60   data arrival time
+---------------------------------------------------------
+           4.66   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38462_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _20145_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _20153_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _20154_/Y (sg13cmos5l_a21oi_1)
+   0.19   12.64 v _20155_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38462_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38462_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.25   17.30   library setup time
+          17.30   data required time
+---------------------------------------------------------
+          17.30   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.66   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38430_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _20145_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _20153_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _20154_/Y (sg13cmos5l_a21oi_1)
+   0.19   12.64 v _20155_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38430_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38430_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.25   17.30   library setup time
+          17.30   data required time
+---------------------------------------------------------
+          17.30   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.67   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38398_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _20145_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _20153_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _20154_/Y (sg13cmos5l_a21oi_1)
+   0.19   12.64 v _20155_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38398_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.56   clock reconvergence pessimism
+          17.56 ^ _38398_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.25   17.30   library setup time
+          17.30   data required time
+---------------------------------------------------------
+          17.30   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.67   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38494_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.01 ^ core.e[2].u.u_dp.u_add.level[4].bit_[23].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.19   12.20 ^ _20145_/Y (sg13cmos5l_xnor2_1)
+   0.12   12.33 v _20153_/Y (sg13cmos5l_o21ai_1)
+   0.12   12.44 ^ _20154_/Y (sg13cmos5l_a21oi_1)
+   0.19   12.64 v _20155_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.64 v _38494_/D (sg13cmos5l_dfrbpq_1)
+          12.64   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.14   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.56   clock reconvergence pessimism
+          17.56 ^ _38494_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.25   17.30   library setup time
+          17.30   data required time
+---------------------------------------------------------
+          17.30   data required time
+         -12.64   data arrival time
+---------------------------------------------------------
+           4.67   slack (MET)
+
+
+Startpoint: sram_e3_lo (rising edge-triggered flip-flop clocked by clk)
+Endpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.61    0.61   clock network delay (propagated)
+   0.00    0.61 ^ sram_e3_lo/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.12    5.73 ^ sram_e3_lo/A_DOUT[11] (RM_IHPSG13_1P_64x16_c2)
+   0.28    6.01 ^ _29033_/X (sg13cmos5l_mux2_2)
+   0.19    6.20 ^ fanout23394/X (sg13cmos5l_buf_8)
+   0.16    6.35 ^ fanout23393/X (sg13cmos5l_buf_8)
+   0.14    6.49 ^ fanout23392/X (sg13cmos5l_buf_8)
+   0.18    6.68 ^ fanout23391/X (sg13cmos5l_buf_4)
+   0.21    6.89 ^ fanout23389/X (sg13cmos5l_buf_4)
+   0.29    7.18 v _29707_/Y (sg13cmos5l_nand2_2)
+   0.15    7.32 ^ _29708_/Y (sg13cmos5l_nor2_2)
+   0.20    7.53 ^ fanout22139/X (sg13cmos5l_buf_4)
+   0.13    7.65 v _29710_/Y (sg13cmos5l_nand2_1)
+   0.09    7.74 ^ _29719_/Y (sg13cmos5l_nand4_1)
+   0.16    7.90 v _29727_/Y (sg13cmos5l_a221oi_1)
+   0.20    8.10 ^ _29754_/Y (sg13cmos5l_nor3_1)
+   0.08    8.19 v _29755_/Y (sg13cmos5l_a21oi_1)
+   0.35    8.54 v _29805_/X (sg13cmos5l_or3_2)
+   0.28    8.82 ^ _29815_/Y (sg13cmos5l_nor2_2)
+   0.41    9.23 v _29844_/Y (sg13cmos5l_nand2_2)
+   0.14    9.37 ^ _32850_/Y (sg13cmos5l_nor2_2)
+   0.22    9.59 ^ fanout21073/X (sg13cmos5l_buf_4)
+   0.24    9.83 v _36867_/Y (sg13cmos5l_nand4_1)
+   0.13    9.96 ^ _36868_/Y (sg13cmos5l_nand3_1)
+   0.14   10.10 v _36871_/Y (sg13cmos5l_o21ai_1)
+   0.17   10.27 ^ _36872_/Y (sg13cmos5l_a21oi_2)
+   0.23   10.49 ^ fanout20426/X (sg13cmos5l_buf_4)
+   0.31   10.80 v _19612_/X (sg13cmos5l_mux2_1)
+   0.40   11.20 ^ _19623_/Y (sg13cmos5l_o21ai_1)
+   0.23   11.43 v _19624_/Y (sg13cmos5l_nor2_2)
+   0.36   11.79 v _21418_/X (sg13cmos5l_a21o_2)
+   0.01   11.80 v sram_e3_hi/A_WEN (RM_IHPSG13_1P_64x16_c2)
+          11.80   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   0.59   17.26   clock network delay (propagated)
+  -0.25   17.01   clock uncertainty
+   0.00   17.02   clock reconvergence pessimism
+          17.02 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+  -0.55   16.47   library setup time
+          16.47   data required time
+---------------------------------------------------------
+          16.47   data required time
+         -11.80   data arrival time
+---------------------------------------------------------
+           4.67   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38434_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.21   12.23 ^ _21467_/X (sg13cmos5l_a21o_1)
+   0.32   12.54 v _21475_/Y (sg13cmos5l_nand4_1)
+   0.00   12.55 v _38434_/D (sg13cmos5l_dfrbpq_1)
+          12.55   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.79   clock network delay (propagated)
+  -0.25   17.54   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38434_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.33   17.22   library setup time
+          17.22   data required time
+---------------------------------------------------------
+          17.22   data required time
+         -12.55   data arrival time
+---------------------------------------------------------
+           4.67   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38466_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.21   12.23 ^ _21467_/X (sg13cmos5l_a21o_1)
+   0.32   12.54 v _21475_/Y (sg13cmos5l_nand4_1)
+   0.00   12.55 v _38466_/D (sg13cmos5l_dfrbpq_1)
+          12.55   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38466_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.33   17.22   library setup time
+          17.22   data required time
+---------------------------------------------------------
+          17.22   data required time
+         -12.55   data arrival time
+---------------------------------------------------------
+           4.67   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38402_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.21   12.23 ^ _21467_/X (sg13cmos5l_a21o_1)
+   0.32   12.54 v _21475_/Y (sg13cmos5l_nand4_1)
+   0.00   12.55 v _38402_/D (sg13cmos5l_dfrbpq_1)
+          12.55   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38402_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.33   17.22   library setup time
+          17.22   data required time
+---------------------------------------------------------
+          17.22   data required time
+         -12.55   data arrival time
+---------------------------------------------------------
+           4.68   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38498_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.85 v core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[27].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.21   12.23 ^ _21467_/X (sg13cmos5l_a21o_1)
+   0.32   12.54 v _21475_/Y (sg13cmos5l_nand4_1)
+   0.00   12.55 v _38498_/D (sg13cmos5l_dfrbpq_1)
+          12.55   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38498_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.33   17.22   library setup time
+          17.22   data required time
+---------------------------------------------------------
+          17.22   data required time
+         -12.55   data arrival time
+---------------------------------------------------------
+           4.68   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38468_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.86 v core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   12.15 v _18934_/Y (sg13cmos5l_a21oi_1)
+   0.08   12.24 ^ _18935_/Y (sg13cmos5l_o21ai_1)
+   0.32   12.55 v _18944_/Y (sg13cmos5l_nand4_1)
+   0.00   12.56 v _38468_/D (sg13cmos5l_dfrbpq_1)
+          12.56   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38468_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.31   17.24   library setup time
+          17.24   data required time
+---------------------------------------------------------
+          17.24   data required time
+         -12.56   data arrival time
+---------------------------------------------------------
+           4.68   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38436_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.86 v core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   12.15 v _18934_/Y (sg13cmos5l_a21oi_1)
+   0.08   12.24 ^ _18935_/Y (sg13cmos5l_o21ai_1)
+   0.32   12.55 v _18944_/Y (sg13cmos5l_nand4_1)
+   0.00   12.56 v _38436_/D (sg13cmos5l_dfrbpq_2)
+          12.56   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.79   clock network delay (propagated)
+  -0.25   17.54   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38436_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.31   17.24   library setup time
+          17.24   data required time
+---------------------------------------------------------
+          17.24   data required time
+         -12.56   data arrival time
+---------------------------------------------------------
+           4.68   slack (MET)
+
+
+Startpoint: sram_e1_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39108_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.00    0.57 ^ sram_e1_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.67 ^ sram_e1_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.29    5.96 ^ _29857_/X (sg13cmos5l_mux2_2)
+   0.22    6.18 ^ fanout23356/X (sg13cmos5l_buf_2)
+   0.22    6.40 ^ fanout23355/X (sg13cmos5l_buf_2)
+   0.10    6.50 v _30573_/Y (sg13cmos5l_nor2_2)
+   0.20    6.70 v _30596_/X (sg13cmos5l_and2_2)
+   0.21    6.91 v fanout22065/X (sg13cmos5l_buf_2)
+   0.17    7.07 ^ _32905_/Y (sg13cmos5l_a221oi_1)
+   0.40    7.48 v _32906_/Y (sg13cmos5l_nand3_1)
+   0.26    7.74 v _32922_/X (sg13cmos5l_and3_1)
+   0.18    7.92 v fanout21265/X (sg13cmos5l_buf_2)
+   0.19    8.10 v fanout21263/X (sg13cmos5l_buf_1)
+   0.20    8.31 v fanout21262/X (sg13cmos5l_buf_2)
+   0.15    8.46 ^ _32941_/Y (sg13cmos5l_a22oi_1)
+   0.15    8.61 v _32942_/Y (sg13cmos5l_nand3_1)
+   0.15    8.77 ^ _32943_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.89 v _32944_/Y (sg13cmos5l_a21oi_2)
+   0.22    9.10 ^ _32945_/Y (sg13cmos5l_a22oi_1)
+   0.34    9.44 ^ _32946_/X (sg13cmos5l_xor2_1)
+   0.25    9.70 v _24178_/Y (sg13cmos5l_xnor2_1)
+   0.30   10.00 ^ _24180_/Y (sg13cmos5l_o21ai_1)
+   0.20   10.20 v core.e[1].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.44   10.63 ^ core.e[1].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.26   10.89 v core.e[1].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.23   11.12 v fanout20474/X (sg13cmos5l_buf_2)
+   0.18   11.30 ^ core.e[1].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.40   11.70 ^ rebuffer23807/X (sg13cmos5l_dlygate4sd2_1)
+   0.08   11.77 v core.e[1].u.u_dp.u_add.level[4].bit_[30].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.19   11.96 ^ core.e[1].u.u_dp.u_add.level[4].bit_[30].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.16   12.12 v _18347_/X (sg13cmos5l_xor2_1)
+   0.22   12.33 ^ _18356_/Y (sg13cmos5l_a221oi_1)
+   0.25   12.58 v _18357_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.58 v _39108_/D (sg13cmos5l_dfrbpq_1)
+          12.58   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _39108_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.29   17.27   library setup time
+          17.27   data required time
+---------------------------------------------------------
+          17.27   data required time
+         -12.58   data arrival time
+---------------------------------------------------------
+           4.68   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38500_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.86 v core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   12.15 v _18934_/Y (sg13cmos5l_a21oi_1)
+   0.08   12.24 ^ _18935_/Y (sg13cmos5l_o21ai_1)
+   0.32   12.55 v _18944_/Y (sg13cmos5l_nand4_1)
+   0.00   12.56 v _38500_/D (sg13cmos5l_dfrbpq_1)
+          12.56   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38500_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.31   17.24   library setup time
+          17.24   data required time
+---------------------------------------------------------
+          17.24   data required time
+         -12.56   data arrival time
+---------------------------------------------------------
+           4.69   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38404_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   5.10    5.71 ^ sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.33    6.05 ^ _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.24 ^ fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.42 ^ fanout23436/X (sg13cmos5l_buf_2)
+   0.14    6.56 v _23536_/Y (sg13cmos5l_nor2_2)
+   0.17    6.73 v _23702_/X (sg13cmos5l_and2_1)
+   0.17    6.90 v fanout22179/X (sg13cmos5l_buf_4)
+   0.16    7.06 v fanout22178/X (sg13cmos5l_buf_4)
+   0.11    7.17 ^ _32149_/Y (sg13cmos5l_a21oi_1)
+   0.40    7.57 v _32153_/Y (sg13cmos5l_nand4_1)
+   0.23    7.80 ^ _32177_/Y (sg13cmos5l_nand2_1)
+   0.11    7.91 v _32178_/Y (sg13cmos5l_nor2b_2)
+   0.17    8.08 v fanout21298/X (sg13cmos5l_buf_2)
+   0.20    8.28 v fanout21297/X (sg13cmos5l_buf_2)
+   0.15    8.44 ^ _32198_/Y (sg13cmos5l_a22oi_1)
+   0.19    8.62 v _32199_/Y (sg13cmos5l_nand3_1)
+   0.16    8.78 ^ _32200_/Y (sg13cmos5l_a21oi_1)
+   0.12    8.90 v _32201_/Y (sg13cmos5l_a21oi_2)
+   0.24    9.14 v _32205_/X (sg13cmos5l_a21o_1)
+   0.26    9.40 ^ _32206_/X (sg13cmos5l_xor2_1)
+   0.24    9.65 v _21693_/Y (sg13cmos5l_xnor2_1)
+   0.30    9.95 ^ _21694_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.15 v core.e[2].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.56 ^ core.e[2].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.84 v core.e[2].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.21   11.04 v fanout20445/X (sg13cmos5l_buf_4)
+   0.25   11.30 ^ core.e[2].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.58 ^ fanout20437/X (sg13cmos5l_buf_2)
+   0.22   11.79 ^ fanout20436/X (sg13cmos5l_buf_4)
+   0.06   11.86 v core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.16   12.02 ^ core.e[2].u.u_dp.u_add.level[4].bit_[29].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.14   12.15 v _18934_/Y (sg13cmos5l_a21oi_1)
+   0.08   12.24 ^ _18935_/Y (sg13cmos5l_o21ai_1)
+   0.32   12.55 v _18944_/Y (sg13cmos5l_nand4_1)
+   0.00   12.56 v _38404_/D (sg13cmos5l_dfrbpq_1)
+          12.56   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.13   17.80   clock network delay (propagated)
+  -0.25   17.55   clock uncertainty
+   0.00   17.55   clock reconvergence pessimism
+          17.55 ^ _38404_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.31   17.24   library setup time
+          17.24   data required time
+---------------------------------------------------------
+          17.24   data required time
+         -12.56   data arrival time
+---------------------------------------------------------
+           4.69   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38831_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.97    5.59 v sram_e3_hi/A_DOUT[14] (RM_IHPSG13_1P_64x16_c2)
+   0.36    5.95 v _22047_/X (sg13cmos5l_mux2_2)
+   0.20    6.15 v fanout23437/X (sg13cmos5l_buf_8)
+   0.17    6.32 v fanout23436/X (sg13cmos5l_buf_2)
+   0.21    6.52 v _22503_/Y (sg13cmos5l_nor2b_2)
+   0.15    6.68 v _22536_/X (sg13cmos5l_and2_1)
+   0.19    6.86 v fanout22212/X (sg13cmos5l_buf_2)
+   0.11    6.98 ^ _23292_/Y (sg13cmos5l_nand2_2)
+   0.17    7.14 ^ fanout21957/X (sg13cmos5l_buf_2)
+   0.09    7.23 v _23303_/Y (sg13cmos5l_inv_2)
+   0.17    7.40 v fanout21664/X (sg13cmos5l_buf_4)
+   0.20    7.60 ^ _23314_/Y (sg13cmos5l_a221oi_1)
+   0.13    7.73 v _23325_/Y (sg13cmos5l_a22oi_1)
+   0.45    8.19 v _23959_/X (sg13cmos5l_or4_2)
+   0.23    8.41 ^ _23970_/Y (sg13cmos5l_nor2_2)
+   0.30    8.72 ^ _25036_/X (sg13cmos5l_and4_1)
+   0.20    8.91 ^ fanout21118/X (sg13cmos5l_buf_4)
+   0.18    9.09 ^ fanout21117/X (sg13cmos5l_buf_4)
+   0.18    9.27 ^ fanout21116/X (sg13cmos5l_buf_4)
+   0.34    9.62 v _32271_/Y (sg13cmos5l_nand3_1)
+   0.27    9.89 v fanout21074/X (sg13cmos5l_buf_4)
+   0.30   10.19 v _32272_/X (sg13cmos5l_or2_2)
+   0.37   10.56 v _32305_/X (sg13cmos5l_or4_1)
+   0.33   10.88 v _32307_/X (sg13cmos5l_or4_1)
+   0.20   11.08 v _32308_/X (sg13cmos5l_or2_1)
+   0.17   11.25 v _32309_/X (sg13cmos5l_or2_1)
+   0.60   11.86 v hold25483/X (sg13cmos5l_dlygate4sd3_1)
+   0.06   11.92 ^ _32744_/Y (sg13cmos5l_nand3_1)
+   0.59   12.51 ^ hold25484/X (sg13cmos5l_dlygate4sd3_1)
+   0.07   12.58 v _32773_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.58 v _38831_/D (sg13cmos5l_dfrbpq_1)
+          12.58   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.07   17.74   clock network delay (propagated)
+  -0.25   17.49   clock uncertainty
+   0.00   17.49   clock reconvergence pessimism
+          17.49 ^ _38831_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.23   17.27   library setup time
+          17.27   data required time
+---------------------------------------------------------
+          17.27   data required time
+         -12.58   data arrival time
+---------------------------------------------------------
+           4.69   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37855_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.95    5.57 v sram_e3_hi/A_DOUT[12] (RM_IHPSG13_1P_64x16_c2)
+   0.13    5.70 v wire23479/X (sg13cmos5l_buf_8)
+   0.26    5.96 v _29010_/X (sg13cmos5l_mux2_2)
+   0.16    6.12 v fanout23402/X (sg13cmos5l_buf_8)
+   0.16    6.28 v fanout23401/X (sg13cmos5l_buf_1)
+   0.16    6.44 v _29764_/X (sg13cmos5l_and3_1)
+   0.16    6.60 v fanout22438/X (sg13cmos5l_buf_4)
+   0.15    6.75 v fanout22429/X (sg13cmos5l_buf_8)
+   0.16    6.91 v fanout22428/X (sg13cmos5l_buf_4)
+   0.20    7.11 ^ _31399_/Y (sg13cmos5l_a221oi_1)
+   0.30    7.41 v _31402_/Y (sg13cmos5l_nand4_1)
+   0.17    7.58 ^ _31405_/Y (sg13cmos5l_nand2_2)
+   0.18    7.75 ^ _31406_/Y (sg13cmos5l_nand2b_1)
+   0.12    7.87 v _31423_/Y (sg13cmos5l_nor2_2)
+   0.14    8.02 v fanout21319/X (sg13cmos5l_buf_8)
+   0.12    8.13 v fanout21315/X (sg13cmos5l_buf_16)
+   0.12    8.26 ^ _31443_/Y (sg13cmos5l_a22oi_1)
+   0.28    8.53 v _31445_/Y (sg13cmos5l_nand3_1)
+   0.18    8.71 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+   0.09    8.80 v _31447_/Y (sg13cmos5l_a21oi_2)
+   0.25    9.05 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+   0.35    9.40 ^ _31450_/Y (sg13cmos5l_xnor2_1)
+   0.26    9.67 v _19875_/Y (sg13cmos5l_xnor2_1)
+   0.29    9.96 ^ _19876_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.17 v core.e[3].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.58 ^ core.e[3].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.86 v core.e[3].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.18   11.04 v fanout20473/X (sg13cmos5l_buf_8)
+   0.24   11.28 ^ core.e[3].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.56 ^ fanout20435/X (sg13cmos5l_buf_4)
+   0.07   11.64 v core.e[3].u.u_dp.u_add.level[4].bit_[23].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.17   11.81 ^ core.e[3].u.u_dp.u_add.level[4].bit_[23].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.15   11.95 v _20368_/Y (sg13cmos5l_a21oi_1)
+   0.09   12.04 ^ _20370_/Y (sg13cmos5l_o21ai_1)
+   0.17   12.21 v _20376_/Y (sg13cmos5l_nand3_1)
+   0.14   12.35 ^ _20377_/Y (sg13cmos5l_a21oi_1)
+   0.22   12.57 v _20378_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.57 v _37855_/D (sg13cmos5l_dfrbpq_1)
+          12.57   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.11   17.78   clock network delay (propagated)
+  -0.25   17.53   clock uncertainty
+   0.01   17.54   clock reconvergence pessimism
+          17.54 ^ _37855_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.29   17.25   library setup time
+          17.25   data required time
+---------------------------------------------------------
+          17.25   data required time
+         -12.57   data arrival time
+---------------------------------------------------------
+           4.69   slack (MET)
+
+
+Startpoint: sram_e3_hi (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37887_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+Corner: slow
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.62    0.62   clock network delay (propagated)
+   0.00    0.62 ^ sram_e3_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   4.95    5.57 v sram_e3_hi/A_DOUT[12] (RM_IHPSG13_1P_64x16_c2)
+   0.13    5.70 v wire23479/X (sg13cmos5l_buf_8)
+   0.26    5.96 v _29010_/X (sg13cmos5l_mux2_2)
+   0.16    6.12 v fanout23402/X (sg13cmos5l_buf_8)
+   0.16    6.28 v fanout23401/X (sg13cmos5l_buf_1)
+   0.16    6.44 v _29764_/X (sg13cmos5l_and3_1)
+   0.16    6.60 v fanout22438/X (sg13cmos5l_buf_4)
+   0.15    6.75 v fanout22429/X (sg13cmos5l_buf_8)
+   0.16    6.91 v fanout22428/X (sg13cmos5l_buf_4)
+   0.20    7.11 ^ _31399_/Y (sg13cmos5l_a221oi_1)
+   0.30    7.41 v _31402_/Y (sg13cmos5l_nand4_1)
+   0.17    7.58 ^ _31405_/Y (sg13cmos5l_nand2_2)
+   0.18    7.75 ^ _31406_/Y (sg13cmos5l_nand2b_1)
+   0.12    7.87 v _31423_/Y (sg13cmos5l_nor2_2)
+   0.14    8.02 v fanout21319/X (sg13cmos5l_buf_8)
+   0.12    8.13 v fanout21315/X (sg13cmos5l_buf_16)
+   0.12    8.26 ^ _31443_/Y (sg13cmos5l_a22oi_1)
+   0.28    8.53 v _31445_/Y (sg13cmos5l_nand3_1)
+   0.18    8.71 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+   0.09    8.80 v _31447_/Y (sg13cmos5l_a21oi_2)
+   0.25    9.05 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+   0.35    9.40 ^ _31450_/Y (sg13cmos5l_xnor2_1)
+   0.26    9.67 v _19875_/Y (sg13cmos5l_xnor2_1)
+   0.29    9.96 ^ _19876_/Y (sg13cmos5l_o21ai_1)
+   0.21   10.17 v core.e[3].u.u_dp.u_add.level[0].bit_[1].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.41   10.58 ^ core.e[3].u.u_dp.u_add.level[1].bit_[3].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   10.86 v core.e[3].u.u_dp.u_add.level[2].bit_[7].merge.u.aoi.u_g/Y (sg13cmos5l_a21oi_2)
+   0.18   11.04 v fanout20473/X (sg13cmos5l_buf_8)
+   0.24   11.28 ^ core.e[3].u.u_dp.u_add.level[3].bit_[15].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.28   11.56 ^ fanout20435/X (sg13cmos5l_buf_4)
+   0.07   11.64 v core.e[3].u.u_dp.u_add.level[4].bit_[23].merge.u.inv.u_g/Y (sg13cmos5l_inv_1)
+   0.17   11.81 ^ core.e[3].u.u_dp.u_add.level[4].bit_[23].merge.u.oai.u_g/Y (sg13cmos5l_o21ai_1)
+   0.15   11.95 v _20368_/Y (sg13cmos5l_a21oi_1)
+   0.09   12.04 ^ _20370_/Y (sg13cmos5l_o21ai_1)
+   0.17   12.21 v _20376_/Y (sg13cmos5l_nand3_1)
+   0.14   12.35 ^ _20377_/Y (sg13cmos5l_a21oi_1)
+   0.22   12.57 v _20378_/Y (sg13cmos5l_o21ai_1)
+   0.00   12.57 v _37887_/D (sg13cmos5l_dfrbpq_1)
+          12.57   data arrival time
+
+  16.67   16.67   clock clk (rise edge)
+   1.11   17.78   clock network delay (propagated)
+  -0.25   17.53   clock uncertainty
+   0.01   17.54   clock reconvergence pessimism
+          17.54 ^ _37887_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.29   17.25   library setup time
+          17.25   data required time
+---------------------------------------------------------
+          17.25   data required time
+         -12.57   data arrival time
+---------------------------------------------------------
+           4.69   slack (MET)
+
+

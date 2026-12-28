@@ -1,0 +1,2132 @@
+# PTV-32 v1.0 final code bundle (19 Dec 2026). Supersedes phase4_bundle*.txt. Unpack from the folder that should contain isa_final/:
+# python3 -c "import re,os;t=open('isa_final_code_bundle.txt').read();[(os.makedirs(os.path.dirname(p) or '.',exist_ok=True),open(p,'w').write(b)) for p,b in re.findall(r'^===== FILE: (\S+) =====\n(.*?)(?=^===== FILE: |\Z)',t,re.S|re.M)]"
+# Run: cd isa_final/programs && python3 test_<name>.py ; cd ../checks && python3 audit.py
+# Synthesis: pip install yowasp-yosys; fetch sg13g2_stdcell_slow_1p08V_125C.lib (IHP-Open-PDK) into checks/synth as slow.lib; ./run.sh <top>
+===== FILE: isa_final/isa/ptv.py =====
+"""PTV-32 ISA v1.0: encoding tables, assembler, decoder, bit-exact ISS (19 Dec 2026).
+
+The ISS executes ONLY decoded 32-bit words, so every program run also tests the encoding.
+Spec: isa_final/05_FINAL_ISA_SPEC.md.  Word layout (all opcodes):
+  [31:28] opcode  [27] E (side-set enable)  [26:22] side-set  [21:18] delay  [17:0] operand
+"""
+import re
+
+MASK = 0xFFFFFFFF
+def rev32(v): return int(f"{v & MASK:032b}"[::-1], 2)
+NPINS = 24
+INPUT_ONLY = {0, 1, 2, 3, 4, 20, 21, 22}            # ui_in
+OUTPUT_ONLY = {13, 14, 15, 16, 17, 18, 19, 23}     # uo_out
+# ------------------------------------------------------------------ tables
+OP = dict(JMP=0, WAIT=1, IN=2, OUT=3, PP=4, MOV=5, SET=6, ALU=7, FLAG=8, LDST=9, CFG=10)
+OPNAME = {v: k for k, v in OP.items()}
+REG = dict(x=0, y=1, z=2, w=3)
+IN_SRC = dict(pins=0, x=1, y=2, z=3, w=4, null=5, isr=6, osr=7)
+OUT_DST = dict(pins=0, x=1, y=2, z=3, w=4, pindirs=5, pc=6, null=7, timer=8, isr=9)
+MOV_DST = dict(pins=0, x=1, y=2, z=3, w=4, pindirs=5, isr=6, osr=7)
+MOV_SRC = dict(pins=0, x=1, y=2, z=3, w=4, null=5, isr=6, osr=7)
+MOV_OP = {"": 0, "~": 1, "::": 2}
+SET_DST = dict(pins=0, x=1, y=2, z=3, w=4, pindirs=5, timer=6)
+ALU_OP = {"+": 0, "-": 1, "&": 2, "|": 3, "^": 4, "<<": 5, ">>": 6}
+FLAG_ACT = dict(set=0, clr=1, irq=2)
+LD_SIZE = {"": 0, ".lo": 1, ".hi": 2}
+SPR = dict(DIV=0, TIMER=1, TB_LO=2, TB_HI=3, CAP0=4, CAP1=5, CAP2=6, CAP3=7, CMP0=8, CMP1=9,
+           PINMODE=10, EVA_CFG=11, EVB_CFG=12, STATUS=13, CRC_CTL=14, CRC_VAL=15, MATCH_PAT=16,
+           MATCH_MASK=17, CODER_CTL=18, SHIFTCTL=19)          # D42: 20-31 reserved
+SPR_R = {1, 2, 3, 4, 5, 6, 7, 13, 15}                         # engine-readable (run-time values only)
+SPR_W = {0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19}  # engine-writable (13 = write-1-to-clear)
+ESC = dict(none=0, timer=1, evA=2, both=3)
+
+def cond_code(tok):
+    """condition token -> (inv, code6)."""
+    t = tok.strip()
+    if t in ("", "always"): return 0, 0x00
+    if t == "osrbit": return 0, 0x01
+    if t == "!osrbit": return 1, 0x01
+    if t == "isrbit": return 0, 0x02
+    if t == "!isrbit": return 1, 0x02
+    m = re.fullmatch(r"(!?)([xyzw])", t)
+    if m: return (0 if m.group(1) else 1), 0x04 + REG[m.group(2)]        # !x -> x==0 ; x -> x!=0
+    m = re.fullmatch(r"([xyzw])--", t)
+    if m: return 0, 0x08 + REG[m.group(1)]
+    m = re.fullmatch(r"([xyzw])(<0|>=0)", t)
+    if m: return (0 if m.group(2) == "<0" else 1), 0x0C + REG[m.group(1)]
+    m = re.fullmatch(r"(!?)pin(\d+)", t)
+    if m: return (1 if m.group(1) else 0), 0x10 + int(m.group(2))
+    m = re.fullmatch(r"(rise|fall)(\d+)", t)
+    if m: return (0 if m.group(1) == "rise" else 1), 0x20 + int(m.group(2))
+    m = re.fullmatch(r"(!?)flag(\d)", t)
+    if m: return (1 if m.group(1) else 0), 0x30 + int(m.group(2))
+    simple = {"timer": 0x38, "x==y": 0x39, "osre": 0x3A, "isrf": 0x3B, "txne": 0x3C, "rxf": 0x3D, "evA": 0x3E, "evB": 0x3F}
+    if t in simple: return 0, simple[t]
+    if t.startswith("!") and t[1:] in simple: return 1, simple[t[1:]]
+    if t == "x!=y": return 1, 0x39
+    raise ValueError("bad condition " + tok)
+
+# ------------------------------------------------------------------ assembler
+class AsmError(Exception):
+    pass
+
+def assemble(text, params=None):
+    """Returns (words, labels, listing). Syntax: see 05_FINAL_ISA_SPEC.md s8."""
+    params = dict(params or {})
+    lines, labels = [], {}
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.split(";")[0].strip()
+        if not line:
+            continue
+        while True:
+            m = re.match(r"^(\w+):\s*(.*)$", line)
+            if not m: break
+            labels[m.group(1)] = len(lines)
+            line = m.group(2).strip()
+        if line:
+            lines.append((lineno, line))
+    env = dict(params, **labels)
+    ev = lambda e: int(eval(e, {"__builtins__": {}}, env))
+    words, listing = [], []
+    for lineno, line in lines:
+        try:
+            w = _enc_line(line, ev, labels)
+        except Exception as e:
+            raise AsmError(f"line {lineno}: {line!r}: {e}")
+        words.append(w)
+        listing.append((len(words) - 1, w, line))
+    if len(words) > 128:
+        raise AsmError("program longer than 128 words")
+    return words, labels, listing
+
+def _enc_line(line, ev, labels):
+    delay, side, E = 0, 0, 0
+    m = re.search(r"\[([^\]]+)\]\s*$", line)
+    if m and not re.search(r"\[\s*[xyzw]", m.group(0)):        # not a LOAD/STORE address
+        delay = ev(m.group(1)); line = line[:m.start()].strip()
+    m = re.search(r"\bside\s+(\S+)\s*$", line)
+    if m:
+        side = ev(m.group(1)); E = 1; line = line[:m.start()].strip()
+    if not 0 <= delay <= 15: raise ValueError("delay out of range 0-15")
+    if not 0 <= side <= 31: raise ValueError("side-set out of range")
+    parts = line.split(None, 1)
+    mn = parts[0].lower(); rest = parts[1].strip() if len(parts) > 1 else ""
+    if mn == ".word":                     # raw data word (tables for LOAD/STORE); never executed
+        return ev(rest) & MASK
+    args = [a.strip() for a in rest.split(",")] if rest else []
+    def target(t):
+        v = labels[t] if t in labels else ev(t)
+        if not 0 <= v < 128: raise ValueError("target out of range")
+        return v
+    if mn == "nop":
+        op, opd = OP["MOV"], (MOV_DST["y"] << 15) | (MOV_SRC["y"] << 12)
+    elif mn == "jmp":
+        consume = 0
+        if args and args[-1].endswith(" consume"):
+            args[-1] = args[-1][:-8].strip(); consume = 1
+        c, t = ("always", args[0]) if len(args) == 1 else (args[0], args[1])
+        inv, code = cond_code(c)
+        op, opd = OP["JMP"], (inv << 17) | (code << 11) | (target(t) << 4) | (consume << 3)
+    elif mn == "wait":
+        # wait <cond> [, timeout|evA|both -> label] [consume]
+        consume = 0
+        txt = rest
+        if txt.endswith(" consume"):
+            txt = txt[:-8].strip(); consume = 1
+        esc, tgt = 0, 0
+        m = re.match(r"^(.*?),\s*(timeout|evA|both)\s*->\s*(\w+)$", txt)
+        if m:
+            txt = m.group(1).strip(); esc = {"timeout": 1, "evA": 2, "both": 3}[m.group(2)]; tgt = target(m.group(3))
+        inv, code = cond_code(txt)
+        op, opd = OP["WAIT"], (inv << 17) | (code << 11) | (tgt << 4) | (esc << 2) | (consume << 1)
+    elif mn == "in":
+        n = ev(args[1]); assert 1 <= n <= 32
+        op, opd = OP["IN"], (IN_SRC[args[0]] << 15) | ((n & 31) << 10)
+    elif mn == "out":
+        n = ev(args[1]); assert 1 <= n <= 32
+        op, opd = OP["OUT"], (OUT_DST[args[0]] << 14) | ((n & 31) << 9)
+    elif mn in ("push", "pull"):
+        flags = rest.split()
+        block = 0 if "noblock" in flags else 1
+        iff = 1 if ("iffull" in flags or "ifempty" in flags) else 0
+        op, opd = OP["PP"], ((1 if mn == "pull" else 0) << 17) | (block << 16) | (iff << 15)
+    elif mn == "mov":
+        src = args[1]; mop = ""
+        for p in ("::", "~"):
+            if src.startswith(p): mop, src = p, src[len(p):]
+        op, opd = OP["MOV"], (MOV_DST[args[0]] << 15) | (MOV_SRC[src] << 12) | (MOV_OP[mop] << 10)
+    elif mn == "set":
+        imm = ev(args[1]); assert 0 <= imm < (1 << 15), "SET immediate 0-32767"
+        op, opd = OP["SET"], (SET_DST[args[0]] << 15) | imm
+    elif mn == "alu":
+        d = args[0]
+        m = re.fullmatch(r"([xyzw])\s*(\+|-|&|\||\^|<<|>>)\s*(.+)", args[1])
+        if not m: raise ValueError("alu syntax: alu d, a op b")
+        a, o, b = m.group(1), m.group(2), m.group(3).strip()
+        if b in REG:
+            bi, bv = 0, REG[b]
+        else:
+            bi, bv = 1, ev(b); assert 0 <= bv < 1024, "ALU immediate 0-1023"
+        op, opd = OP["ALU"], (REG[d] << 16) | (REG[a] << 14) | (ALU_OP[o] << 11) | (bi << 10) | bv
+    elif mn == "flag":
+        act, n = rest.split(); n = ev(n); assert 0 <= n < 8
+        op, opd = OP["FLAG"], (FLAG_ACT[act] << 16) | (n << 13)
+    elif mn in ("load", "store") or mn.startswith("load.") or mn.startswith("store."):
+        base, _, sz = mn.partition(".")
+        sz = "." + sz if sz else ""
+        m = re.fullmatch(r"([xyzw])\s*,\s*\[\s*([xyzw])\s*(?:\+\s*(.+?))?\s*\]", rest)
+        if not m: raise ValueError("load/store syntax: load r, [ar + off]")
+        off = ev(m.group(3)) if m.group(3) else 0; assert 0 <= off < 128
+        op = OP["LDST"]
+        opd = ((1 if base == "store" else 0) << 17) | (REG[m.group(1)] << 15) | (REG[m.group(2)] << 13) | (off << 6) | (LD_SIZE[sz] << 4)
+    elif mn == "cfg":
+        a, b = args
+        if a in REG:   # read: cfg x, SPR
+            op, opd = OP["CFG"], (1 << 17) | (REG[a] << 15) | (SPR[b] << 10)
+        else:          # write: cfg SPR, x
+            op, opd = OP["CFG"], (0 << 17) | (REG[b] << 15) | (SPR[a] << 10)
+    else:
+        raise ValueError("unknown mnemonic " + mn)
+    return (op << 28) | (E << 27) | (side << 22) | (delay << 18) | opd
+
+# ------------------------------------------------------------------ decoder
+class Illegal(Exception):
+    pass
+
+def decode(w):
+    """32-bit word -> dict of fields. Raises Illegal for reserved encodings."""
+    op = (w >> 28) & 0xF
+    d = dict(op=op, E=(w >> 27) & 1, side=(w >> 22) & 31, delay=(w >> 18) & 15)
+    if not d["E"] and d["side"]: raise Illegal("side-set bits set with E = 0")
+    o = w & 0x3FFFF
+    def zero(mask):
+        if o & mask: raise Illegal(f"reserved bits set in {OPNAME.get(op, op)}: {o & mask:#x}")
+    if op in (0, 1):
+        d.update(inv=(o >> 17) & 1, cond=(o >> 11) & 63, target=(o >> 4) & 127)
+        if d["cond"] == 0x03: raise Illegal("reserved condition 0x03")
+        if op == 1 and 0x08 <= d["cond"] <= 0x0B: raise Illegal("WAIT on a decrement condition is reserved")
+        if op == 0:
+            d["consume"] = (o >> 3) & 1; zero(0x7)
+        else:
+            d["esc"] = (o >> 2) & 3; d["consume"] = (o >> 1) & 1; zero(0x1)
+    elif op == 2:
+        d.update(src=(o >> 15) & 7, n=((o >> 10) & 31) or 32); zero(0x3FF)
+    elif op == 3:
+        d.update(dst=(o >> 14) & 15, n=((o >> 9) & 31) or 32); zero(0x1FF)
+        if d["dst"] > 9: raise Illegal("reserved OUT destination")
+    elif op == 4:
+        d.update(pull=(o >> 17) & 1, block=(o >> 16) & 1, iff=(o >> 15) & 1); zero(0x7FFF)
+    elif op == 5:
+        d.update(dst=(o >> 15) & 7, src=(o >> 12) & 7, mop=(o >> 10) & 3); zero(0x3FF)
+        if d["mop"] == 3: raise Illegal("reserved MOV op")
+    elif op == 6:
+        d.update(dst=(o >> 15) & 7, imm=o & 0x7FFF)
+        if d["dst"] == 7: raise Illegal("reserved SET destination")
+    elif op == 7:
+        d.update(d=(o >> 16) & 3, a=(o >> 14) & 3, aop=(o >> 11) & 7, bi=(o >> 10) & 1, b=o & 0x3FF)
+        if d["aop"] == 7: raise Illegal("reserved ALU op")
+        if not d["bi"] and d["b"] > 3: raise Illegal("reserved ALU B bits")
+    elif op == 8:
+        d.update(act=(o >> 16) & 3, n=(o >> 13) & 7); zero(0x1FFF)
+        if d["act"] == 3: raise Illegal("reserved FLAG action")
+    elif op == 9:
+        d.update(st=(o >> 17) & 1, r=(o >> 15) & 3, ar=(o >> 13) & 3, off=(o >> 6) & 127, size=(o >> 4) & 3); zero(0xF)
+        if d["size"] == 3: raise Illegal("reserved LOAD/STORE size")
+    elif op == 10:
+        d.update(rd=(o >> 17) & 1, r=(o >> 15) & 3, spr=(o >> 10) & 31); zero(0x3FF)
+        if d["spr"] not in (SPR_R if d["rd"] else SPR_W): raise Illegal("special register not %s" % ("readable" if d["rd"] else "writable"))
+    else:
+        raise Illegal(f"reserved opcode {op}")
+    return d
+
+# ------------------------------------------------------------------ chip-level shared state
+class Shared:
+    """Flags, 48-bit time base, host IRQ lines shared by all engines."""
+    def __init__(s):
+        s.flags = 0
+        s.tb = 0
+        s.irq = []          # (engine, code, tb)
+        s.cmp = [None, None]
+
+# ------------------------------------------------------------------ engine
+class Divider:
+    def __init__(s, div=1.0):
+        s.set(div)
+    def set(s, div):
+        s.D = max(256, int(round(div * 256))); s.acc = 0
+    def rephase(s):
+        s.acc = s.D - 256        # next step() fires
+    def step(s):
+        s.acc += 256
+        if s.acc >= s.D:
+            s.acc -= s.D
+            return True
+        return False
+
+class Engine:
+    def __init__(s, words, cfg, shared, eid=0, depth=4):
+        s.mem = list(words) + [None] * (128 - len(words))   # None = never written (X)
+        s.cfg = dict(in_base=0, out_base=0, out_count=1, set_base=0, set_count=1, side_base=0,
+                     side_count=0, side_roles=[0] * 5, rev_pull=False, rev_push=False,
+                     autopull=None, autopush=None, join=None, wrap=(0, len(words) - 1),
+                     div=1.0, flagxor=0, evA=None, evB=None, crc=None, matcher=None, coder=None,
+                     od=0, init_val={}, init_dir={})
+        s.cfg.update(cfg)
+        s.sh = shared; s.eid = eid
+        s.div = Divider(s.cfg["div"])
+        s.depth = depth * (2 if s.cfg["join"] else 1)
+        s.pc = 0; s.r = [0, 0, 0, 0]; s.osr = s.isr = 0
+        s.osr_cnt = 32; s.isr_cnt = 0; s.delay = 0; s.timer = 0
+        s.txf, s.rxf = [], []
+        s.waiting = False; s.pend = None
+        s.halted = False; s.status = set()
+        s.pin_val = [0] * NPINS; s.pin_dir = [0] * NPINS     # this engine's drive request
+        for p, v in s.cfg["init_val"].items(): s.pin_val[p] = v      # host presets latch while stopped
+        for p, v in s.cfg["init_dir"].items(): s.pin_dir[p] = v
+        s.pinmode_od = s.cfg["od"]                            # bitmask over the 24 pins
+        s.evlatch = [0, 0]
+        s.snap = [1] * NPINS; s.prev_snap = [1] * NPINS
+        s.crc = None
+        if s.cfg["crc"]:
+            c = s.cfg["crc"]; s.crc = dict(c); s.crc["val"] = c["init"]; s.crc.setdefault("on", True)
+        s.used = {}            # mnemonic/feature histogram
+        s.ticks = 0
+
+    # --- helpers
+    def pins_window(s, base, n):
+        return [(base + i) % NPINS for i in range(n)]
+    def read_pin(s, p):
+        return s.snap[p % NPINS]
+
+    def cond(s, inv, code):
+        c = s.cfg
+        if code == 0x00: v = True
+        elif code == 0x01: v = bool(s.osr & 1)            # D41: OUT shifts right, next bit = OSR[0]
+        elif code == 0x02: v = bool(s.isr & 1)            # D41: IN shifts left, last bit = ISR[0]
+        elif 0x04 <= code <= 0x07: v = s.r[code - 4] == 0
+        elif 0x08 <= code <= 0x0B: v = s.r[code - 8] != 0          # decrement done by caller
+        elif 0x0C <= code <= 0x0F: v = bool(s.r[code - 12] >> 31)
+        elif 0x10 <= code <= 0x1F: v = s.read_pin(c["in_base"] + code - 0x10) == 1
+        elif 0x20 <= code <= 0x2F:
+            p = (c["in_base"] + code - 0x20) % NPINS
+            a, b = s.prev_snap[p], s.snap[p]
+            return (a == 1 and b == 0) if inv else (a == 0 and b == 1)  # inv selects falling
+        elif 0x30 <= code <= 0x37: v = bool((s.sh.flags >> ((code - 0x30) ^ c["flagxor"])) & 1)
+        elif code == 0x38: v = s.timer == 0
+        elif code == 0x39: v = s.r[0] == s.r[1]
+        elif code == 0x3A: v = s.osr_cnt >= (c["autopull"][0] if c["autopull"] else 32)
+        elif code == 0x3B: v = s.isr_cnt >= (c["autopush"][0] if c["autopush"] else 32)
+        elif code == 0x3C: v = len(s.txf) > 0
+        elif code == 0x3D: v = len(s.rxf) >= s.depth
+        elif code == 0x3E: v = bool(s.evlatch[0])
+        elif code == 0x3F: v = bool(s.evlatch[1])
+        else: raise Illegal("cond")
+        return (not v) if inv else v
+
+    def consume(s, code):
+        if code == 0x3E: s.evlatch[0] = 0
+        elif code == 0x3F: s.evlatch[1] = 0
+        elif 0x30 <= code <= 0x37: s.sh.flags &= ~(1 << ((code - 0x30) ^ s.cfg["flagxor"]))
+
+    def update_events(s):
+        for k, key in enumerate(("evA", "evB")):
+            e = s.cfg[key]
+            if not e: continue
+            kind = e[0]
+            hit = False
+            if kind == "rel":       # ("rel", a, edge('rise'/'fall'/'any'/'lvl0'/'lvl1'), b, blevel)
+                _, a, edge, b, bl = e
+                pa = (s.cfg["in_base"] + a) % NPINS; pb = (s.cfg["in_base"] + b) % NPINS
+                x0, x1 = s.prev_snap[pa], s.snap[pa]
+                eh = {"rise": x0 == 0 and x1 == 1, "fall": x0 == 1 and x1 == 0, "any": x0 != x1,
+                      "lvl0": x1 == 0, "lvl1": x1 == 1}[edge]
+                hit = eh and s.snap[pb] == bl
+            elif kind == "change":   # ("change", n)
+                _, n = e
+                hit = any(s.prev_snap[(s.cfg["in_base"] + i) % NPINS] != s.snap[(s.cfg["in_base"] + i) % NPINS] for i in range(n))
+            elif kind == "crc_ok":
+                hit = s.crc is not None and s.crc["val"] == s.crc["residue"]
+            elif kind == "match":
+                mt = s.cfg["matcher"]; hit = (s.isr & mt["mask"]) == mt["pat"]
+            if hit: s.evlatch[k] = 1
+
+    def crc_feed(s, bit):
+        c = s.crc
+        if not c or not c["on"]: return
+        w = c["width"]; m = (1 << w) - 1
+        if c.get("reflect"):
+            fb = (c["val"] & 1) ^ bit; c["val"] >>= 1
+            if fb: c["val"] ^= c["poly"]
+        else:
+            fb = ((c["val"] >> (w - 1)) & 1) ^ bit; c["val"] = (c["val"] << 1) & m
+            if fb: c["val"] ^= c["poly"]
+
+    def use(s, k):
+        s.used[k] = s.used.get(k, 0) + 1
+
+    # --- one system clock
+    def clock(s, snap):
+        if s.halted: return
+        s.prev_snap, s.snap = s.snap, list(snap)
+        s.update_events()
+        en = s.div.step()
+        if s.waiting:
+            d = s.cur
+            ok = s.cond(d["inv"], d["cond"])
+            esc = False
+            if not ok and d["esc"]:
+                if (d["esc"] & 1) and s.timer == 0: esc = True
+                if (d["esc"] & 2) and s.evlatch[0]: esc = True
+            if en and s.timer: s.timer -= 1
+            if ok or esc:
+                s.waiting = False
+                if ok and d["consume"]: s.consume(d["cond"])
+                s.pc = d["target"] if esc else s.nxt
+                s.delay = d["delay"]
+                s.div.rephase()      # next clock is an engine tick (clock-exact wake)
+            return
+        if not en: return
+        s.ticks += 1
+        if s.pend:                                # completing a stalled instruction (push)
+            if s.timer: s.timer -= 1
+            if s._push(True):
+                s.pend = None; s.pc = s.nxt; s.delay = s.cur["delay"]
+            return
+        if s.delay:
+            s.delay -= 1
+            if s.timer: s.timer -= 1
+            return
+        w = s.mem[s.pc]
+        if w is None:
+            s.halt("fetch of unwritten word"); return
+        try:
+            d = decode(w)
+        except Illegal as e:
+            s.halt(str(e)); return
+        s.cur = d
+        if d["E"]: s.apply_side(d["side"])
+        s.nxt = s.cfg["wrap"][0] if s.pc == s.cfg["wrap"][1] else (s.pc + 1) % 128
+        timer_loaded = False
+        s.extra = 0
+        done = s.execute(d)
+        if done == "timer": timer_loaded = True; done = True
+        if not timer_loaded and s.timer: s.timer -= 1
+        if done is True:
+            s.pc = s.nxt; s.delay = d["delay"] + s.extra
+        elif done == "wait":
+            s.waiting = True
+
+    def halt(s, why):
+        s.halted = True; s.status.add("illegal:" + why); s.sh.irq.append((s.eid, "error", s.sh.tb))
+
+    def apply_side(s, v):
+        c = s.cfg
+        for i in range(c["side_count"]):
+            b = (v >> i) & 1; role = c["side_roles"][i]
+            p = (c["side_base"] + i) % NPINS
+            if role == 0: s.pin_val[p] = b
+            elif role == 1: s.pin_dir[p] = b
+            elif role == 2:
+                for q in s.pins_window(c["out_base"], c["out_count"]): s.pin_dir[q] = b
+
+    def write_pins(s, base, n, val, dirs=False):
+        for i, p in enumerate(s.pins_window(base, n)):
+            if dirs: s.pin_dir[p] = (val >> i) & 1
+            else: s.pin_val[p] = (val >> i) & 1
+
+    def pull_word(s):
+        if s.txf:
+            w = s.txf.pop(0)
+            s.osr = rev32(w) if s.cfg["rev_pull"] else w; s.osr_cnt = 0; return True     # D41 bit order at the FIFO boundary
+        return False
+
+    def execute(s, d):
+        op = d["op"]; c = s.cfg; r = s.r
+        s.use(OPNAME[op])
+        if op == 0:     # JMP
+            s.use("cond%02x%s" % (d["cond"], "i" if d["inv"] else ""))
+            ok = s.cond(d["inv"], d["cond"])
+            if 0x08 <= d["cond"] <= 0x0B: r[d["cond"] - 8] = (r[d["cond"] - 8] - 1) & MASK
+            if ok:
+                if d["consume"]: s.consume(d["cond"])
+                s.nxt = d["target"]
+            return True
+        if op == 1:     # WAIT
+            s.use("cond%02x%s" % (d["cond"], "i" if d["inv"] else ""))
+            if s.cond(d["inv"], d["cond"]):
+                if d["consume"]: s.consume(d["cond"])
+                return True
+            if d["esc"]:
+                if ((d["esc"] & 1) and s.timer == 0) or ((d["esc"] & 2) and s.evlatch[0]):
+                    s.nxt = d["target"]; return True
+            return "wait"
+        if op == 2:     # IN
+            n = d["n"]; src = d["src"]
+            if src == 0:
+                bits = 0
+                for i in range(min(n, 16)): bits |= s.read_pin(c["in_base"] + i) << i   # 16-pin IN window
+            elif 1 <= src <= 4: bits = r[src - 1]
+            elif src == 5: bits = 0
+            elif src == 6: bits = s.isr
+            else: bits = s.osr
+            bits &= (1 << n) - 1 if n < 32 else MASK
+            ap = c["autopush"]
+            for i in range(n):            # feed CRC in shift order
+                if s.crc and s.crc.get("src") == "in": s.crc_feed((bits >> i) & 1)
+            s.isr = ((s.isr << n) | bits) & MASK if n < 32 else bits     # D41: IN always shifts left
+            s.isr_cnt = min(32, s.isr_cnt + n)
+            if ap and s.isr_cnt >= ap[0]:
+                if not s._push(ap[1]):
+                    s.pend = "push"; return "pend"   # sample already taken at issue; stall until room
+            return True
+        if op == 3:     # OUT
+            n = d["n"]
+            if c["autopull"] and s.osr_cnt >= c["autopull"][0]:
+                if not s.pull_word():
+                    if c["autopull"][1]: return False        # stall (side-set already applied)
+                    s.status.add("tx_underflow")
+            data = s.osr & ((1 << n) - 1) if n < 32 else s.osr          # D41: OUT always shifts right
+            s.osr = (s.osr >> n) & MASK if n < 32 else 0
+            s.osr_cnt = min(32, s.osr_cnt + n)
+            if c["autopull"] and s.osr_cnt >= c["autopull"][0]:
+                s.pull_word()                 # D40 eager refill: OSR holds the next data whenever the FIFO has it
+            if s.crc and s.crc.get("src") == "out":
+                for i in range(n): s.crc_feed((data >> i) & 1)
+            dst = d["dst"]
+            if dst == 0: s.write_pins(c["out_base"], n, data)
+            elif 1 <= dst <= 4: r[dst - 1] = data
+            elif dst == 5: s.write_pins(c["out_base"], n, data, dirs=True)
+            elif dst == 6: s.nxt = data & 127
+            elif dst == 8: s.timer = data; return "timer"
+            elif dst == 9: s.isr = data; s.isr_cnt = n
+            return True
+        if op == 4:     # PUSH/PULL
+            if d["pull"]:
+                if d["iff"] and not (s.osr_cnt >= (c["autopull"][0] if c["autopull"] else 32)): return True
+                if s.pull_word(): return True
+                if d["block"]: return False
+                s.osr = r[0]; s.osr_cnt = 0; s.status.add("tx_underflow")
+                return True
+            else:
+                if d["iff"] and not (s.isr_cnt >= (c["autopush"][0] if c["autopush"] else 32)): return True
+                return s._push(d["block"])
+        if op == 5:     # MOV
+            src = d["src"]
+            if src == 0:
+                v = 0
+                for i in range(16): v |= s.read_pin(c["in_base"] + i) << i                  # 16-pin IN window
+            elif 1 <= src <= 4: v = r[src - 1]
+            elif src == 5: v = 0
+            elif src == 6: v = s.isr
+            else: v = s.osr
+            if d["mop"] == 1: v = (~v) & MASK
+            elif d["mop"] == 2: v = int(f"{v:032b}"[::-1], 2)
+            dst = d["dst"]
+            if dst == 0: s.write_pins(c["out_base"], c["out_count"], v)
+            elif 1 <= dst <= 4: r[dst - 1] = v
+            elif dst == 5: s.write_pins(c["out_base"], c["out_count"], v, dirs=True)
+            elif dst == 6: s.isr = v; s.isr_cnt = 0
+            else: s.osr = v; s.osr_cnt = 0
+            return True
+        if op == 6:     # SET
+            dst, imm = d["dst"], d["imm"]
+            if dst == 0: s.write_pins(c["set_base"], c["set_count"], imm)
+            elif 1 <= dst <= 4: r[dst - 1] = imm
+            elif dst == 5: s.write_pins(c["set_base"], c["set_count"], imm, dirs=True)
+            elif dst == 6: s.timer = imm; return "timer"
+            return True
+        if op == 7:     # ALU
+            a = r[d["a"]]; b = d["b"] if d["bi"] else r[d["b"] & 3]
+            o = d["aop"]
+            v = [a + b, a - b, a & b, a | b, a ^ b, a << (b & 31), a >> (b & 31)][o]
+            r[d["d"]] = v & MASK
+            s.use("alu" + "+-&|^<>"[o])
+            return True
+        if op == 8:     # FLAG
+            n = d["n"] ^ c["flagxor"]
+            if d["act"] == 0: s.sh.flags |= 1 << n
+            elif d["act"] == 1: s.sh.flags &= ~(1 << n)
+            else: s.sh.irq.append((s.eid, d["n"], s.sh.tb))
+            return True
+        if op == 9:     # LOAD/STORE: 2 ticks (second tick modelled as an extra delay tick)
+            addr = (r[d["ar"]] + d["off"]) & 127
+            if d["st"]:
+                old = s.mem[addr] or 0; v = r[d["r"]]
+                s.mem[addr] = [v, (old & 0xFFFF0000) | (v & 0xFFFF), (old & 0xFFFF) | ((v & 0xFFFF) << 16)][d["size"]]
+            else:
+                m = s.mem[addr]
+                if m is None: s.halt("load of unwritten word"); return False
+                r[d["r"]] = [m, m & 0xFFFF, m >> 16][d["size"]]
+            s.extra = 1      # the stolen fetch slot: LOAD/STORE always take 2 ticks
+            return True
+        if op == 10:    # CFG (D42 map)
+            spr = d["spr"]; k = d["r"]
+            if d["rd"]:
+                if spr == 13:     # STATUS: [1:0] event latches, [2] tx_underflow, [3] rx_overflow, [6:4] TX level, [9:7] RX level
+                    v = (s.evlatch[0] | (s.evlatch[1] << 1) | (("tx_underflow" in s.status) << 2) |
+                         (("rx_overflow" in s.status) << 3) | (len(s.txf) << 4) | (len(s.rxf) << 7))
+                else:
+                    v = {1: s.timer, 2: s.sh.tb & MASK, 3: (s.sh.tb >> 32) & 0xFFFF,
+                         15: (s.crc or {}).get("val", 0)}.get(spr, 0)      # CAP0-3: time-base captures (chip level)
+                r[k] = v & MASK
+            else:
+                v = r[k]
+                if spr == 0: s.div.D = max(256, v & 0xFFFFFF); s.div.rephase()
+                elif spr == 1: s.timer = v; return "timer"
+                elif spr == 10:
+                    for i, p in enumerate(s.pins_window(c["out_base"], c["out_count"])):
+                        s.pinmode_od = (s.pinmode_od & ~(1 << p)) | (((v >> i) & 1) << p)
+                elif spr == 13:
+                    if v & 1: s.evlatch[0] = 0
+                    if v & 2: s.evlatch[1] = 0
+                    if v & 4: s.status.discard("tx_underflow")
+                    if v & 8: s.status.discard("rx_overflow")
+                elif spr == 14 and s.crc:
+                    s.crc["on"] = bool(v & 1)
+                    if v & 2: s.crc["val"] = s.crc["init"]
+                elif spr == 15 and s.crc: s.crc["val"] = v
+                elif spr == 19:   # SHIFTCTL: [4:0] autopush threshold (0 = 32), [9:5] autopull threshold
+                    if c["autopush"]: c["autopush"] = ((v & 31) or 32, c["autopush"][1])
+                    if c["autopull"]: c["autopull"] = (((v >> 5) & 31) or 32, c["autopull"][1])
+            return True
+        raise Illegal("op")
+
+    def _push(s, block):
+        if len(s.rxf) < s.depth:
+            s.rxf.append(rev32(s.isr) if s.cfg["rev_push"] else s.isr); s.isr = 0; s.isr_cnt = 0; return True
+        if block: return False
+        s.status.add("rx_overflow"); s.isr = 0; s.isr_cnt = 0
+        return True
+
+# ------------------------------------------------------------------ chip + pads
+class Chip:
+    """Engines + shared state + pad model.
+    Pads: engine drive requests go through per-pin owner + mode, reach the pad 1 clock later.
+    External models drive pads too (wired-AND for open-drain / released lines with pull-up).
+    Engines see pads `sync` clocks late (2 = default synchroniser)."""
+    def __init__(s, sync=2):
+        s.sh = Shared(); s.engines = []; s.owner = {}; s.sync = sync
+        s.pullup = set(range(NPINS)) - OUTPUT_ONLY; s.ext = []; s.clk = 0   # uo_out resets driving 0
+        s.out_reg = [None] * NPINS           # (value, drive) registered output per pin
+        s.hist = [[1] * NPINS for _ in range(sync + 1)]
+        s.pad = [0 if p in OUTPUT_ONLY else 1 for p in range(NPINS)]
+    def add(s, words, cfg, owns=()):
+        e = Engine(words, cfg, s.sh, eid=len(s.engines)); s.engines.append(e)
+        for p in owns:
+            s.owner[p] = e
+            if p in OUTPUT_ONLY: s.pad[p] = e.pin_val[p]; s.out_reg[p] = (e.pin_val[p], 1)
+        s.hist = [list(s.pad) for _ in range(s.sync + 1)]
+        return e
+    def step(s):
+        s.clk += 1; s.sh.tb += 1
+        # 1. resolve pads from registered outputs (engines) + external drivers
+        drivers = [[] for _ in range(NPINS)]
+        for p, o in enumerate(s.out_reg):
+            if o and o[1]: drivers[p].append(o[0])
+        for x in s.ext:
+            for p, v in x.drive(s.clk, s.pad).items():
+                if v is not None: drivers[p].append(v)
+        for p in range(NPINS):
+            dv = drivers[p]
+            if 0 in dv: s.pad[p] = 0
+            elif 1 in dv: s.pad[p] = 1
+            else: s.pad[p] = 1 if p in s.pullup else 0
+        s.hist.append(list(s.pad)); s.hist.pop(0)
+        snap = s.hist[0]
+        # 2. engines run one clock
+        for e in s.engines: e.clock(snap)
+        # 3. register outputs for next clock (owner mux + open-drain mode)
+        for p in range(NPINS):
+            e = s.owner.get(p)
+            if not e: s.out_reg[p] = None; continue
+            v, dr = e.pin_val[p], e.pin_dir[p]
+            if p in INPUT_ONLY: s.out_reg[p] = None
+            elif (e.pinmode_od >> p) & 1: s.out_reg[p] = (0, 1 if v == 0 else 0)
+            elif p in OUTPUT_ONLY: s.out_reg[p] = (v, 1)     # uo_out pads always drive
+            else: s.out_reg[p] = (v, dr)
+        for x in s.ext:
+            if hasattr(x, "observe"): x.observe(s.clk, s.pad)
+===== FILE: isa_final/programs/crc_tx.s =====
+; CRC helper in the shift path: every OUT bit feeds the attached CRC unit (here Maxim/Dallas CRC-8,
+; reflected, LSB first = OUT's native order). After the payload the program reads CRC_VAL and
+; sends it as the trailer, exactly as a 1-Wire ROM/scratchpad frame ends. Payload via TX FIFO
+; (first word = byte count), result frame bytes are echoed to RX for checking.
+start:  pull block
+        out x, 32                    ; X = byte count (CRC was reset by the host via CRC_CTL)
+        set y, 3
+        cfg CRC_CTL, y               ; enable + reset (bit0 = on, bit1 = reset)
+byte:   pull block
+        out pins, 8          [1]     ; 8 bits through the CRC (one OUT; a real link would clock them)
+        jmp x--, byte
+        cfg y, CRC_VAL               ; trailer
+        mov isr, y
+        push block
+        jmp start
+===== FILE: isa_final/programs/flag_sync.s =====
+; Two-engine start barrier: the leader prepares then raises flag 0; the follower WAITs on it
+; (consume clears it). Both then drive a pin edge; the skew is deterministic.
+leader:   set pins, 0
+          set pindirs, 1     [7]     ; some preparation
+          flag set 0
+          set pins, 1
+stay:     jmp stay
+follower: set pins, 0
+          set pindirs, 1
+          wait flag0 consume
+          set pins, 1
+hold:     jmp hold
+===== FILE: isa_final/programs/hdq.s =====
+; TI HDQ (bq27xxx gauges) host, open-drain single wire. Tick = 1 us (div 60).
+; Host word = cmd_addr | (byte << 7), right shift.   brk | wr (cmd byte, then data byte) | rd (cmd byte -> RX byte)
+; No CALL in the ISA: Y selects the continuation after the shared byte-write loop (0 = idle, 1 = receive).
+idle:   pull block
+        out pc, 7
+brk:    set pins, 0
+        set timer, 199
+        wait timer                   ; break >= 190 us
+        set pins, 1
+        set timer, 49
+        wait timer                   ; recovery >= 40 us
+        jmp idle
+rd:     set y, 1
+        jmp wbyte
+wr:     set y, 0
+wbyte:  set x, 7
+wbit:   set pins, 0          [15]    ; start of bit, 16 us low
+        jmp osrbit, w1               ; next data bit (LSB first) = 1 ?
+        set timer, 85
+        wait timer                   ; '0': low ~104 us (86-145)
+        set pins, 1
+        set timer, 92
+        jmp wend
+w1:     set pins, 1                  ; '1': low ~18 us (0.5-50)
+        set timer, 178
+wend:   wait timer                   ; bit cycle ~200 us (>= 190)
+        out null, 1
+        jmp x--, wbit
+        jmp !y, idle                 ; write: done (host sends the data byte as a 2nd wr word)
+        set x, 7                     ; read: 8 device bits, LSB first
+        set timer, 1000              ; tRSPS max 950 us
+rbit:   wait fall0, timeout -> err   ; device starts a bit
+        set timer, 255
+        wait pin0, timeout -> err    ; device releases
+        cfg y, TIMER                 ; y = 255 - low_time
+        alu y, y - 191               ; low > 64 us -> negative -> device '0'
+        alu y, y >> 31               ; 1 = device '0' (inverted bit, branch-free)
+        in y, 1
+        set timer, 400
+        jmp x--, rbit
+        mov isr, ~isr                ; un-invert: byte in [31:24]
+        push block
+        jmp idle
+err:    flag irq 2                   ; no / bad response
+        jmp idle
+===== FILE: isa_final/programs/i2c_ctrl.s =====
+; I2C controller (Sm/Fm/Fm+) with clock stretching + timeout, host-command dispatcher.
+; Pins: SDA = OUT/SET/IN pin0 (open-drain), SCL = side ctl0 (value role, open-drain) = IN pin1.
+; Host word = cmd_addr | (data << 7): `out pc, 7` dispatches on [6:0]; OUT shifts right, so the
+;   write byte is packed MSB first from bit 7 (rev8). write -> RX ACK bit (0 = ACK); read: bit 7 = ACK to send -> RX byte
+; SCL low phase delays = QL, high phase delays = QH (ticks).  Timer = per-command stretch/bus timeout (ticks).
+idle:   pull block
+        set timer, T
+        out pc, 7                    ; jump to start / stop / write / read
+start:  set pins, 1          [QL]     ; release SDA (repeated START safe)
+        nop          side 1          ; release SCL
+        wait pin1, timeout -> err [QH] ; SCL high (stretch-aware)
+        set pins, 0          [QL]     ; SDA falls while SCL high = START
+        jmp idle     side 0  [QL]     ; SCL low
+stop:   set pins, 0          [QL]
+        nop          side 1
+        wait pin1, timeout -> err [QH]
+        set pins, 1          [QL]     ; SDA rises while SCL high = STOP
+        jmp idle
+write:  set x, 7
+wbit:   out pins, 1          [QL]     ; data while SCL low
+        nop          side 1
+        wait pin1, timeout -> err [QH]
+        jmp x--, wbit side 0 [QL]
+        set pins, 1          [QL]     ; release SDA for ACK
+        nop          side 1
+        wait pin1, timeout -> err [QH]
+        in pins, 1   side 0  [QL]     ; ACK sampled at issue (SCL still high)
+        push block
+        jmp idle
+read:   set pins, 1                  ; release SDA
+        set x, 7             [QL]
+rbit:   nop          side 1
+        wait pin1, timeout -> err [QH]
+        in pins, 1   side 0  [QL]     ; sample, then SCL low
+        jmp x--, rbit        [QL]
+        out pins, 1          [QL]     ; drive ACK/NACK
+        nop          side 1
+        wait pin1, timeout -> err [QH]
+        nop          side 0  [QL]
+        set pins, 1                  ; release SDA
+        push block
+        jmp idle
+err:    set pins, 1  side 1          ; release bus
+        flag irq 1                   ; host IRQ, cause 1 = bus timeout
+        jmp idle
+===== FILE: isa_final/programs/i2c_target.s =====
+; I2C target, 7-bit address ADDR, any speed up to Fm+. SDA = IN pin0 = OUT/SET pin0 (open-drain),
+; SCL = IN pin1. IN shifts left (MSB first); rev_pull for MSB-first TX (host word = byte << 24). Event A = START: SDA falls while SCL high (latched by hardware,
+; so it is never missed). Every bit WAIT escapes to rst on event A (repeated START). A STOP needs no
+; code: the target simply waits for the next START. RX FIFO = written bytes, TX FIFO = bytes to read.
+idle:   wait evA consume             ; START
+rstart: mov isr, null
+        set x, 7
+abit:   wait rise1, evA -> rst       ; SCL rises: sample
+        in pins, 1
+        jmp x--, abit
+        mov y, isr                   ; addr << 1 | R/W
+        alu z, y & 1                 ; Z = R/W
+        alu y, y >> 1
+        set x, ADDR
+        jmp x!=y, idle               ; not for us
+        wait fall1
+        set pins, 0                  ; ACK the address
+        wait rise1
+        wait fall1
+        jmp z, tx
+rx:     set pins, 1                  ; release SDA
+        mov isr, null
+        set x, 7
+rbit:   wait rise1, evA -> rst
+        in pins, 1
+        jmp x--, rbit
+        push noblock
+        wait fall1
+        set pins, 0                  ; ACK the byte
+        wait rise1
+        wait fall1
+        jmp rx
+tx:     pull noblock
+        set x, 7
+tbit:   out pins, 1                  ; SCL low: present the bit
+        wait rise1
+        wait fall1
+        jmp x--, tbit
+        set pins, 1                  ; release for the controller's ACK
+        wait rise1
+        jmp pin0, idle               ; NACK: transfer over (STOP or repeated START follows)
+        wait fall1
+        jmp tx
+rst:    jmp evA, rstart consume      ; repeated START: clear the latch, restart
+===== FILE: isa_final/programs/onewire.s =====
+; 1-Wire controller, standard speed. Tick = 1 us (div 60). DQ = SET/OUT/IN pin0, open-drain.
+; Host word = cmd_addr | (byte << 7), shift RIGHT: `out pc, 7` dispatches, data then LSB first.
+; reset -> RX bit31 = presence (0 = present); wbyte; rbyte -> RX bits [31:24] = byte.
+idle:   pull block
+        out pc, 7
+reset:  set pins, 0
+        set timer, 479
+        wait timer                   ; 480 us low
+        set pins, 1          [15]    ; release
+        set timer, 52
+        wait timer                   ; sample ~70 us after release
+        in pins, 1
+        set timer, 400
+        wait timer                   ; finish the 480 us presence window
+        push block
+        jmp idle
+wbyte:  set x, 7
+wb:     set pins, 0          [5]     ; 6 us low
+        out pins, 1                  ; 1 -> release, 0 -> stay low
+        set timer, 53
+        wait timer                   ; slot to ~61 us
+        set pins, 1          [8]     ; release + recovery
+        jmp x--, wb
+        jmp idle
+rbyte:  set x, 7
+rb:     set pins, 0          [5]     ; 6 us low
+        set pins, 1          [7]     ; release
+        in pins, 1                   ; sample ~15 us after the falling edge
+        set timer, 44
+        wait timer
+        jmp x--, rb
+        push block
+        jmp idle
+===== FILE: isa_final/programs/rcmm.s =====
+; Philips RC-MM IR receiver (12-bit basic mode), demodulated input, active low.
+; Tick = 27.78 us (div 1666.67). Symbols = pulse-distance, 4-ary: space 10/16/22/28 ticks -> 00/01/10/11
+; Header mark 15 ticks, data mark 6 ticks. IN shifts left (MSB first), push after 6 symbols (12 bits).
+idle:   wait !pin0                   ; a mark begins
+        set timer, 60
+        wait pin0, timeout -> idle
+        cfg x, TIMER                 ; x = 60 - mark
+        alu x, x - 50                ; mark > 10 ticks -> negative = header
+        jmp x>=0, idle
+        set y, 5                     ; 6 symbols
+        wait !pin0                   ; header space ends, first data mark begins
+        wait pin0                    ; first data mark ends
+        set timer, T0                ; measure the space after each data mark
+sym:    wait !pin0, timeout -> idle  ; space ends (timer armed at the previous mark end)
+        cfg x, TIMER                 ; x = T0 - space
+        wait pin0                    ; mark ends
+        set timer, T0                ; re-arm first, classify during the next space
+        alu x, x - (T0-13)           ; 13 - space: >= 0 -> 00
+        jmp x>=0, s0
+        alu x, x + 6
+        jmp x>=0, s1
+        alu x, x + 6
+        jmp x>=0, s2
+        set x, 3                     ; longest paths fall in the longest spaces
+        jmp emit
+s2:     set x, 2
+        jmp emit
+s1:     set x, 1
+        jmp emit
+s0:     set x, 0
+emit:   in x, 2
+        jmp y--, sym
+        push noblock
+        jmp idle
+===== FILE: isa_final/programs/slip_enc.s =====
+; SLIP (RFC 1055) frame encoder: TX bytes in, escaped byte stream out (to RX, or to a UART engine).
+; END 0xC0 -> DB DC, ESC 0xDB -> DB DD; a TX word with bit 31 set closes the frame with END.
+loop:   pull block
+        mov x, osr
+        jmp x<0, end
+        set y, 0xC0
+        jmp x==y, e_end
+        set y, 0xDB
+        jmp x==y, e_esc
+        mov isr, x
+        push block
+        jmp loop
+e_end:  set y, 0xDB
+        mov isr, y
+        push block
+        set y, 0xDC
+        jmp emit
+e_esc:  mov isr, y                   ; y = 0xDB
+        push block
+        set y, 0xDD
+        jmp emit
+end:    set y, 0xC0
+emit:   mov isr, y
+        push block
+        jmp loop
+===== FILE: isa_final/programs/spi_ctrl.s =====
+; SPI controller, mode 0, MSB first, full duplex, variable-length transfers, 15 MHz at D=1.
+; Host words: header = nbits-1, then data (byte << 24); rev_pull = MSB first (host pre-reverses the header). RX: autopush 8, IN shifts left -> byte in [7:0].
+; SET window = CS, side-set ctl0 = SCK (value role), OUT = MOSI, IN = MISO.
+; LATE SAMPLING: MISO for bit k is read on the tick that drops SCK for bit k+1. Round trip
+; (out flop 1 + device ~1 + 2-flop sync 2 = 4 clocks) = one SCK period at 15 MHz.
+; Pin samples happen at issue, so a stall on a full RX FIFO cannot corrupt the sample.
+start:  pull block    side 0
+        out x, 32                    ; X = nbits-1 (next OUT autopulls)
+        set pins, 0                  ; CS low
+        out pins, 1                  ; MOSI = bit 0
+loop:   jmp x--, cont side 1 [D]     ; SCK rises; more bits after this one?
+        in pins, 1    side 0 [D]     ; last bit: SCK falls, sample
+        set pins, 1                  ; CS high
+        jmp start
+cont:   in pins, 1    side 0         ; SCK falls, sample bit k (late)
+        out pins, 1          [D-1]   ; MOSI = bit k+1     (wrap -> loop)
+===== FILE: isa_final/programs/table_4b5b.s =====
+; Table-driven 4B/5B encoder (100BASE-X / FDDI) using LOAD from program SRAM.
+; TX word = nibble (0-15) -> RX word = 5-bit code. LOAD always takes 2 ticks (deterministic).
+loop:   pull block
+        mov x, osr
+        load y, [x + tbl]            ; y = code(nibble)
+        mov isr, y
+        push block
+        jmp loop
+tbl:    .word 0b11110
+        .word 0b01001
+        .word 0b10100
+        .word 0b10101
+        .word 0b01010
+        .word 0b01011
+        .word 0b01110
+        .word 0b01111
+        .word 0b10010
+        .word 0b10011
+        .word 0b10110
+        .word 0b10111
+        .word 0b11010
+        .word 0b11011
+        .word 0b11100
+        .word 0b11101
+===== FILE: isa_final/programs/table_hist.s =====
+; Byte-value histogram with LOAD/STORE read-modify-write in the borrowed neighbour SRAM
+; (addresses 64-127 = the stopped neighbour's 64 words; 16 bins of 4 bits). TX: values; a value
+; with bit 31 set ends the run and dumps the 16 bins to RX.
+loop:   pull block
+        mov x, osr
+        jmp x<0, dump
+        alu x, x >> 4                ; bin = value >> 4
+        load y, [x + 64]
+        alu y, y + 1
+        store y, [x + 64]
+        jmp loop
+dump:   set x, 0
+dl:     load y, [x + 64]
+        mov isr, y
+        push block
+        alu x, x + 1
+        set z, 16
+        alu z, z - x
+        jmp z, dl                    ; until x == 16
+        jmp loop
+===== FILE: isa_final/programs/timestamp.s =====
+; Edge timestamper: WAIT wakes on the exact clock of the (synchronised) edge and re-phases the
+; divider, so the time-base read that follows has a CONSTANT offset from the pad edge whatever the
+; divider. RX gets TB_LO per rising edge.
+loop:   wait rise0
+        cfg x, TB_LO
+        mov isr, x
+        push noblock
+        jmp loop
+===== FILE: isa_final/programs/tpi_tx.s =====
+; Atmel/Microchip TPI programmer, transmit frames (tinyAVR 4/5/9/10/20/40).
+; side ctl0 = TPICLK (value), OUT/SET pin = TPIDATA. Frame: ST(0) D0..D7 P(even) SP1 SP2, data
+; changes on the clock's falling edge. Parity = the CRC helper configured as CRC-1 (poly 1) on OUT.
+idle:   set pins, 1      side 0 [D]  ; idle bit
+        jmp !txne, idle  side 1 [D]
+        pull block       side 0
+        set y, 3
+        cfg CRC_CTL, y               ; parity unit: enable + reset
+        set pins, 0          [D-3]   ; start bit
+        set x, 7         side 1 [D]
+bit:    out pins, 1      side 0 [D]  ; D0..D7, LSB first (feeds the parity unit)
+        jmp x--, bit     side 1 [D]
+        cfg y, CRC_VAL   side 0
+        mov osr, y
+        out pins, 1          [D-2]   ; parity bit
+        nop              side 1 [D]
+        set pins, 1      side 0 [D]  ; SP1
+        nop              side 1 [D]
+        set pins, 1      side 0 [D]  ; SP2
+        jmp idle         side 1 [D]
+===== FILE: isa_final/programs/uart_fd.s =====
+; Full-duplex UART on ONE engine, constant-time polling loop (PTV-32 v1.0). NB data bits (5-9: MDB = 9)
+; Slot = 10 engine ticks on every path (RX half 5 + TX half 5). Bit = N slots.
+; Pins: IN window base = RX (cond pin0), OUT/SET base = TX. Autopush NB+1 bits, non-blocking.
+; TX word from host: (data << 1) | (1 << (NB+1))   RX word: data = w >> (31-NB), stop = w >> 31
+; Registers: X = TX events left, Y = RX samples left, Z = TX phase, W = RX phase
+        set pins, 1                  ; TX idle high first (no glitch)
+        set pindirs, 1
+top:    jmp !y, rx_idle              ; RX idle?
+        jmp w--, rx_wait             ; not at the sample point yet
+        in pins, 1                   ; sample (autopush after 9)
+        set w, N-1
+        jmp y--, tx                  ; always taken: counts samples
+rx_wait: jmp tx [2]
+rx_hi:  jmp tx [2]
+rx_idle: jmp pin0, rx_hi             ; line high: stay idle
+        set w, W0                    ; start edge: first sample mid data bit 0
+        set y, NB+1 [1]              ; falls through into tx
+tx:     jmp !x, tx_idle
+        jmp z--, tx_wait
+        out pins, 1                  ; next bit (start, d0..d7, stop)
+        set z, N-1
+        jmp x--, top                 ; always taken: counts events
+tx_wait: jmp top [2]
+tx_idle: jmp txne, tx_load
+        jmp top [2]
+tx_load: pull noblock
+        set x, NB+2 [1]              ; wrap -> top
+===== FILE: isa_final/programs/unio.s =====
+; Microchip UNI/O bus master (11XX EEPROMs). SCIO = OUT/SET/IN pin0. Bit TE = 2H ticks (H even, >= 10; tick from the divider).
+; Host word per byte (left-justified): [31:24] byte, [23] MAK.  RX: per byte 2 SAK samples (autopush 2, rev_push): w >> 30 == 2 -> SAK.
+; A frame = standby/header + bytes back-to-back; the frame ends when the TX FIFO is empty after a byte.
+; Manchester in 3 constant-time instructions: mov ::osr makes MSB first; mov pins, ~osr = first half.
+frame:  set pins, 1
+        set pindirs, 1
+        pull block                   ; first byte of the frame (line idles high)
+        mov osr, ::osr               ; MSB first with right shift
+        set x, 8                     ; 8 data bits + MAK
+        set timer, SB
+        wait timer                   ; standby pulse (tSTBY >= 600 us)
+        set pins, 0          [HDR-1] ; start header low; its rising edge = first half of bit 0
+bit:    mov pins, ~osr       [H-1]   ; first half = NOT bit
+        out pins, 1          [H-2]   ; second half = bit (mid-bit edge always present)
+        jmp x--, bit
+        set pindirs, 0               ; SAK slot (2H ticks, H >= 10): release at t0
+        set x, 8             [H/2-2] ; pre-load the next byte's count
+        in pins, 1           [H-2]   ; t = H/2 = 1/4 TE: expect 0
+        set pins, 1                  ; pre-set the latch high (no contention when re-driving)
+        in pins, 1                   ; t = 3H/2 = 3/4 TE: expect 1 (autopush 2)
+        jmp !txne, frame             ; no next byte: frame ends, line released
+        pull noblock
+        mov osr, ::osr
+        set pindirs, 1       [H/2-5] ; drive again; wrap -> bit exactly at t = 2H
+===== FILE: isa_final/programs/usb_ls_tx.s =====
+; USB low-speed (1.5 Mbit/s) packet transmitter: NRZI + bit stuffing + EOP, all in software.
+; Tick = 4 clocks (div 4), bit cell = 10 ticks on EVERY path. OUT/SET window = 2 pins (D+, D-):
+; J = 2 (D- high), K = 1, SE0 = 0.  Host: header = nbits, then data words (LSB first, autopull 32).
+; The packet bits include SYNC (0x80). W = line state, Y = ones left before a stuff bit, X = bits left.
+start:  pull block
+        out x, 32                    ; X = nbits; eager autopull refills the OSR
+        set w, 2                     ; idle J
+        set y, 6
+        jmp osrbit, one              ; decide bit 0 (no line output yet)
+        jmp zero
+cell:   mov pins, w                  ; t0  drive this cell's state
+        jmp !y, stuff                ; t1  six 1s sent: next cell is a stuffed 0
+        jmp !x, eop                  ; t2  no data left
+        jmp osrbit, one              ; t3  decide the next bit
+zero:   alu w, w ^ 3                 ; t4  NRZI: 0 = transition
+        set y, 6                     ; t5
+        out null, 1                  ; t6
+        jmp x--, cell        [2]     ; t7..t9
+one:    out null, 1                  ; t4  NRZI: 1 = no transition
+        alu y, y - 1                 ; t5
+        jmp x--, cell        [3]     ; t6..t9
+stuff:  alu w, w ^ 3                 ; t2
+        set y, 6                     ; t3
+        jmp cell             [5]     ; t4..t9
+eop:    nop                  [6]     ; t3..t9
+        set pins, 0          [15]    ; SE0 ...
+        nop                  [3]     ; ... 2 bit times
+        set pins, 2          [9]     ; J for 1 bit time
+        jmp start
+===== FILE: isa_final/programs/ws2812.s =====
+; WS2812 / SK6812 driver, 800 kbit/s. Tick = 125 ns (div 7.5). Bit = T1+T2+T3 = 10 ticks.
+; side ctl0 = DIN (value). Autopull 24, rev_pull (GRB, MSB first; host word = GRB << 8). Empty FIFO: OUT stalls
+; with the line low (side 0 applied at issue) = latch/reset pulse, no extra code.
+bit:    out x, 1      side 0 [T3-1]  ; low tail of the previous bit, fetch next bit
+        jmp !x, do0   side 1 [T1-1]  ; rising edge
+        jmp bit       side 1 [T2-1]  ; "1": stay high
+do0:    nop           side 0 [T2-1]  ; "0": go low   (wrap -> bit)
+===== FILE: isa_final/programs/tb.py =====
+"""Shared testbench helpers for PTV-32 programs: load .s files, partner models."""
+import os, sys, random
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "isa"))
+from ptv import assemble, Chip, decode   # noqa: E402
+
+def load(name, params=None):
+    src = open(os.path.join(HERE, name)).read()
+    words, labels, listing = assemble(src, params)
+    return words, labels, listing
+
+class UartPartner:
+    """Ideal UART with its own bit period P (clocks): drives `rx_pin`, decodes `tx_pin`."""
+    def __init__(s, rx_pin, tx_pin, P, to_send, gaps=True, seed=1, nb=8):
+        s.rx_pin, s.tx_pin, s.P, s.nb = rx_pin, tx_pin, P, nb
+        rnd = random.Random(seed)
+        s.edges, t = [], 3 * P
+        for b in to_send:
+            s.edges.append((t, b))
+            t += (nb + 2) * P + (rnd.choice([0, 0, 0.3, 1.7, 3.1]) * P if gaps else 0)
+        s.end = t; s.k = 0
+        s.got, s.framing = [], 0
+        s.state, s.t0, s.bits, s.prev = "idle", 0, [], 1
+    def drive(s, clk, pad):
+        while s.k + 1 < len(s.edges) and s.edges[s.k + 1][0] <= clk: s.k += 1
+        if not s.edges: return {s.rx_pin: 1}
+        t0, b = s.edges[s.k]
+        if clk < t0: return {s.rx_pin: 1}
+        i = int((clk - t0) // s.P)
+        bits = [0] + [(b >> j) & 1 for j in range(s.nb)] + [1]
+        return {s.rx_pin: bits[i] if i < s.nb + 2 else 1}
+    def observe(s, clk, pad):
+        lvl = pad[s.tx_pin]
+        if s.state == "idle":
+            if s.prev == 1 and lvl == 0: s.state, s.t0, s.bits = "rx", clk, []
+        elif s.state == "rx":
+            if clk >= s.t0 + (len(s.bits) + 0.5) * s.P:
+                s.bits.append(lvl)
+                if len(s.bits) == s.nb + 2:
+                    if s.bits[0] != 0 or s.bits[-1] != 1: s.framing += 1
+                    s.got.append(sum(s.bits[1 + j] << j for j in range(s.nb)))
+                    s.state = "wait_high"
+        if s.state == "wait_high" and lvl == 1: s.state = "idle"
+        s.prev = lvl
+===== FILE: isa_final/programs/test_blind1.py =====
+"""Blind constructions: HDQ host vs gauge model; RC-MM receiver vs a generated IR waveform."""
+import random
+from tb import load, Chip
+US = 60
+
+class HdqGauge:
+    """Decodes host bits by low time (<50 us = 1, >86 us = 0); after a read command replies with
+    regs[addr] 300 us later: '1' = 40 us low, '0' = 110 us low, 200 us cycle, LSB first."""
+    def __init__(s, pin, regs):
+        s.pin, s.regs = pin, regs; s.prev = 1; s.tfall = 0; s.bits = []; s.log = []; s.tx = []; s.me = False
+        s.breaks = 0; s.lows = []
+    def drive(s, clk, pad):
+        while s.tx and s.tx[0][1] <= clk: s.tx.pop(0)
+        s.me = bool(s.tx) and s.tx[0][0] <= clk
+        return {s.pin: 0} if s.me else {}
+    def observe(s, clk, pad):
+        v = pad[s.pin]
+        if s.prev and not v and not s.me: s.tfall = clk
+        if not s.prev and v and not s.me_prev:
+            low = (clk - s.tfall) / US; s.lows.append(low)
+            if low > 190: s.breaks += 1; s.bits = []
+            else:
+                s.bits.append(1 if low < 50 else 0 if low > 86 else None)
+                if len(s.bits) == 8:
+                    b = sum((x or 0) << i for i, x in enumerate(s.bits)); s.log.append(b); s.bits = []
+                    if getattr(s, "expect_data", False): s.expect_data = False
+                    elif b >> 7: s.expect_data = True                  # write command: data byte follows
+                    else:                                              # read: R/W = 0
+                        val = s.regs[b & 0x7F]; t = clk + 300 * US
+                        for i in range(8):
+                            w = 40 if (val >> i) & 1 else 110
+                            s.tx.append((t, t + w * US)); t += 200 * US
+        s.prev = v; s.me_prev = s.me
+    me_prev = False
+
+def run_hdq():
+    words, L, _ = load("hdq.s"); DQ = 5
+    chip = Chip()
+    e = chip.add(words, dict(in_base=DQ, out_base=DQ, set_base=DQ, rev_push=True, div=60, od=1 << DQ, init_val={DQ: 1}), owns=[DQ])
+    g = HdqGauge(DQ, {0x02: 0x5C, 0x03: 0xA1}); chip.ext.append(g)
+    W = lambda c, b=0: L[c] | (b << 7)
+    q = [W("brk"), W("rd", 0x02), W("rd", 0x03), W("wr", 0x80 | 0x10), W("wr", 0x37)]; rx = []
+    for _ in range(US * 12000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: rx.append(e.rxf.pop(0) >> 24)
+        chip.step()
+    lows1 = [x for x in g.lows if x < 60]; lows0 = [x for x in g.lows if 60 < x < 190]
+    ok = rx == [0x5C, 0xA1] and g.log == [0x02, 0x03, 0x90, 0x37] and g.breaks == 1 and not chip.sh.irq
+    return ok, dict(read=[hex(x) for x in rx], gauge_saw=[hex(x) for x in g.log],
+                    host_low1_us=(min(lows1), max(lows1)), host_low0_us=(min(lows0), max(lows0)), words=len(words))
+
+def rcmm_wave(msgs, tick=1e6 / 36000):
+    """List of (t_us, level). 12-bit messages, MSB-first symbols."""
+    ev, t = [], 2000.0
+    for m in msgs:
+        ev += [(t, 0), (t + 416.7, 1)]; t += 416.7 + 277.8
+        for k in range(5, -1, -1):
+            sym = (m >> (2 * k)) & 3
+            ev += [(t, 0), (t + 166.7, 1)]; t += 166.7 + [277.8, 444.4, 611.1, 777.8][sym]
+        ev += [(t, 0), (t + 166.7, 1)]; t += 166.7 + 5000          # stop mark + gap
+    return ev, t
+
+class Wave:
+    def __init__(s, pin, ev, jitter=0.0, seed=4):
+        rnd = random.Random(seed)
+        s.pin = pin; s.ev = [(int((t + rnd.uniform(-jitter, jitter)) * US), v) for t, v in ev]; s.v = 1
+    def drive(s, clk, pad):
+        while s.ev and s.ev[0][0] <= clk: s.v = s.ev.pop(0)[1]
+        return {s.pin: s.v}
+
+def run_rcmm(jitter):
+    words, L, _ = load("rcmm.s", dict(T0=100)); IR = 0
+    chip = Chip()
+    e = chip.add(words, dict(in_base=IR, div=1666.67))
+    rnd = random.Random(5); msgs = [rnd.randrange(4096) for _ in range(8)]
+    ev, end = rcmm_wave(msgs); chip.ext.append(Wave(IR, ev, jitter))
+    got = []
+    for _ in range(int(end * US)):
+        while e.rxf: got.append(e.rxf.pop(0) & 0xFFF)
+        chip.step()
+    while e.rxf: got.append(e.rxf.pop(0) & 0xFFF)
+    return got == msgs, dict(sent=[hex(m) for m in msgs][:3], got=[hex(m) for m in got][:3], n=len(got), words=len(words))
+
+if __name__ == "__main__":
+    print("HDQ:", run_hdq())
+    for j in (0, 40, 70):
+        print(f"RC-MM jitter +-{j} us:", run_rcmm(j))
+===== FILE: isa_final/programs/test_blind2.py =====
+"""Blind construction: UNI/O master vs an 11XX-style slave that decodes Manchester and sends SAK."""
+from tb import load, Chip
+US = 60
+
+class UnioSlave:
+    """Finds the start header (low >= 5 us then high), then samples each bit at 1/4 and 3/4 TE.
+    10 bit slots per byte: 8 data, MAK, SAK. Drives SAK (low then high) after every byte except
+    the 0x55 header byte, if the device address 0xA0 was seen."""
+    def __init__(s, pin, TE):
+        s.pin, s.TE = pin, int(round(TE * US)); s.prev = 1; s.tlow = None; s.t0 = None; s.frames = []; s.cur = None
+        s.drv = {}; s.errors = 0
+    def drive(s, clk, pad):
+        return {s.pin: s.drv[clk]} if clk in s.drv else {}
+    def observe(s, clk, pad):
+        v = pad[s.pin]
+        if s.prev and not v and s.t0 is None: s.tlow = clk
+        if not s.prev and v and s.t0 is None and s.tlow and clk - s.tlow >= 5 * US:
+            s.t0 = clk; s.cur = []; s.halves = []; s.k = 0; s.mine = False
+        if s.t0 is not None:
+            rel = clk - s.t0; slot, ph = divmod(rel, s.TE)
+            if ph in (s.TE // 4, 3 * s.TE // 4) and slot % 10 != 9: s.halves.append(v)
+            if len(s.halves) == 2:
+                a, b = s.halves; s.halves = []
+                if a == b: s.errors += 1
+                s.cur.append(1 if (a, b) == (0, 1) else 0)
+                if len(s.cur) == 9:                                   # 8 data + MAK
+                    byte = int("".join(map(str, s.cur[:8])), 2); mak = s.cur[8]; s.cur = []
+                    s.frames.append((byte, mak))
+                    if byte == 0xA0: s.mine = True
+                    if s.mine and not (byte == 0x55 and len(s.frames) == 1):
+                        base = s.t0 + (slot + 1) * s.TE                # SAK slot
+                        for c in range(base, base + s.TE): s.drv[c] = 0 if c < base + s.TE // 2 else 1
+                    if not mak: s.t0 = None; s.tlow = None
+        s.prev = v
+
+def run_unio(H=10, div=60):
+    tick = div / 60
+    words, L, _ = load("unio.s", dict(H=H, HDR=max(1, round(5 / tick)), SB=round(600 / tick))); SC = 5
+    chip = Chip()
+    e = chip.add(words, dict(in_base=SC, out_base=SC, set_base=SC, rev_push=True, div=div,
+                             autopush=(2, False), init_val={SC: 1}, init_dir={SC: 1}, wrap=(L["bit"], len(words) - 1)), owns=[SC])
+    dev = UnioSlave(SC, 2 * H * tick); chip.ext.append(dev)
+    frame = [(0x55, 1), (0xA0, 1), (0x6C, 1), (0x00, 1), (0x10, 1), (0x5A, 0)]          # WRITE 0x5A @ 0x0010
+    q = [(b << 24) | (m << 23) for b, m in frame]; rx = []
+    for _ in range(int(US * (1200 + 70 * 2 * H * tick))):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: rx.append(e.rxf.pop(0) >> 30)
+        chip.step()
+    sak = ["SAK" if r == 2 else "NoSAK" if r == 3 else "?%d" % r for r in rx]
+    ok = dev.frames == frame and dev.errors == 0 and sak == ["NoSAK"] + ["SAK"] * 5
+    return ok, dict(slave_saw=[(hex(b), m) for b, m in dev.frames], acks=sak, manchester_errors=dev.errors, words=len(words))
+
+if __name__ == "__main__":
+    for H, div in ((10, 30), (10, 60), (16, 60), (10, 300)):
+        print(f"UNI/O TE={2 * H * div / 60:g} us:", run_unio(H, div))
+===== FILE: isa_final/programs/test_blind3.py =====
+"""Blind constructions: SLIP encoder (value transform) and TPI programmer TX (parity via CRC-1)."""
+import random
+from tb import load, Chip
+
+def slip(frame):
+    out = []
+    for b in frame: out += [0xDB, 0xDC] if b == 0xC0 else [0xDB, 0xDD] if b == 0xDB else [b]
+    return out + [0xC0]
+
+def run_slip():
+    words, L, _ = load("slip_enc.s"); chip = Chip(); e = chip.add(words, {})
+    rnd = random.Random(12)
+    frames = [[rnd.choice([0xC0, 0xDB, rnd.randrange(256)]) for _ in range(rnd.randrange(1, 12))] for _ in range(8)]
+    q = []; want = []
+    for f in frames: q += f + [1 << 31]; want += slip(f)
+    got = []
+    for _ in range(6000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: got.append(e.rxf.pop(0))
+        chip.step()
+    return got == want, dict(in_bytes=sum(map(len, frames)), out_bytes=len(got), escapes=len(got) - sum(map(len, frames)) - len(frames), words=len(words))
+
+class TpiTarget:
+    """Samples TPIDATA on TPICLK rising edges; decodes ST, 8 data (LSB first), even parity, SP1, SP2."""
+    def __init__(s, clk, dat): s.clk, s.dat = clk, dat; s.prev = 0; s.bits = []; s.frames = []; s.perr = 0; s.ferr = 0; s.periods = []; s.last = None
+    def drive(s, c, pad): return {}
+    def observe(s, c, pad):
+        k = pad[s.clk]
+        if k and not s.prev:
+            if s.last is not None: s.periods.append(c - s.last)
+            s.last = c
+            b = pad[s.dat]
+            if not s.bits and b == 1: pass                       # idle
+            else:
+                s.bits.append(b)
+                if len(s.bits) == 12:
+                    d = sum(s.bits[1 + i] << i for i in range(8))
+                    if (bin(d).count("1") & 1) != s.bits[9]: s.perr += 1
+                    if s.bits[10:] != [1, 1]: s.ferr += 1
+                    s.frames.append(d); s.bits = []
+        s.prev = k
+
+def run_tpi(D=7):
+    words, L, _ = load("tpi_tx.s", dict(D=D)); chip = Chip(); CLK, DAT = 14, 13
+    e = chip.add(words, dict(out_base=DAT, set_base=DAT, side_base=CLK, side_count=1, init_val={DAT: 1},
+                             crc=dict(width=1, poly=1, init=0, reflect=True, src="out")), owns=[DAT, CLK])
+    t = TpiTarget(CLK, DAT); chip.ext.append(t)
+    rnd = random.Random(13); data = [rnd.randrange(256) for _ in range(20)]; q = list(data)
+    for _ in range(20 * 14 * 2 * (D + 1) + 2000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        chip.step()
+    return t.frames == data and t.perr == 0 and t.ferr == 0, dict(frames=len(t.frames), parity_err=t.perr, frame_err=t.ferr,
+            min_clk_period=min(t.periods), max_clk_period=max(p for p in t.periods if p < 100), words=len(words))
+
+if __name__ == "__main__":
+    print("SLIP encoder:", run_slip())
+    print("TPI TX      :", run_tpi())
+===== FILE: isa_final/programs/test_helpers.py =====
+"""CRC helper via the shift path and time-base reads with clock-exact WAIT."""
+import random
+from tb import load, Chip
+
+def crc8_maxim(data):
+    c = 0
+    for b in data:
+        for i in range(8):
+            fb = (c ^ (b >> i)) & 1; c >>= 1
+            if fb: c ^= 0x8C
+    return c
+
+def run_crc():
+    words, L, _ = load("crc_tx.s"); chip = Chip()
+    e = chip.add(words, dict(out_base=13, out_count=8, crc=dict(width=8, poly=0x8C, init=0, reflect=True, src="out")), owns=range(13, 21))
+    rnd = random.Random(9); frames = [[rnd.randrange(256) for _ in range(rnd.randrange(1, 9))] for _ in range(6)]
+    frames.append([0x02, 0x1C, 0xB8, 0x01, 0x00, 0x00, 0x00])        # Maxim app note 27 example ROM: CRC 0xA2
+    q = []
+    for f in frames: q += [len(f) - 1] + f
+    got = []
+    for _ in range(3000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: got.append(e.rxf.pop(0) & 0xFF)
+        chip.step()
+    want = [crc8_maxim(f) for f in frames]
+    return got == want, dict(crc=[hex(x) for x in got], want=[hex(x) for x in want], appnote_example=hex(got[-1]) if got else None)
+
+class Edges:
+    def __init__(s, pin, times): s.pin, s.times = pin, sorted(times); s.v = 0
+    def drive(s, clk, pad):
+        while s.times and s.times[0] <= clk: s.times.pop(0); s.v ^= 1
+        return {s.pin: s.v}
+
+def run_ts(div):
+    words, L, _ = load("timestamp.s"); chip = Chip()
+    e = chip.add(words, dict(in_base=0, div=div))
+    rnd = random.Random(11); t = 100; times = []
+    for _ in range(40): t += rnd.randrange(60, 900); times.append(t)
+    rises = times[0::2]; chip.ext.append(Edges(0, times)); ts = []
+    for _ in range(times[-1] + 200):
+        while e.rxf: ts.append(e.rxf.pop(0))
+        chip.step()
+    while e.rxf: ts.append(e.rxf.pop(0))
+    offs = sorted(set(a - r for a, r in zip(ts, rises)))
+    return len(ts) == len(rises) and len(offs) == 1, dict(edges=len(rises), stamps=len(ts), offset_clk=offs)
+
+if __name__ == "__main__":
+    print("CRC-8 helper     :", run_crc())
+    for div in (1, 7.3, 37.5):
+        print(f"timestamp div {div:>4}:", run_ts(div))
+===== FILE: isa_final/programs/test_i2c_ctrl.py =====
+"""I2C controller vs a register-file I2C target that clock-stretches after every byte."""
+from tb import load, Chip
+rev8 = lambda b: int(f'{b:08b}'[::-1], 2)
+
+SDA, SCL = 5, 6            # uio0/uio1, open-drain, external pull-ups
+
+class I2cTarget:
+    def __init__(s, addr, stretch=0):
+        s.addr, s.stretch = addr, stretch
+        s.mem = [0x10 + i for i in range(16)]; s.ptr = 0
+        s.state = "idle"; s.sh = 0; s.n = 0; s.rw = 0; s.first = True
+        s.drive_sda = None; s.hold_scl = 0; s.prev = (1, 1); s.events = []
+        s.out_byte = 0; s.ack_phase = False; s.reading_ack = False; s.scl_low_t = 0
+    def drive(s, clk, pad):
+        d = {}
+        if s.drive_sda is not None: d[SDA] = s.drive_sda
+        if s.hold_scl > 0: d[SCL] = 0; s.hold_scl -= 1
+        return d
+    def observe(s, clk, pad):
+        sda, scl = pad[SDA], pad[SCL]
+        psda, pscl = s.prev; s.prev = (sda, scl)
+        if pscl and scl and psda and not sda:        # START / repeated START
+            s.events.append("S"); s.state = "addr"; s.sh = 0; s.n = 0; s.drive_sda = None; return
+        if pscl and scl and not psda and sda:        # STOP
+            s.events.append("P"); s.state = "idle"; s.drive_sda = None; return
+        if s.state == "idle": return
+        if not pscl and scl:                         # rising SCL: sample
+            if s.ack_phase:
+                if s.reading_ack: s.nacked = sda == 1
+                return
+            s.sh = (s.sh << 1) | sda; s.n += 1
+        if pscl and not scl:                         # falling SCL: drive next
+            if s.ack_phase:
+                s.ack_phase = False; s.drive_sda = None
+                if s.state == "rd":
+                    if getattr(s, "nacked", False): s.state = "idle"; return
+                    s.load_out()
+                if s.stretch: s.hold_scl = s.stretch
+                return
+            if s.state == "rd" and s.n < 8:
+                s.drive_sda = (s.out_byte >> (7 - s.n)) & 1; s.n += 0
+            if s.n == 8:
+                b = s.sh & 0xFF; s.sh = 0; s.n = 0
+                if s.state == "addr":
+                    if (b >> 1) == s.addr:
+                        s.rw = b & 1; s.events.append(("A", b)); s.drive_sda = 0; s.ack_phase = True
+                        s.state = "rd" if s.rw else "wr"; s.first = True
+                        if s.rw: s.ack_then_out = True
+                    else: s.state = "idle"
+                elif s.state == "wr":
+                    if s.first: s.ptr = b & 15; s.first = False
+                    else: s.mem[s.ptr] = b; s.ptr = (s.ptr + 1) & 15
+                    s.drive_sda = 0; s.ack_phase = True
+                elif s.state == "rd":
+                    s.ack_phase = True; s.reading_ack = True; s.drive_sda = None
+    def load_out(s):
+        s.out_byte = s.mem[s.ptr]; s.ptr = (s.ptr + 1) & 15; s.n = 0
+        s.drive_sda = (s.out_byte >> 7) & 1; s.rd_bit = 1
+
+def run(div, QL, QH, stretch, T=4000):
+    words, L, _ = load("i2c_ctrl.s", dict(QL=QL, QH=QH, T=T))
+    chip = Chip()
+    e = chip.add(words, dict(in_base=SDA, out_base=SDA, out_count=1, set_base=SDA, set_count=1,
+                             side_base=SCL, side_count=1, div=div,
+                             od=(1 << SDA) | (1 << SCL), init_val={SDA: 1, SCL: 1}), owns=[SDA, SCL])
+    t = I2cTarget(0x50, stretch); chip.ext.append(t)
+    W = lambda a, d=0: L[a] | (rev8(d) << 7)          # D41: cmd in [6:0], data MSB first from bit 7
+    R = lambda ack: L['read'] | (ack << 7)
+    cmds = [W("start"), W("write", 0xA0), W("write", 0x03), W("write", 0x5A), W("write", 0xC3),
+            W("start"), W("write", 0xA0), W("write", 0x03), W("start"), W("write", 0xA1),
+            R(0), R(0), R(1), W("stop")]
+    q = list(cmds); out = []; rises = []; falls = []; prev = 1
+    for _ in range(400000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: out.append(e.rxf.pop(0))
+        chip.step()
+        if chip.pad[SCL] and not prev: rises.append(chip.clk)
+        if not chip.pad[SCL] and prev: falls.append(chip.clk)
+        prev = chip.pad[SCL]
+        if not q and e.pc == L["idle"] and not e.txf and len(out) == 10 and t.events and t.events[-1] == "P": break
+    acks = out[:7]; data = [b & 0xFF for b in out[7:]]
+    per = [b - a for a, b in zip(rises, rises[1:])]
+    hi = [f - r for r in rises for f in falls if f > r][:1] and min(min(f for f in falls if f > r) - r for r in rises if any(f > r for f in falls))
+    lo = min(min(r for r in rises if r > f) - f for f in falls if any(r > f for r in rises))
+    return dict(acks=acks, read=[hex(x) for x in data], mem=[hex(x) for x in t.mem[3:5]],
+                events=[x if isinstance(x, str) else "A%02x" % x[1] for x in t.events],
+                fscl_khz=round(60e3 / min(per)), tlow_us=round(lo / 60, 3), thigh_us=round(hi / 60, 3),
+                irq=chip.sh.irq, halted=e.halted)
+
+SPEC = {"Sm 100k": (100, 4.7, 4.0), "Fm 400k": (400, 1.3, 0.6), "Fm+ 1M": (1000, 0.5, 0.26)}
+def check(name, r):
+    f, lo, hi = SPEC[name]
+    ok = (r["fscl_khz"] <= f and r["tlow_us"] >= lo and r["thigh_us"] >= hi and r["acks"] == [0] * 7
+          and r["read"] == ['0x5a', '0xc3', '0x15'] and not r["irq"])
+    return "PASS" if ok else "FAIL"
+if __name__ == "__main__":
+    for name, (div, QL, QH, st) in {"Sm 100k": (37.5, 4, 5, 0), "Fm 400k": (9.375, 4, 6, 0),
+                                    "Fm+ 1M": (3.75, 4, 5, 0)}.items():
+        for stretch in (0, 180):
+            r = run(div, QL, QH, stretch)
+            print(f"{name} stretch={stretch:3d}: {check(name, r)}", {k: r[k] for k in ("fscl_khz", "tlow_us", "thigh_us", "read", "events")})
+    print("stuck SCL -> IRQ:", run(9.375, 4, 5, 10**9, T=400)["irq"][:1])
+===== FILE: isa_final/programs/test_i2c_pair.py =====
+"""Board test: chip A runs i2c_ctrl.s, chip B runs i2c_target.s, wired-AND bus with pull-ups."""
+from tb import load, Chip
+rev8 = lambda b: int(f'{b:08b}'[::-1], 2)
+
+SDA, SCL = 5, 6
+
+class Peer:
+    """Drives this chip's bus pads with the other chip's registered open-drain outputs."""
+    def __init__(s, snap_ref, other): s.snap_ref, s.other = snap_ref, other
+    def drive(s, clk, pad):
+        o = s.snap_ref[s.other]
+        return {p: 0 for p in (SDA, SCL) if o[p] and o[p][1] and o[p][0] == 0}
+
+def run(div, QL, QH):
+    wa, La, _ = load("i2c_ctrl.s", dict(QL=QL, QH=QH, T=4000))
+    wb, Lb, _ = load("i2c_target.s", dict(ADDR=0x50))
+    A, B = Chip(), Chip()
+    ea = A.add(wa, dict(in_base=SDA, out_base=SDA, set_base=SDA, side_base=SCL, side_count=1, div=div, od=(1 << SDA) | (1 << SCL), init_val={SDA: 1, SCL: 1}), owns=[SDA, SCL])
+    eb = B.add(wb, dict(in_base=SDA, out_base=SDA, set_base=SDA, rev_pull=True,
+                        od=1 << SDA, init_val={SDA: 1}, evA=("rel", 0, "fall", 1, 1)), owns=[SDA])
+    snap = {}
+    A.ext.append(Peer(snap, "B")); B.ext.append(Peer(snap, "A"))
+    W = lambda a, d=0: La[a] | (rev8(d) << 7)
+    R = lambda ack: La['read'] | (ack << 7)
+    cmds = [W("start"), W("write", 0xA0), W("write", 0x11), W("write", 0x22), W("start"), W("write", 0xA1),
+            R(0), R(1), W("stop"), W("start"), W("write", 0xB0), W("stop")]
+    q = list(cmds); acks = []; eb.txf += [0xC5 << 24, 0x3E << 24]; got_b = []
+    for _ in range(int(div * 3000)):
+        if q and len(ea.txf) < 4: ea.txf.append(q.pop(0))
+        while ea.rxf: acks.append(ea.rxf.pop(0) & 0xFF)
+        while eb.rxf: got_b.append(eb.rxf.pop(0) & 0xFF)
+        snap["A"], snap["B"] = list(A.out_reg), list(B.out_reg)
+        A.step(); B.step()
+    # acks: 0xA0,0x11,0x22,0xA1 -> 0 ; reads -> C5,3E ; 0xB0 (wrong address) -> 1 (NACK)
+    ok = acks == [0, 0, 0, 0, 0xC5, 0x3E, 1] and got_b == [0x11, 0x22] and not ea.halted and not eb.halted
+    return ok, dict(controller_rx=[hex(x) for x in acks], target_rx=[hex(x) for x in got_b], irq=A.sh.irq + B.sh.irq)
+
+if __name__ == "__main__":
+    print("Fm 400k :", run(9.375, 4, 6))
+    print("Fm+ 1M  :", run(3.75, 4, 5))
+===== FILE: isa_final/programs/test_misc.py =====
+"""LOAD/STORE (data-table mode) and inter-engine flags."""
+import random
+from tb import load, Chip
+
+def run_4b5b():
+    words, L, _ = load("table_4b5b.s"); chip = Chip()
+    e = chip.add(words, dict(wrap=(0, L["tbl"] - 1)))
+    code = [0b11110, 0b01001, 0b10100, 0b10101, 0b01010, 0b01011, 0b01110, 0b01111,
+            0b10010, 0b10011, 0b10110, 0b10111, 0b11010, 0b11011, 0b11100, 0b11101]
+    rnd = random.Random(2); q = [rnd.randrange(16) for _ in range(40)]; want = [code[n] for n in q]; got = []; t0 = None
+    for _ in range(600):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: got.append(e.rxf.pop(0))
+        chip.step()
+    return got == want and not e.halted, dict(n=len(got), ticks_per_symbol=6 + 1, words=L["tbl"], table_words=16)
+
+def run_hist():
+    words, L, _ = load("table_hist.s"); chip = Chip()
+    e = chip.add(words, dict())
+    for a in range(64, 80): e.mem[a] = 0            # host zeroes the bins (borrowed SRAM)
+    rnd = random.Random(3); vals = [rnd.randrange(256) for _ in range(60)]
+    want = [sum(1 for v in vals if v >> 4 == b) for b in range(16)]
+    q = vals + [1 << 31]; got = []
+    for _ in range(3000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: got.append(e.rxf.pop(0))
+        chip.step()
+    return got == want and not e.halted, dict(bins=got, words=len(words))
+
+def run_flags():
+    words, L, _ = load("flag_sync.s"); chip = Chip()
+    a = chip.add(words, dict(set_base=13), owns=[13])
+    b = chip.add(words, dict(set_base=14), owns=[14]); b.pc = L["follower"]
+    ta = tb = None
+    for _ in range(200):
+        chip.step()
+        if ta is None and chip.pad[13]: ta = chip.clk
+        if tb is None and chip.pad[14]: tb = chip.clk
+    return (ta is not None and tb is not None and 0 <= tb - ta <= 3 and chip.sh.flags == 0,
+            dict(leader_edge=ta, follower_edge=tb, skew_clk=tb - ta, flag_after=chip.sh.flags))
+
+if __name__ == "__main__":
+    print("4B5B LOAD   :", run_4b5b())
+    print("histogram   :", run_hist())
+    print("flag barrier:", run_flags())
+===== FILE: isa_final/programs/test_spi_ctrl.py =====
+"""SPI controller mode 0 vs an SPI device model (1-clock output delay after SCK fall)."""
+import random
+from tb import load, Chip
+from ptv import rev32
+
+MOSI, SCK, CS, MISO = 13, 14, 15, 0
+
+class SpiDevice:
+    def __init__(s, reply):
+        s.reply = list(reply); s.rx = []; s.sh_in = 0; s.nin = 0; s.out_byte = None; s.nout = 0
+        s.miso = 1; s.prev_sck = 0; s.prev_cs = 1; s.pending = None
+    def drive(s, clk, pad):
+        if s.pending is not None: s.miso = s.pending; s.pending = None
+        return {MISO: s.miso}
+    def observe(s, clk, pad):
+        cs, sck = pad[CS], pad[SCK]
+        if s.prev_cs == 1 and cs == 0:                  # selected: first bit out at once (CPHA 0)
+            s.load(); s.pending = s.bit()
+        if cs == 0:
+            if s.prev_sck == 0 and sck == 1:            # rising: sample MOSI
+                s.sh_in = (s.sh_in << 1) | pad[MOSI]; s.nin += 1
+                if s.nin == 8: s.rx.append(s.sh_in & 0xFF); s.sh_in = 0; s.nin = 0
+            if s.prev_sck == 1 and sck == 0:            # falling: next bit (after 1 clock)
+                if s.nout == 8: s.load()
+                s.pending = s.bit()
+        s.prev_sck, s.prev_cs = sck, cs
+    def load(s):
+        s.out_byte = s.reply.pop(0) if s.reply else 0xFF; s.nout = 0
+    def bit(s):
+        b = (s.out_byte >> (7 - s.nout)) & 1; s.nout += 1; return b
+
+def run(D=3, n=40, seed=2, sync=2):
+    words, labels, _ = load("spi_ctrl.s", dict(D=D))
+    chip = Chip(sync=sync)
+    e = chip.add(words, dict(in_base=MISO, out_base=MOSI, out_count=1, set_base=CS, set_count=1,
+                             side_base=SCK, side_count=1, side_roles=[0] * 5, rev_pull=True,
+                             autopull=(8, True), autopush=(8, True), wrap=(labels["loop"], len(words) - 1)),
+                  owns=[MOSI, SCK, CS])
+    rnd = random.Random(seed)
+    tx = [rnd.randrange(256) for _ in range(n)]; reply = [rnd.randrange(256) for _ in range(n)]
+    dev = SpiDevice(reply); chip.ext.append(dev)
+    q = [rev32(n * 8 - 1)] + [b << 24 for b in tx]; got = []; first_edge = last_edge = None; prev = 0   # rev_pull reverses every TX word
+    for clk in range(n * 8 * 2 * (D + 1) + 400):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: got.append(e.rxf.pop(0) & 0xFF)
+        chip.step()
+        if chip.pad[SCK] == 1 and prev == 0:
+            first_edge = first_edge or chip.clk; last_edge = chip.clk
+        prev = chip.pad[SCK]
+    period = (last_edge - first_edge) / (n * 8 - 1)
+    return dict(mosi_ok=dev.rx == tx, miso_ok=got == reply, sck_mhz=60 / period, halted=e.halted)
+
+if __name__ == "__main__":
+    for D, sync in ((1, 2), (2, 2), (4, 2)):
+        r = run(D=D, sync=sync)
+        print(f"D={D} sync={sync}:", r)
+===== FILE: isa_final/programs/test_time_domain.py =====
+"""WS2812 (pulse width) and 1-Wire (open-drain, timer WAITs) vs datasheet-timed device models."""
+import random
+from tb import load, Chip
+
+# ---------------- WS2812
+class Ws2812Rx:
+    """Decodes by high time: < 0.6 us -> 0, else 1 (datasheet threshold region 0.55-0.7 us).
+    Records every high/low duration so datasheet windows can be checked."""
+    def __init__(s, pin): s.pin = pin; s.prev = 0; s.t = 0; s.bits = []; s.highs = []; s.periods = []; s.lows = []; s.trise = None
+    def drive(s, clk, pad): return {}
+    def observe(s, clk, pad):
+        v = pad[s.pin]
+        if v and not s.prev:
+            if s.trise is not None: s.periods.append(clk - s.trise)
+            if s.tfall is not None if hasattr(s, "tfall") else False: s.lows.append(clk - s.tfall)
+            s.trise = clk
+        if not v and s.prev:
+            h = clk - s.trise; s.highs.append(h); s.bits.append(1 if h > 36 else 0); s.tfall = clk
+        s.prev = v
+
+def run_ws2812(n=12, seed=3):
+    words, L, _ = load("ws2812.s", dict(T1=3, T2=4, T3=3))
+    chip = Chip()
+    e = chip.add(words, dict(side_base=13, side_count=1, rev_pull=True, autopull=(24, True), div=7.5), owns=[13])
+    rx = Ws2812Rx(13); chip.ext.append(rx)
+    rnd = random.Random(seed); px = [rnd.randrange(1 << 24) for _ in range(n)]; q = [p << 8 for p in px]
+    for _ in range(n * 24 * 80 + 2000):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        chip.step()
+    got = [int("".join(map(str, rx.bits[i * 24:(i + 1) * 24])), 2) for i in range(n)]
+    h0 = [h for h, b in zip(rx.highs, rx.bits) if b == 0]; h1 = [h for h, b in zip(rx.highs, rx.bits) if b == 1]
+    us = lambda c: round(c / 60, 3)
+    # WS2812B datasheet: T0H 0.4 +-0.15, T1H 0.8 +-0.15, bit period 1.25 +-0.6 us
+    ok = (got == px and 0.25 <= us(min(h0)) and us(max(h0)) <= 0.55 and 0.65 <= us(min(h1)) and us(max(h1)) <= 0.95
+          and all(0.65 <= us(p) <= 1.85 for p in rx.periods[:n * 24 - 1]))
+    return ok, dict(T0H=(us(min(h0)), us(max(h0))), T1H=(us(min(h1)), us(max(h1))),
+                    period=(us(min(rx.periods)), us(max(rx.periods[:n * 24 - 1]))), words=len(words))
+
+# ---------------- 1-Wire
+class OneWireDev:
+    """Datasheet-timed slave: presence from 30 to 150 us after reset release; samples write
+    slots 30 us after the falling edge; a read '0' holds the bus low until 30 us."""
+    US = 60
+    def __init__(s, pin, reply):
+        s.pin = pin; s.reply = list(reply); s.prev = 1; s.tfall = 0; s.hold = (0, 0); s.me_prev = False
+        s.bits = []; s.got = []; s.mode = "w"; s.sample = None; s.rbits = []
+    def holding(s, clk): return s.hold[0] <= clk < s.hold[1]
+    def drive(s, clk, pad): return {s.pin: 0} if s.holding(clk) else {}
+    def observe(s, clk, pad):
+        v = pad[s.pin]; me = s.holding(clk); U = s.US
+        if s.prev and not v and not me:                     # master falling edge
+            s.tfall = clk
+            if s.mode == "r":
+                if not s.rbits:
+                    b = s.reply.pop(0) if s.reply else 0xFF; s.rbits = [(b >> i) & 1 for i in range(8)]
+                if s.rbits.pop(0) == 0: s.hold = (clk, clk + 30 * U)
+            else:
+                s.sample = clk + 30 * U
+        if not s.prev and v and not s.me_prev and clk - s.tfall > 400 * U:   # end of reset pulse
+            s.hold = (clk + 30 * U, clk + 150 * U); s.bits = []; s.mode = "w"; s.sample = None
+        if s.sample == clk:
+            s.bits.append(v); s.sample = None
+            if len(s.bits) == 8:
+                s.got.append(sum(x << i for i, x in enumerate(s.bits))); s.bits = []
+                if s.got[-1] == 0xBE: s.mode = "r"
+        s.prev, s.me_prev = v, me
+
+def run_onewire():
+    words, L, _ = load("onewire.s")
+    chip = Chip()
+    DQ = 5
+    e = chip.add(words, dict(in_base=DQ, out_base=DQ, set_base=DQ, rev_push=True, div=60,
+                             od=1 << DQ, init_val={DQ: 1}), owns=[DQ])
+    dev = OneWireDev(DQ, [0x5A, 0x81]); chip.ext.append(dev)
+    W = lambda c, b=0: L[c] | (b << 7)
+    q = [W("reset"), W("wbyte", 0xCC), W("wbyte", 0xBE), W("rbyte"), W("rbyte")]; rx = []
+    for _ in range(60 * 4500):
+        if q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        while e.rxf: rx.append(e.rxf.pop(0))
+        chip.step()
+    pres = rx[0] >> 31; data = [w >> 24 for w in rx[1:]]
+    ok = pres == 0 and dev.got[:2] == [0xCC, 0xBE] and data == [0x5A, 0x81]
+    return ok, dict(presence=pres, dev_got=[hex(x) for x in dev.got], read=[hex(x) for x in data], words=len(words))
+
+if __name__ == "__main__":
+    print("WS2812:", run_ws2812())
+    print("1-Wire:", run_onewire())
+===== FILE: isa_final/programs/test_uart_fd.py =====
+"""Full-duplex UART on one engine: both directions at once vs a partner with its own clock."""
+import random
+from tb import load, Chip, UartPartner
+
+RX, TX = 0, 13
+
+def run(N=4, W0=4, err=0.0, div=1.0, nbytes=60, seed=1, gaps=True, NB=8):
+    words, labels, _ = load("uart_fd.s", dict(N=N, W0=W0, NB=NB))
+    chip = Chip(sync=2)
+    e = chip.add(words, dict(in_base=RX, out_base=TX, out_count=1, set_base=TX, set_count=1,
+                             autopush=(NB + 1, False), rev_push=True, init_val={TX: 1}, wrap=(labels["top"], len(words) - 1), div=div), owns=[TX])
+    rnd = random.Random(seed)
+    to_eng = [rnd.randrange(1 << NB) for _ in range(nbytes)]
+    to_partner = [rnd.randrange(1 << NB) for _ in range(nbytes)]
+    bit = N * 10 * div
+    p = UartPartner(RX, TX, bit * (1 + err), to_eng, gaps=gaps, seed=seed, nb=NB)
+    chip.ext.append(p)
+    q = list(to_partner); got = []; framing = 0
+    total = int(max(p.end, nbytes * (NB + 3.5) * bit) + 40 * bit)
+    for _ in range(total):
+        if q and len(e.txf) < 4: e.txf.append((q.pop(0) << 1) | (1 << (NB + 1)))
+        while e.rxf:
+            w = e.rxf.pop(0); got.append((w >> (31 - NB)) & ((1 << NB) - 1)); framing += 0 if (w >> 31) else 1
+        chip.step()
+    ok = got == to_eng and p.got == to_partner and framing == 0 and p.framing == 0 and not e.status - {"tx_underflow"} and not e.halted
+    return ok, dict(rx_ok=got == to_eng, tx_ok=p.got == to_partner, framing=framing + p.framing, status=e.status, used=e.used)
+
+if __name__ == "__main__":
+    for args in (dict(), dict(err=0.03), dict(err=-0.03), dict(N=3, W0=3), dict(div=13.0208), dict(NB=9, div=625, nbytes=12), dict(NB=9, err=0.02, nbytes=30), dict(NB=9, err=-0.02, nbytes=30), dict(NB=9, N=8, W0=10, err=0.03, nbytes=20), dict(err=0.08)):
+        ok, info = run(**args)
+        print(args, "PASS" if ok else "FAIL", {k: v for k, v in info.items() if k != "used"})
+===== FILE: isa_final/programs/test_usb_ls.py =====
+"""USB-LS TX: decode D+/D- with a receiver model (NRZI, destuff, EOP), compare with the packet."""
+import random
+from tb import load, Chip
+DP, DM = 13, 14
+
+class UsbRx:
+    def __init__(s): s.prev = None; s.t0 = None; s.levels = []; s.eop = None; s.trans = []
+    def drive(s, clk, pad): return {}
+    def observe(s, clk, pad):
+        st = (pad[DP], pad[DM])
+        if s.prev == (0, 1) and st == (1, 0) and s.t0 is None: s.t0 = clk          # first K of SYNC
+        if s.t0 is not None and s.eop is None:
+            if (clk - s.t0) % 40 == 20: s.levels.append(st)                        # mid-bit
+            if st != s.prev: s.trans.append(clk - s.t0)
+            if st == (0, 0) and s.prev != (0, 0): s.eop = clk
+        s.prev = st
+    def bits(s):
+        out, ones, prev, raw = [], 0, (0, 1), []
+        for lv in s.levels:
+            if lv == (0, 0): break
+            b = 1 if lv == prev else 0; prev = lv; raw.append(b)
+            if ones == 6:
+                if b != 0: return None, "stuff error"
+                ones = 0; continue
+            out.append(b); ones = ones + 1 if b else 0
+        return out, raw
+
+def run(payload, seed=0):
+    words, L, _ = load("usb_ls_tx.s")
+    chip = Chip()
+    e = chip.add(words, dict(out_base=DP, out_count=2, set_base=DP, set_count=2, div=4,
+                             autopull=(32, True), init_val={DP: 0, DM: 1}), owns=[DP, DM])
+    rx = UsbRx(); chip.ext.append(rx)
+    pkt = [0x80] + payload                                   # SYNC + PID + data
+    bits = [(b >> i) & 1 for b in pkt for i in range(8)]
+    wordsq = [len(bits)] + [sum(bits[k + i] << i for i in range(min(32, len(bits) - k))) for k in range(0, len(bits), 32)]
+    for _ in range(len(bits) * 52 + 2000):
+        if wordsq and len(e.txf) < 4: e.txf.append(wordsq.pop(0))
+        chip.step()
+    got, raw = rx.bits()
+    cells = sorted(set(b - a for a, b in zip(rx.trans, rx.trans[1:]) if b - a < 400))
+    jitter_ok = all(c % 40 == 0 for c in cells)
+    stuffed = len(raw) - len(bits) if got else None
+    return got == bits and jitter_ok, dict(bits=len(bits), stuffed_bits=stuffed, edge_spacings_clk=cells[:4],
+                                         eop_se0_clk=None if rx.eop is None else "seen", words=len(words))
+
+if __name__ == "__main__":
+    print("DATA0 random    :", run([0xC3] + [random.Random(1).randrange(256) for _ in range(8)]))
+    print("DATA1 all 0xFF  :", run([0x4B, 0xFF, 0xFF, 0xFF, 0x7F, 0x00]))
+    print("ends with six 1s:", run([0xD2, 0xFC]))
+===== FILE: isa_final/checks/audit.py =====
+"""PTV-32 v1.0 encoding audit + static usage histogram over every program (run: python3 audit.py)."""
+import os, sys, random, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "isa"))
+from ptv import decode, assemble, Illegal, OPNAME, SPR, SPR_R, SPR_W
+
+RIDERS = [("E", 27, 27, None), ("side", 26, 22, None), ("delay", 21, 18, None)]
+LAYOUT = {   # opcode: [(field, hi, lo, legal values)]
+ 0: [("inv", 17, 17, None), ("cond", 16, 11, lambda v: v != 3), ("target", 10, 4, None), ("consume", 3, 3, None)],
+ 1: [("inv", 17, 17, None), ("cond", 16, 11, lambda v: v != 3 and not 8 <= v <= 11), ("target", 10, 4, None), ("esc", 3, 2, None), ("consume", 1, 1, None)],
+ 2: [("src", 17, 15, None), ("n", 14, 10, None)],
+ 3: [("dst", 17, 14, lambda v: v <= 9), ("n", 13, 9, None)],
+ 4: [("pull", 17, 17, None), ("block", 16, 16, None), ("iff", 15, 15, None)],
+ 5: [("dst", 17, 15, None), ("src", 14, 12, None), ("mop", 11, 10, lambda v: v != 3)],
+ 6: [("dst", 17, 15, lambda v: v != 7), ("imm", 14, 0, None)],
+ 7: [("d", 17, 16, None), ("a", 15, 14, None), ("aop", 13, 11, lambda v: v != 7), ("bi", 10, 10, None), ("b", 9, 0, None)],
+ 8: [("act", 17, 16, lambda v: v != 3), ("n", 15, 13, None)],
+ 9: [("st", 17, 17, None), ("r", 16, 15, None), ("ar", 14, 13, None), ("off", 12, 6, None), ("size", 5, 4, lambda v: v != 3)],
+ 10: [("rd", 17, 17, None), ("r", 16, 15, None), ("spr", 14, 10, None)],
+}
+out = []
+def say(*a): out.append(" ".join(str(x) for x in a))
+fails = 0
+def check(ok, msg):
+    global fails
+    if not ok: fails += 1; say("FAIL:", msg)
+
+# 1. field geometry
+for op, fl in LAYOUT.items():
+    used = 0
+    for name, hi, lo, _ in RIDERS + fl:
+        m = ((1 << (hi - lo + 1)) - 1) << lo
+        check(used & m == 0, f"{OPNAME[op]} field {name} overlaps"); used |= m
+    check(used < (1 << 28), f"{OPNAME[op]} fields exceed [27:0]")
+    LAYOUT[op] = (fl, (~used) & 0x3FFFF)
+say("1. geometry: fields of every opcode disjoint, inside [27:0]; riders fixed at [27:18] for all 11 opcodes")
+say("   reserved operand bits per opcode:", {OPNAME[o]: f"{LAYOUT[o][1]:#07x}" for o in LAYOUT})
+
+def legal_fields(op, rnd):
+    fl, _ = LAYOUT[op]
+    while True:
+        f = {n: rnd.randrange(1 << (hi - lo + 1)) for n, hi, lo, _ in fl}
+        if all(ok is None or ok(f[n]) for n, hi, lo, ok in fl):
+            if op == 7 and not f["bi"]: f["b"] &= 3
+            if op == 10 and f["spr"] not in (SPR_R if f["rd"] else SPR_W): continue
+            return f
+def build(op, f, E, side, delay):
+    w = (op << 28) | (E << 27) | ((side if E else 0) << 22) | (delay << 18)
+    for n, hi, lo, _ in LAYOUT[op][0]: w |= f[n] << lo
+    return w
+
+# 2. random round trip
+rnd = random.Random(7); N = 0
+for op in LAYOUT:
+    for _ in range(6000):
+        f = legal_fields(op, rnd); E = rnd.randrange(2); side = rnd.randrange(32); dl = rnd.randrange(16)
+        w = build(op, f, E, side, dl); d = decode(w); N += 1
+        for n, v in f.items():
+            key = {"n": "n"}.get(n, n)
+            got = d[key]
+            if n == "n" and op in (2, 3): got = got & 31
+            check(got == v, f"{OPNAME[op]} {n}: {v} -> {got} (w={w:#010x})")
+        check(d["E"] == E and d["delay"] == dl and d["side"] == (side if E else 0), f"riders {w:#x}")
+say(f"2. round trip: {N} random legal words encode -> decode -> identical fields")
+
+# 3. reserved encodings must halt (Illegal)
+R = 0
+for op in LAYOUT:
+    fl, rmask = LAYOUT[op]
+    bits = [b for b in range(18) if rmask >> b & 1]
+    for _ in range(500):
+        w = build(op, legal_fields(op, rnd), 0, 0, 0)
+        if bits:
+            b = rnd.choice(bits); R += 1
+            try: decode(w | (1 << b)); check(False, f"{OPNAME[op]} reserved bit {b} accepted")
+            except Illegal: pass
+        R += 1
+        try: decode(w | (3 << 22)); check(False, "side bits with E=0 accepted")
+        except Illegal: pass
+bad_values = [(0, "cond", 3), (1, "cond", 3), (1, "cond", 8), (1, "cond", 11), (3, "dst", 10), (3, "dst", 15), (5, "mop", 3),
+              (6, "dst", 7), (7, "aop", 7), (8, "act", 3), (9, "size", 3)]
+for op, fld, v in bad_values:
+    f = legal_fields(op, rnd); f[fld] = v; R += 1
+    try: decode(build(op, f, 0, 0, 0)); check(False, f"{OPNAME[op]} {fld}={v} accepted")
+    except Illegal: pass
+for spr in range(32):
+    for rd in (0, 1):
+        f = dict(rd=rd, r=0, spr=spr); w = build(10, f, 0, 0, 0); R += 1
+        ok = spr in (SPR_R if rd else SPR_W)
+        try: decode(w); check(ok, f"CFG {'rd' if rd else 'wr'} {spr} accepted")
+        except Illegal: check(not ok, f"CFG {'rd' if rd else 'wr'} {spr} rejected")
+for op in range(11, 16):
+    R += 1
+    try: decode(op << 28); check(False, f"opcode {op} accepted")
+    except Illegal: pass
+say(f"3. reserved: {R} reserved-bit / reserved-value / opcode 11-15 / CFG-access probes all halt (Illegal)")
+
+# 4. every program: assemble, decode, re-encode, histogram
+P = os.path.join(HERE, "..", "programs")
+PROGS = {"uart_fd.s": dict(N=4, W0=4, NB=8), "spi_ctrl.s": dict(D=1), "i2c_ctrl.s": dict(QL=4, QH=6, T=4000),
+         "i2c_target.s": dict(ADDR=0x50), "ws2812.s": dict(T1=3, T2=4, T3=3), "onewire.s": {}, "hdq.s": {},
+         "rcmm.s": dict(T0=100), "unio.s": dict(H=10, HDR=5, SB=600), "usb_ls_tx.s": {}, "table_4b5b.s": {},
+         "table_hist.s": {}, "flag_sync.s": {}, "slip_enc.s": {}, "tpi_tx.s": dict(D=7), "crc_tx.s": {}, "timestamp.s": {}}
+H = collections.Counter(); sizes = {}; total = 0
+for fn, prm in PROGS.items():
+    words, labels, listing = assemble(open(os.path.join(P, fn)).read(), prm)
+    code = [(a, w) for a, w, line in listing if not line.startswith(".word")]
+    sizes[fn] = (len(code), len(words) - len(code))
+    for a, w in code:
+        d = decode(w); total += 1
+        op = OPNAME[d["op"]]; H["op:" + op] += 1
+        if d["E"]: H["rider:side-set"] += 1
+        if d["delay"]: H["rider:delay"] += 1
+        if d["op"] in (0, 1):
+            H[f"cond:{d['cond']:#04x}{'~' if d['inv'] else ''}"] += 1
+            if d["op"] == 1 and d["esc"]: H[f"wait:esc{d['esc']}"] += 1
+            if d["consume"]: H["consume"] += 1
+        if d["op"] == 2: H[f"in:src{d['src']}"] += 1
+        if d["op"] == 3: H[f"out:dst{d['dst']}"] += 1
+        if d["op"] == 4: H[f"pp:{'pull' if d['pull'] else 'push'}{'' if d['block'] else '-noblock'}{'-if' if d['iff'] else ''}"] += 1
+        if d["op"] == 5: H[f"mov:{d['dst']}<-{d['src']}{['', '~', '::'][d['mop']]}"] += 1
+        if d["op"] == 6: H[f"set:dst{d['dst']}"] += 1
+        if d["op"] == 7: H[f"alu:{'+-&|^<>'[d['aop']]}{'i' if d['bi'] else 'r'}"] += 1
+        if d["op"] == 8: H[f"flag:{['set', 'clr', 'irq'][d['act']]}"] += 1
+        if d["op"] == 9: H[f"ldst:{'store' if d['st'] else 'load'}"] += 1
+        if d["op"] == 10: H[f"cfg:{'rd' if d['rd'] else 'wr'}{d['spr']}"] += 1
+        f = {n: d[n] & (31 if n == "n" else -1) for n, _, _, _ in LAYOUT[d["op"]][0]}
+        check(build(d["op"], f, d["E"], d["side"], d["delay"]) == w, f"{fn}@{a} re-encode")
+say(f"4. {len(PROGS)} programs, {total} instructions: every word decodes and re-encodes bit-exactly")
+say("   sizes (code words, table words):", sizes)
+say("   static usage:", dict(sorted(H.items())))
+say(f"   riders: side-set on {H['rider:side-set']}/{total} = {100*H['rider:side-set']/total:.0f}%, delay on {H['rider:delay']}/{total} = {100*H['rider:delay']/total:.0f}% of instructions")
+unused_ops = [n for n in OPNAME.values() if H["op:" + n] == 0]
+say("   opcodes never used:", unused_ops or "none")
+say(f"RESULT: {'PASS' if fails == 0 else 'FAIL'} ({fails} failures)")
+open(os.path.join(HERE, "audit.out"), "w").write("\n".join(out) + "\n")
+print("\n".join(out))
+===== FILE: isa_final/checks/audit.out =====
+1. geometry: fields of every opcode disjoint, inside [27:0]; riders fixed at [27:18] for all 11 opcodes
+   reserved operand bits per opcode: {'JMP': '0x00007', 'WAIT': '0x00001', 'IN': '0x003ff', 'OUT': '0x001ff', 'PP': '0x07fff', 'MOV': '0x003ff', 'SET': '0x00000', 'ALU': '0x00000', 'FLAG': '0x01fff', 'LDST': '0x0000f', 'CFG': '0x003ff'}
+2. round trip: 66000 random legal words encode -> decode -> identical fields
+3. reserved: 10080 reserved-bit / reserved-value / opcode 11-15 / CFG-access probes all halt (Illegal)
+4. 17 programs, 353 instructions: every word decodes and re-encodes bit-exactly
+   sizes (code words, table words): {'uart_fd.s': (22, 0), 'spi_ctrl.s': (10, 0), 'i2c_ctrl.s': (40, 0), 'i2c_target.s': (40, 0), 'ws2812.s': (4, 0), 'onewire.s': (30, 0), 'hdq.s': (42, 0), 'rcmm.s': (31, 0), 'unio.s': (20, 0), 'usb_ls_tx.s': (25, 0), 'table_4b5b.s': (6, 16), 'table_hist.s': (17, 0), 'flag_sync.s': (10, 0), 'slip_enc.s': (23, 0), 'tpi_tx.s': (17, 0), 'crc_tx.s': (11, 0), 'timestamp.s': (5, 0)}
+   static usage: {'alu:&i': 1, 'alu:+i': 4, 'alu:-i': 4, 'alu:-r': 1, 'alu:>i': 3, 'alu:^i': 2, 'cfg:rd1': 3, 'cfg:rd15': 2, 'cfg:rd2': 1, 'cfg:wr14': 2, 'cond:0x00': 40, 'cond:0x01': 3, 'cond:0x04': 3, 'cond:0x05': 3, 'cond:0x06~': 2, 'cond:0x08': 16, 'cond:0x09': 2, 'cond:0x0a': 1, 'cond:0x0b': 1, 'cond:0x0c': 2, 'cond:0x0c~': 4, 'cond:0x10': 6, 'cond:0x10~': 3, 'cond:0x11': 6, 'cond:0x20': 1, 'cond:0x20~': 1, 'cond:0x21': 6, 'cond:0x21~': 6, 'cond:0x30': 1, 'cond:0x38': 10, 'cond:0x39': 2, 'cond:0x39~': 1, 'cond:0x3c': 1, 'cond:0x3c~': 2, 'cond:0x3e': 2, 'consume': 3, 'flag:irq': 2, 'flag:set': 1, 'in:src0': 11, 'in:src1': 1, 'in:src2': 1, 'ldst:load': 3, 'ldst:store': 1, 'mov:0<-4': 1, 'mov:0<-7~': 1, 'mov:1<-7': 3, 'mov:2<-2': 12, 'mov:2<-6': 1, 'mov:6<-1': 2, 'mov:6<-2': 6, 'mov:6<-5': 2, 'mov:6<-6~': 1, 'mov:7<-2': 1, 'mov:7<-7::': 2, 'op:ALU': 15, 'op:CFG': 8, 'op:FLAG': 3, 'op:IN': 13, 'op:JMP': 86, 'op:LDST': 4, 'op:MOV': 32, 'op:OUT': 21, 'op:PP': 30, 'op:SET': 102, 'op:WAIT': 39, 'out:dst0': 11, 'out:dst1': 4, 'out:dst6': 3, 'out:dst7': 3, 'pp:pull': 12, 'pp:pull-noblock': 3, 'pp:push': 12, 'pp:push-noblock': 3, 'rider:delay': 64, 'rider:side-set': 32, 'set:dst0': 39, 'set:dst1': 19, 'set:dst2': 15, 'set:dst3': 2, 'set:dst4': 3, 'set:dst5': 6, 'set:dst6': 18, 'wait:esc1': 10, 'wait:esc2': 2}
+   riders: side-set on 32/353 = 9%, delay on 64/353 = 18% of instructions
+   opcodes never used: none
+RESULT: PASS (0 failures)
+===== FILE: isa_final/checks/synth/ptv_blocks.v =====
+// PTV-32 v1.0 per-engine combinational blocks, for area/timing audit only (not the final RTL).
+// All state is registered elsewhere; these are the paths between flops / SRAM.
+
+// ---- next-PC + condition unit (the frozen-HLD critical path: SRAM Q -> next address)
+module nextpc(input [31:0] ins, input [6:0] pc, wrap_top, wrap_bot,
+              input [31:0] x, y, z, w, input osr_bit, isr_bit, osr_empty, isr_full, txne, rxfull,
+              input [15:0] pin, pin_prev, input [7:0] flags, input timer_zero, ev_a, ev_b,
+              input [6:0] osr_pc, input delay_busy, stall_other, output [6:0] next_pc, output take);
+  wire [3:0] op = ins[31:28];
+  wire inv = ins[17]; wire [5:0] c = ins[16:11]; wire [6:0] tgt = ins[10:4]; wire [1:0] esc = ins[3:2];
+  wire [3:0] nz = {|w, |z, |y, |x};
+  wire [3:0] sg = {w[31], z[31], y[31], x[31]};
+  wire [15:0] rise = pin & ~pin_prev, fall = ~pin & pin_prev;
+  reg cv;
+  always @* begin
+    casez (c)
+      6'b000000: cv = 1'b1;  6'b000001: cv = osr_bit;  6'b000010: cv = isr_bit;  6'b000011: cv = 1'b0;
+      6'b0001??: cv = ~nz[c[1:0]];          // REG == 0
+      6'b0010??: cv = nz[c[1:0]];           // REG-- (test != 0)
+      6'b0011??: cv = sg[c[1:0]];           // REG < 0
+      6'b01????: cv = pin[c[3:0]];
+      6'b10????: cv = inv ? fall[c[3:0]] : rise[c[3:0]];
+      6'b110???: cv = flags[c[2:0]];
+      6'b111000: cv = timer_zero; 6'b111001: cv = (x == y); 6'b111010: cv = osr_empty; 6'b111011: cv = isr_full;
+      6'b111100: cv = txne; 6'b111101: cv = rxfull; 6'b111110: cv = ev_a; default: cv = ev_b;
+    endcase
+  end
+  wire cond = (c[5:4] == 2'b10) ? cv : cv ^ inv;
+  wire is_jmp = op == 4'd0, is_wait = op == 4'd1, is_outpc = (op == 4'd3) && (ins[17:14] == 4'd6);
+  wire escape = is_wait & ~cond & ((esc[0] & timer_zero) | (esc[1] & ev_a));
+  wire [6:0] seq = (pc == wrap_top) ? wrap_bot : pc + 7'd1;
+  wire hold = delay_busy | stall_other | (is_wait & ~cond & ~escape);
+  assign take = (is_jmp & cond) | escape;
+  assign next_pc = hold ? pc : take ? tgt : is_outpc ? osr_pc : seq;
+endmodule
+
+// ---- OSR/ISR shift paths (OUT/IN, both directions, count 1..32)
+module shifter(input [31:0] osr, isr, insrc, input [4:0] n_out, n_in, input out_right, in_right,
+               output [31:0] osr_next, out_data, isr_next);
+  wire [5:0] no = (n_out == 0) ? 6'd32 : {1'b0, n_out};
+  wire [5:0] ni = (n_in == 0) ? 6'd32 : {1'b0, n_in};
+  wire [31:0] mo = (no == 32) ? 32'hFFFFFFFF : ((32'd1 << no) - 1);
+  wire [31:0] mi = (ni == 32) ? 32'hFFFFFFFF : ((32'd1 << ni) - 1);
+  assign out_data = out_right ? (osr & mo) : ((osr >> (6'd32 - no)) & mo);
+  assign osr_next = out_right ? ((no == 32) ? 32'd0 : osr >> no) : ((no == 32) ? 32'd0 : osr << no);
+  wire [31:0] b = insrc & mi;
+  assign isr_next = in_right ? ((ni == 32) ? b : (isr >> ni) | (b << (6'd32 - ni)))
+                             : ((ni == 32) ? b : (isr << ni) | b);
+endmodule
+
+// ---- ALU (add, sub, and, or, xor, shl, shr) + the 4 PIO decrementers
+module alu(input [31:0] a, b, input [2:0] op, input [31:0] x, y, z, w, input [1:0] dsel,
+           output reg [31:0] r, output [31:0] dec);
+  always @* case (op)
+    3'd0: r = a + b; 3'd1: r = a - b; 3'd2: r = a & b; 3'd3: r = a | b; 3'd4: r = a ^ b;
+    3'd5: r = a << b[4:0]; 3'd6: r = a >> b[4:0]; default: r = 32'd0; endcase
+  wire [31:0] dv = dsel == 0 ? x : dsel == 1 ? y : dsel == 2 ? z : w;   // one shared decrementer (JMP REG--)
+  assign dec = dv - 1;
+endmodule
+
+// ---- mod-24 pin windows: OUT/SET/side writes into the 24-pin latch, IN read rotation
+module rot24(input [23:0] v, input [4:0] k, output [23:0] o);   // rotate left by k mod 24 (k < 24)
+  wire [23:0] s0 = k[0] ? {v[22:0], v[23]} : v;
+  wire [23:0] s1 = k[1] ? {s0[21:0], s0[23:22]} : s0;
+  wire [23:0] s2 = k[2] ? {s1[19:0], s1[23:20]} : s1;
+  wire [23:0] s3 = k[3] ? {s2[15:0], s2[23:16]} : s2;
+  assign o = k[4] ? {s3[7:0], s3[23:8]} : s3;
+endmodule
+module pinwin(input [15:0] out_data, set_data, input [4:0] side_data, input [4:0] out_base, set_base, side_base, in_base,
+              input [4:0] out_cnt, set_cnt, input [2:0] side_cnt, input [23:0] sync,
+              output [23:0] out_val, out_mask, set_val, set_mask, side_val, side_mask, output [15:0] in_win);
+  wire [15:0] om = (16'd1 << out_cnt) - 1, sm = (16'd1 << set_cnt) - 1;
+  wire [4:0] dm = (5'd1 << side_cnt) - 1;
+  rot24 r0({8'd0, out_data}, out_base, out_val);  rot24 r1({8'd0, om}, out_base, out_mask);
+  rot24 r2({8'd0, set_data}, set_base, set_val);  rot24 r3({8'd0, sm}, set_base, set_mask);
+  rot24 r4({19'd0, side_data}, side_base, side_val); rot24 r5({19'd0, dm}, side_base, side_mask);
+  wire [23:0] back; rot24 r6(sync, (5'd24 - in_base) % 24, back);
+  assign in_win = back[15:0];
+endmodule
+
+// ---- register-file write select (one register shown; x4 in the engine)
+module regw(input [31:0] cur, set_imm, out_data, mov_src, alu_r, cfg_rd, ld_data, dec,
+            input [2:0] sel, output reg [31:0] nxt);
+  always @* case (sel)
+    3'd0: nxt = cur; 3'd1: nxt = set_imm; 3'd2: nxt = out_data; 3'd3: nxt = mov_src;
+    3'd4: nxt = alu_r; 3'd5: nxt = cfg_rd; 3'd6: nxt = ld_data; default: nxt = dec; endcase
+endmodule
+===== FILE: isa_final/checks/synth/ptv_v2.v =====
+// D41 datapath: OUT shifts right only, IN shifts left only; bit order = reverse at the FIFO boundary.
+module dp_v2(
+  input [3:0] op, input [4:0] n, input [2:0] src, input [2:0] aop, input [1:0] asel, input bi, input [9:0] bimm, input [1:0] bsel,
+  input [1:0] mov_op, input [14:0] simm, input [3:0] cfg_sel,
+  input [31:0] x, y, z, w, osr, isr, input [15:0] pins, input [31:0] ld_data, fifo_word, input rev_pull, rev_push,
+  input [31:0] timer, tb_lo, input [15:0] tb_hi, input [31:0] cap0, cap1, cap2, cap3, crc, input [7:0] coder_st, input [1:0] evst, input [5:0] status, fifo_lvl,
+  output reg [31:0] wbus, output [31:0] osr_next, isr_next, out_data, osr_load, push_word);
+  wire [5:0] nn = (n == 0) ? 6'd32 : {1'b0, n};
+  wire [31:0] mask = (nn == 32) ? 32'hFFFFFFFF : ((32'd1 << nn) - 1);
+  wire [31:0] r_of [0:3]; assign r_of[0] = x; assign r_of[1] = y; assign r_of[2] = z; assign r_of[3] = w;
+  wire is_alu = op == 7, is_dec = op == 0;
+  wire [1:0] a_idx = asel;                         // JMP REG-- uses the same A port (cond[1:0] muxed into asel by decode)
+  wire [31:0] A = r_of[a_idx], B = bi ? {22'd0, bimm} : r_of[bsel];
+  // ONE shared source mux for IN and MOV: pins, x, y, z, w, null, isr, osr
+  reg [31:0] s; always @* case (src) 0: s = {16'd0, pins}; 1: s = x; 2: s = y; 3: s = z; 4: s = w; 5: s = 0; 6: s = isr; default: s = osr; endcase
+  // OSR: right shifter (also ALU >>); ISR: left shifter (also ALU <<)
+  wire [5:0] kr = (is_alu) ? {1'b0, B[4:0]} : nn;
+  wire [31:0] rin = is_alu ? A : osr, lin = is_alu ? A : isr;
+  wire [31:0] rsh = kr[5] ? 32'd0 : rin >> kr[4:0];
+  wire [31:0] lsh = kr[5] ? 32'd0 : lin << kr[4:0];
+  assign out_data = osr & mask;                   // no shifter on the data path
+  assign osr_next = rsh;
+  assign isr_next = lsh | (s & mask);             // no shifter on the insertion path
+  // FIFO boundary: optional bit reversal (bit order), off the shift path
+  wire [31:0] fw_r, isr_r;
+  genvar i; generate for (i = 0; i < 32; i = i + 1) begin : g assign fw_r[i] = fifo_word[31 - i]; assign isr_r[i] = isr[31 - i]; end endgenerate
+  assign osr_load = rev_pull ? fw_r : fifo_word;
+  assign push_word = rev_push ? isr_r : isr;
+  // one adder: add / sub / JMP REG-- decrement
+  wire sub = ~is_dec & (aop == 1);
+  wire [31:0] ad_b = is_dec ? 32'hFFFFFFFF : (sub ? ~B : B);
+  wire [31:0] sum = A + ad_b + {31'd0, sub};
+  reg [31:0] alu_r;
+  always @* case (aop) 0, 1: alu_r = sum; 2: alu_r = A & B; 3: alu_r = A | B; 4: alu_r = A ^ B; 5: alu_r = lsh; default: alu_r = rsh; endcase
+  // MOV ops: invert / reverse (reverse reuses the FIFO-boundary style wiring)
+  wire [31:0] s_r; generate for (i = 0; i < 32; i = i + 1) begin : h assign s_r[i] = s[31 - i]; end endgenerate
+  wire [31:0] movv = mov_op == 1 ? ~s : mov_op == 2 ? s_r : s;
+  reg [31:0] cfgv;
+  always @* case (cfg_sel) 0: cfgv = timer; 1: cfgv = tb_lo; 2: cfgv = {16'd0, tb_hi}; 3: cfgv = cap0; 4: cfgv = cap1; 5: cfgv = cap2; 6: cfgv = cap3;
+    7: cfgv = crc; 8: cfgv = {24'd0, coder_st}; 9: cfgv = {30'd0, evst}; 10: cfgv = {26'd0, status}; default: cfgv = {26'd0, fifo_lvl}; endcase
+  always @* case (op) 0: wbus = sum; 3: wbus = out_data; 5: wbus = movv; 6: wbus = {17'd0, simm}; 7: wbus = alu_r; 9: wbus = ld_data; default: wbus = cfgv; endcase
+endmodule
+===== FILE: isa_final/checks/synth/regen.v =====
+module regen(input [31:0] x, y, z, w, wbus, input [3:0] we, output [31:0] xn, yn, zn, wn);
+  assign xn = we[0] ? wbus : x; assign yn = we[1] ? wbus : y; assign zn = we[2] ? wbus : z; assign wn = we[3] ? wbus : w;
+endmodule
+===== FILE: isa_final/checks/synth/run.sh =====
+#!/bin/bash
+# usage: run.sh <top>   -> area (um2) and critical path (ps) at IHP sg13g2 slow corner (1.08 V, 125 C)
+LIB=slow.lib
+yowasp-yosys -q -p "read_verilog ptv_blocks.v; synth -flatten -top $1; abc -liberty $LIB -D 16670 -showtmp; opt_clean; stat -liberty $LIB" 2>&1 | grep -E "Chip area|Delay =|Gate =" | tail -3
+===== FILE: isa_final/checks/synth/area.scr =====
+strash
+dch
+map
+topo
+stime -p
+===== FILE: isa_final/checks/synth/speed.scr =====
+strash
+dch
+map -D 3000
+buffer -p
+upsize
+dnsize
+topo
+stime -p
+===== FILE: isa_final/checks/synth/blocks.out =====
+nextpc area area=4059.682200 Delay =  2556.07 ps
+nextpc speed area=3517.403400 Delay =  2200.77 ps
+shifter area area=14239.033200 Delay =  3597.52 ps
+shifter speed area=14507.640000 Delay =  2862.24 ps
+alu area area=11622.895200 Delay =  6516.36 ps
+alu speed area=11965.816800 Delay =  5335.31 ps
+pinwin area area=11450.527200 Delay =  2300.70 ps
+pinwin speed area=11142.154800 Delay =  1195.95 ps
+regw area area=2237.155200 Delay =  2135.73 ps
+regw speed area=2127.081600 Delay =   677.01 ps
+===== FILE: isa_final/checks/synth/shared.out =====
+dp_shared area area=27973.890000 Delay =  8630.79 ps 
+dp_shared speed area=29537.902800 Delay =  5547.44 ps 
+misc area area=3657.074400 Delay =  5701.66 ps 
+misc speed area=3755.052000 Delay =  3994.42 ps 
+pinwin2 area area=5232.729600 Delay =  1930.17 ps 
+pinwin2 speed area=4768.054200 Delay =  1195.32 ps 
+nextpc area area=4353.237000 Delay =  2429.48 ps 
+nextpc speed area=3379.509000 Delay =  2146.91 ps 
+dp_v2 area area=23117.383800 Delay =  9689.05 ps 
+dp_v2 speed area=24309.444600 Delay =  5741.68 ps 
+regen area=2786.918400

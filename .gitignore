@@ -16,3 +16,9 @@ results/
 __pycache__/
 gds_render*
 *.log
+
+# archive branch: keep everything of the project folder
+!/full_project/
+!/full_project/results/
+!/full_project/**
+__pycache__/

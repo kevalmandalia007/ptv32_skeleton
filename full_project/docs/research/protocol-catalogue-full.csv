@@ -1,0 +1,135 @@
+ID,Protocol,Fit,Problem statement,HFT relevance (1–3),Ticks per unit at 60 MHz,Rate we'd run,Category,Pins,External parts (Pmod),Roles,Smallest timing unit (ns),HFT use,Main challenge / ISA features stressed
+1,"UART (8N1, parity, 1–2 stop)",Comfortable,Required,2,520.8,9.6k–1M baud (115200 shown),Async serial,2,None,Both,8680.6,"Consoles, BMC serial, GNSS","Start-edge detect, mid-bit sampling"
+2,"SPI controller, modes 0–3",Tight,Required,3,4.0,≤ 15 MHz SCK,Sync serial,4,None,Controller,66.7,"Clock synthesisers, DACs, ADCs",Side-set clock + data in one tick; CPOL/CPHA
+3,"SPI target, modes 0–3",Tight,Required,2,12.0,≤ 5 MHz SCK,Sync serial,4,None,Target,200.0,Emulate a device for tests,Input-sync latency; preload MISO
+4,I2C controller (100 / 400 kHz),Comfortable,Required,3,150.0,100–400 kHz,Two-wire,2,Pull-ups,Controller,2500.0,"Base for SFP, PMBus, sensors","Open-drain, clock stretching, ACK/NACK"
+5,I2C target,Tight,Required,2,150.0,100–400 kHz,Two-wire,2,Pull-ups,Target,2500.0,Emulate sensors/EEPROMs,"START detect, address match, stretch while host decides"
+6,USB low-speed device,Tight,Stretch,1,40.0,1.5 Mbit/s,USB,2,"Series resistors, 1.5 kΩ on D−",Device,666.7,—,"NRZI, bit stuffing, CRC5/16, SE0, fast turnaround"
+7,USB low-speed host,Tight,Stretch,1,40.0,1.5 Mbit/s,USB,2,"Series resistors, 15 kΩ pull-downs",Host,666.7,—,Same as device plus SOF keep-alive timing
+8,10BASE-T Ethernet,Tight,Stretch,2,3.0,10 Mbit/s Manchester,Ethernet,2,"Magnetics, resistors; accurate oscillator",Both,50,Out-of-band management link,3 ticks per half-bit; ±100 ppm clock; CRC-32; link pulses
+9,JTAG (IEEE 1149.1),Tight,Suggested,3,6.0,≤ 10 MHz TCK,Debug,5,None,Controller,100.0,FPGA/CPLD debug and programming,TAP state sequences via TMS
+10,ARM SWD,Tight,Suggested,2,15.0,≤ 4 MHz,Debug,2,None,Controller,250.0,Debug MCUs on cards/BMCs,"Turnaround cycles, parity, bidirectional data"
+11,PS/2 keyboard / mouse,Comfortable,Suggested,1,3592.8,10–16.7 kHz device clock,Legacy input,2,Pull-ups,Host or device,59880.2,—,"Device-driven clock, open-drain"
+12,CAN 2.0A/B,Tight,Suggested,1,60.0,≤ 1 Mbit/s,Automotive,2,CAN transceiver,Node,1000.0,—,"Bit stuffing (5), CRC-15, arbitration by read-back"
+13,1PPS output + edge timestamping,Tight,—,3,1.0,1 Hz; 16.7 ns resolution,Timing,1,Buffer for 50 Ω (optional),Both,16.7,"Grandmasters, Time Cards, NIC PPS in/out",Timestamp capture register; 1-tick resolution
+14,IRIG-B DCLS (B00x),Comfortable,—,3,120000.0,100 bit/s; 2/5/8 ms pulses,Timing,1,RS-422 buffer (optional),Both,2000000.0,Rack time distribution,Long pulse widths (timer)
+15,IRIG-A DCLS,Comfortable,—,2,12000.0,1000 bit/s; 0.2/0.5/0.8 ms pulses,Timing,1,RS-422 buffer (optional),Both,200000.0,Higher-rate time code,Pulse-width coding
+16,IRIG-G DCLS,Comfortable,—,2,1200.0,"10,000 bit/s; 20/50/80 µs pulses",Timing,1,RS-422 buffer (optional),Both,20000.0,Higher-rate time code,Pulse-width coding
+17,"NMEA-0183 time of day (ZDA/RMC, OCP $GxUTC)",Comfortable,—,3,520.8,4800–115200 baud,Timing,2,None,Both,8680.6,ToD paired with GNSS PPS,UART + sentence checksum
+18,ToD messages (ITU-T G.8271 / CCSA style),Comfortable,—,3,520.8,9600–115200 baud (RS-422),Timing,2,RS-422 transceiver,Both,8680.6,ToD with 1PPS from PTP equipment,"UART framing, binary message + checksum"
+19,DCF77 time code (demodulated),Comfortable,—,2,6000000.0,1 bit/s; 100/200 ms pulses,Timing,1,Radio receiver module,Both,100000000.0,OCP Time Card input/output,Very long pulses
+20,WWVB time code (demodulated),Comfortable,—,1,12000000.0,1 bit/s; 0.2/0.5/0.8 s pulses,Timing,1,Radio receiver module,Receive,200000000.0,—,Very long pulses
+21,MSF / JJY time codes (demodulated),Comfortable,—,1,6000000.0,1 bit/s,Timing,1,Radio receiver module,Receive,100000000.0,—,Very long pulses
+22,10 MHz reference monitor (frequency/phase),Tight,—,3,6.0,10 MHz input,Timing,1,Comparator / buffer,Measure,100,Check lab/rack frequency references,Edge counting; 1-tick phase resolution
+23,PPS-to-PPS interval / drift logger,Tight,—,3,1.0,Two PPS inputs,Timing,2,Buffers (optional),Measure,16.7,Compare GNSS vs PTP NIC PPS,"Two timestamps, subtract"
+24,"E1 framing (2.048 Mbit/s, via LIU)",Tight,—,2,29.3,2.048 Mbit/s,Telecom,4,E1 line-interface unit,Both,488.3,BITS timing references,Non-integer bit time; frame alignment
+25,"T1 framing (1.544 Mbit/s, via LIU)",Tight,—,2,38.9,1.544 Mbit/s,Telecom,4,T1 line-interface unit,Both,647.7,BITS timing references,Non-integer bit time; frame alignment
+26,MDIO Clause 22,Comfortable,—,3,24.0,≤ 2.5 MHz MDC,Management,2,Pull-up,Controller,400.0,Ethernet PHY configuration,Bus turnaround on read
+27,MDIO Clause 45,Comfortable,—,3,24.0,≤ 2.5 MHz MDC,Management,2,Pull-up,Controller,400.0,10G+ PHYs and retimers,"64-bit frames, indirect addressing"
+28,SFP/SFP+ management (SFF-8472),Comfortable,—,3,150.0,100–400 kHz I2C,Management,2,Pull-ups,Controller,2500.0,"Optic ID and diagnostics (Tx/Rx power, temp)",I2C at A0h/A2h
+29,QSFP management (SFF-8636),Comfortable,—,3,150.0,400 kHz I2C,Management,2,Pull-ups,Controller,2500.0,QSFP optics and DACs,Paged memory map
+30,CMIS (QSFP-DD / OSFP),Comfortable,—,3,60.0,400 kHz–1 MHz I2C,Management,2,Pull-ups,Controller,1000.0,400G-class optics,"Module state machine, paging"
+31,"Optic module control pins (TX_DISABLE, LOS, MOD_ABS, RESET, LPMODE, INT)",Comfortable,—,3,60.0,GPIO sequencing,Management,6,None,Controller,1000.0,Hot-plug and fault handling,"Timed pin sequences, interrupts"
+32,"SMBus (PEC, ALERT, timeouts)",Comfortable,—,2,600.0,10 kHz–1 MHz,Management,3,Pull-ups,Both,10000.0,"Server sideband, sensors","35 ms timeout, CRC-8 PEC"
+33,PMBus 1.3,Comfortable,—,2,60.0,100 kHz / 400 kHz / 1 MHz,Management,3,Pull-ups,Both,1000.0,Power telemetry on FPGA cards,"PEC, block reads, ALERT"
+34,IPMB,Comfortable,—,2,600.0,100 kHz I2C,Management,2,Pull-ups,Both,10000.0,Board management in racks,Multi-controller I2C messaging
+35,I2C Fast-mode Plus (1 MHz),Comfortable,—,2,60.0,1 MHz,Two-wire,2,Stronger pull-ups,Both,1000.0,Faster sensor/optic access,Rise-time limited
+36,I2C High-speed mode (3.4 MHz),Tight,—,1,17.6,3.4 MHz,Two-wire,2,Current-source pull-up,Controller,294.1,—,Mode switch from Fm; tight timing
+37,I3C SDR (reduced clock),Tight,—,2,20.0,≤ 3 MHz (spec 12.5 MHz),Two-wire,2,Pull-up,Controller,333.3,DDR5 / new-server sideband,Open-drain ↔ push-pull switch mid-transfer
+38,DDC / EDID,Comfortable,—,1,600.0,100 kHz I2C,Two-wire,2,Pull-ups,Both,10000.0,—,EEPROM reads at 0x50
+39,SCCB (camera control),Comfortable,—,1,150.0,≤ 400 kHz,Two-wire,2,Pull-ups,Controller,2500.0,—,"I2C-like, no ACK"
+40,MII (10 Mbit/s mode) to external PHY,Tight,—,2,24.0,2.5 MHz nibble clock from PHY,Ethernet,12,Ethernet PHY chip,MAC side,400.0,Real Ethernet link via PHY,"Nibble framing, preamble, CRC-32; pin-heavy. Minimal set (no CRS/COL/RX_ER) fits uio + uo_out; full set needs external inputs on ui_in"
+41,RMII (10 Mbit/s mode) to external PHY,Tight,—,2,1.2,"50 MHz ref clock, data every 10 clocks",Ethernet,8,Ethernet PHY; chip clocked from REF_CLK,MAC side,20,Real Ethernet link via PHY,Needs chip clock = 50 MHz REF_CLK
+42,AMD/Xilinx slave-serial configuration,Tight,—,3,4.0,≤ 15 MHz CCLK,Programming,5,None,Controller,66.7,Load FPGA bitstreams,Host-link bandwidth is the bottleneck
+43,Intel passive-serial configuration,Tight,—,3,4.0,≤ 15 MHz DCLK,Programming,5,None,Controller,66.7,Load FPGA bitstreams,nCONFIG/nSTATUS/CONF_DONE handshake
+44,Lattice sysCONFIG slave SPI,Tight,—,2,4.0,≤ 15 MHz,Programming,4,None,Controller,66.7,Load small FPGAs/CPLDs,Command-based SPI
+45,SPI NOR flash,Tight,—,3,4.0,≤ 15 MHz,Storage,4,None,Controller,66.7,Program FPGA configuration flash,Command/address/data phases
+46,Dual / Quad-SPI flash,Tight,—,2,4.0,≤ 15 MHz × 2/4 lanes,Storage,6,None,Controller,66.7,Faster flash access,Lane direction switching
+47,"SD card, SPI mode",Tight,—,1,4.0,"400 kHz init, ≤ 15 MHz",Storage,4,None,Controller,66.7,—,Rate switch after init; CRC7/CRC16
+48,"SD card, native 1-bit / 4-bit",Tight,—,1,4.0,≤ 15 MHz (spec allows 0–25),Storage,6,Pull-ups,Controller,66.7,—,"Per-line CRC16, CMD/DAT direction"
+49,eMMC legacy 1-bit (reduced clock),Tight,—,1,4.0,≤ 15 MHz,Storage,3,Pull-ups,Controller,66.7,—,Boot/command sequences
+50,"cJTAG (IEEE 1149.7, 2-wire)",Tight,—,2,12.0,≤ 5 MHz,Debug,2,None,Controller,200.0,Debug on pin-limited boards,"Bidirectional TMSC, scan formats"
+51,SWO trace capture (UART / Manchester),Comfortable,—,2,30.0,≤ 2 Mbit/s,Debug,1,None,Receive,500.0,Firmware trace from MCUs,Two encodings
+52,TI Spy-Bi-Wire,Comfortable,—,1,30.0,≤ 2 MHz,Programming,2,None,Controller,500.0,—,Time-multiplexed JTAG over 2 wires
+53,AVR ISP (SPI programming),Comfortable,—,1,60.0,≤ 1 MHz,Programming,4,None,Controller,1000.0,—,Programming-enable sequence
+54,AVR UPDI,Comfortable,—,1,266.7,≤ 225 kbaud,Programming,1,Resistor,Controller,4444.4,—,"Half-duplex single-wire UART, BREAK"
+55,Atmel PDI,Comfortable,—,1,60.0,≤ 1 MHz,Programming,2,None,Controller,1000.0,—,"Bidirectional data, guard time"
+56,debugWIRE,Comfortable,—,1,960.0,≈ f_cpu/128 baud,Debug,1,Pull-up,Controller,16000.0,—,Baud detection on single wire
+57,PIC ICSP,Comfortable,—,1,60.0,≤ 1 MHz,Programming,3,Vpp switch,Controller,1000.0,—,Programming voltage sequencing
+58,Logic analyser / sniffer (8 channels),Tight,—,2,1.0,Sample every tick,Instrument,8,None,Capture,16.7,"Reverse engineering, debugging",Streaming capture to host FIFO
+59,Pattern generator / replay,Tight,—,2,1.0,Output every tick,Instrument,8,None,Generate,16.7,Stimulus and fault injection,Streaming from host FIFO
+60,PWM generation + frequency / period counter,Tight,—,2,2.0,Up to ~30 MHz out,Instrument,2,None,Both,33.3,Clock and signal checks,"Timer, edge capture"
+61,4-wire fan PWM (25 kHz) + tachometer,Comfortable,—,2,24.0,25 kHz PWM,Board,2,Pull-up on tach,Controller,400.0,Cooling FPGA cards,1% duty steps; period measurement
+62,1-Wire (standard speed),Comfortable,—,2,60.0,15.4 kbit/s; 60 µs slots,Single-wire,1,Pull-up,Both,1000.0,"Board ID EEPROMs, temperature",Reset/presence timing
+63,1-Wire overdrive,Comfortable,—,1,60.0,≈ 125 kbit/s; ~1 µs pulses,Single-wire,1,Pull-up,Both,1000.0,—,Fast slot timing
+64,RS-232,Comfortable,—,2,520.8,≤ 115200 baud,Async serial,2,Level shifter (e.g. MAX3232),Both,8680.6,Equipment consoles,UART + inverted levels
+65,RS-422,Comfortable,—,2,60.0,≤ 1 Mbaud,Async serial,2,Differential driver/receiver,Both,1000.0,Long-distance timing/console links,UART framing
+66,RS-485 (half-duplex),Comfortable,—,2,60.0,≤ 1 Mbaud,Async serial,3,RS-485 transceiver,Both,1000.0,Industrial links,Driver-enable timing
+67,LIN,Comfortable,—,1,3000.0,≤ 20 kbit/s,Automotive,1,LIN transceiver,Both,50000.0,—,"Break field, sync byte, checksum"
+68,DMX512 / RDM,Comfortable,—,1,240.0,250 kbaud,Lighting,2,RS-485 transceiver,Both,4000.0,—,"Break ≥ 88 µs, RDM turnaround"
+69,MIDI,Comfortable,—,1,1920.0,31.25 kbaud,Audio,2,Optocoupler,Both,32000.0,—,"Odd baud rate, running status"
+70,Modbus RTU,Comfortable,—,1,520.8,9600–115200 baud,Industrial,3,RS-485 transceiver,Both,8680.6,—,"3.5-character silence, CRC-16"
+71,Modbus ASCII,Comfortable,—,1,520.8,9600–115200 baud,Industrial,3,RS-485 transceiver,Both,8680.6,—,LRC checksum
+72,BACnet MS/TP,Comfortable,—,1,520.8,9600–115200 baud,Industrial,3,RS-485 transceiver,Both,8680.6,—,Token passing
+73,OSDP (access control),Comfortable,—,1,520.8,9600–115200 baud,Security,3,RS-485 transceiver,Both,8680.6,—,"CRC-16, secure channel framing"
+74,IrDA SIR,Comfortable,—,1,97.7,"≤ 115.2 kbit/s, 3/16 pulses",Optical,2,IR transceiver,Both,1627.6,—,Short pulse encoding
+75,ISO 7816-3 smart card (T=0 / T=1),Tight,—,1,8.4,≈ 9600 etu; 3.57 MHz card clock,Security,3,None (3.3 V cards),Reader,140.1,—,Generate card clock; half-duplex I/O; ATR
+76,S.BUS (RC receivers),Comfortable,—,1,600.0,"100 kbaud 8E2, inverted",Hobby,1,None,Receive,10000.0,—,"Inverted UART, frame gaps"
+77,SDI-12,Comfortable,—,1,50000.0,1200 baud,Industrial,1,SDI-12 level interface,Both,833333.3,—,Break and marking timing
+78,J1708 / J1587,Comfortable,—,1,6250.0,9600 baud,Automotive,2,RS-485-style transceiver,Both,104166.7,—,Bus-idle arbitration
+79,K-Line (ISO 9141 / 14230),Comfortable,—,1,5769.2,10.4 kbaud,Automotive,1,K-line transceiver,Both,96153.8,—,5-baud or fast init
+80,KNX TP1,Comfortable,—,1,6250.0,9600 bit/s,Building,2,KNX transceiver,Both,104166.7,—,"CSMA/CA, ACK frames"
+81,M-Bus (meter bus),Comfortable,—,1,6250.0,2400–9600 baud,Metering,2,M-Bus transceiver,Both,104166.7,—,Voltage/current modulated levels via PHY
+82,HART (via modem IC),Comfortable,—,1,50000.0,1200 baud,Industrial,3,HART modem IC,Both,833333.3,—,UART to modem; preambles
+83,IO-Link (COM3),Comfortable,—,1,260.4,230.4 kbaud,Industrial,2,IO-Link transceiver,Both,4340.3,—,"Wake-up pulse, M-sequences"
+84,Profibus DP (1.5 Mbit/s),Tight,—,1,40.0,1.5 Mbit/s,Industrial,3,RS-485 transceiver,Both,666.7,—,"11-bit characters, strict slot times"
+85,PPP in HDLC-like framing (async),Comfortable,—,1,520.8,≤ 115200 baud,Networking,2,None,Both,8680.6,—,"Byte stuffing, FCS-16"
+86,HDLC / SDLC (synchronous),Comfortable,—,1,60.0,≤ 1 Mbit/s,Networking,3,None,Both,1000.0,—,"Flags, bit stuffing, CRC-16"
+87,Wiegand,Comfortable,—,1,3000.0,50 µs pulses,Security,2,None,Both,50000.0,—,Pulse counting
+88,WS2812B / SK6812 LEDs,Comfortable,—,1,24.0,800 kbit/s; 0.4 µs high time,LEDs,1,None,Controller,400,—,Pulse-width bits
+89,WS2811 LEDs (400 kHz),Comfortable,—,1,37.5,400 kbit/s,LEDs,1,None,Controller,625.0,—,Pulse-width bits
+90,APA102 / SK9822 LEDs,Tight,—,1,4.0,≤ 15 MHz SPI-like,LEDs,2,None,Controller,66.7,—,Start/end frames
+91,HUB75 RGB LED matrix,Tight,—,1,8.0,≤ 7.5 MHz shift clock,LEDs,14,None,Controller,133.3,—,Pin-heavy; row scanning
+92,DHT11 / DHT22 sensors,Comfortable,—,1,1560.0,26–70 µs pulses,Sensors,1,Pull-up,Controller,26000.0,—,Pulse-width decoding
+93,HX711 load-cell ADC,Comfortable,—,1,60.0,≤ 1 MHz PD_SCK,Sensors,2,None,Controller,1000.0,—,Gain select by extra pulses
+94,TM1637 / TM1638 display drivers,Comfortable,—,1,120.0,≤ 500 kHz,Displays,3,None,Controller,2000.0,—,I2C-like without addresses
+95,74HC595 / 74HC165 shift-register expanders,Tight,—,1,4.0,≤ 15 MHz,Board,4,None,Controller,66.7,—,Latch timing
+96,HC-SR04 ultrasonic ranging,Comfortable,—,1,600.0,10 µs trigger; echo width,Sensors,2,Level shift on echo (5 V),Controller,10000.0,—,Echo pulse timing
+97,Quadrature encoder (A/B/Z),Tight,—,1,12.0,Edges up to ~5 MHz,Motion,3,None,Receive,200,—,"Edge decoding, counting"
+98,Step / direction motion control,Comfortable,—,1,60.0,Step pulses ≤ 1 MHz,Motion,2,Motor driver,Controller,1000.0,—,Timed pulse trains
+99,RC servo PWM,Comfortable,—,1,60.0,1–2 ms in 20 ms frames,Hobby,1,None,Controller,1000.0,—,Pulse width
+100,RC PPM,Comfortable,—,1,18000.0,≈ 300 µs separators,Hobby,1,None,Both,300000.0,—,Pulse-position decoding
+101,DShot600 (ESC),Comfortable,—,1,37.5,600 kbit/s,Hobby,1,None,Controller,625.0,—,"Pulse-width bits, CRC"
+102,NMRA DCC (model railway),Comfortable,—,1,3480.0,58 µs half-bits,Hobby,2,H-bridge,Controller,58000.0,—,Bipolar pulse widths
+103,SENT (SAE J2716),Comfortable,—,1,180.0,3–90 µs tick,Automotive,1,Level shift (5 V),Both,3000.0,—,"Nibble pulse widths, calibration pulse"
+104,PSI5,Comfortable,—,1,240.0,125 kbit/s Manchester,Automotive,2,PSI5 transceiver,Receive,4000.0,—,"Manchester, timeslots"
+105,J1850 VPW,Comfortable,—,1,3840.0,10.4 kbit/s; 64/128 µs,Automotive,1,J1850 transceiver,Both,64000.0,—,Variable pulse width
+106,J1850 PWM,Comfortable,—,1,480.0,41.6 kbit/s; 8/16 µs,Automotive,2,J1850 transceiver,Both,8000.0,—,"Pulse width, differential"
+107,CAN FD (2 Mbit/s data phase),Tight,—,1,30.0,"≤ 1 Mbit/s arb, 2 Mbit/s data",Automotive,2,CAN FD transceiver,Node,500.0,—,Bit-rate switch mid-frame; CRC-17/21
+108,DALI / DALI-2,Comfortable,—,1,25000.0,1200 bit/s Manchester,Lighting,2,DALI bus interface,Both,416666.7,—,"Manchester, backward frames"
+109,ARINC 429,Comfortable,—,1,300.0,100 kbit/s,Avionics,2,ARINC 429 line driver/receiver,Both,5000.0,—,"Bipolar RZ, parity"
+110,MIL-STD-1553B,Tight,—,1,30.0,1 Mbit/s Manchester II,Avionics,3,1553 transceiver + transformer,Both,500,—,"Sync patterns, 4–12 µs response"
+111,BiSS-C encoders,Tight,—,1,12.0,≤ 5 MHz,Motion,4,RS-422 transceivers,Controller,200.0,—,Line-delay compensation
+112,SSI absolute encoders,Comfortable,—,1,30.0,≤ 2 MHz,Motion,4,RS-422 transceivers,Controller,500.0,—,"Gray code, monoflop time"
+113,EnDat 2.2 (reduced clock),Tight,—,1,30.0,≤ 2 MHz,Motion,4,RS-485 transceivers,Controller,500.0,—,"Bidirectional, propagation compensation"
+114,Tamagawa T-format,Comfortable,—,1,24.0,2.5 Mbit/s,Motion,2,RS-485 transceiver,Controller,400.0,—,"Half-duplex, CRC-8"
+115,USB Power Delivery BMC (CC line),Comfortable,—,1,100.0,300 kbit/s BMC,USB,1,CC line PHY (analog levels),Both,1666.7,—,"Biphase mark, 4b5b, CRC-32"
+116,IR remote: NEC,Comfortable,—,1,789.5,38 kHz carrier; 562.5 µs units,Infrared,1,IR LED / receiver,Both,13157.9,—,Carrier generation; pulse distance
+117,IR remote: RC-5,Comfortable,—,1,833.3,36 kHz carrier; 889 µs half-bits,Infrared,1,IR LED / receiver,Both,13888.9,—,Manchester
+118,IR remote: RC-6,Comfortable,—,1,833.3,36 kHz carrier; 444 µs units,Infrared,1,IR LED / receiver,Both,13888.9,—,"Manchester, double-width trailer"
+119,IR remote: Sony SIRC,Comfortable,—,1,750.0,40 kHz carrier; 600 µs units,Infrared,1,IR LED / receiver,Both,12500.0,—,Pulse width
+120,433 MHz OOK remotes (EV1527 / PT2262),Comfortable,—,1,18000.0,≈ 300 µs pulses,RF,1,OOK RF module,Both,300000.0,—,Pulse-width codes
+121,HDMI-CEC,Comfortable,—,1,36000.0,≈ 2.4 ms bits; 0.6 ms features,Consumer,1,Pull-up,Both,600000.0,—,Single-wire arbitration
+122,Apple Desktop Bus (ADB),Comfortable,—,1,2100.0,≈ 10 kbit/s; 35/65 µs,Legacy input,1,Pull-up,Host,35000.0,—,Attention/sync pulses
+123,NES / SNES controllers,Comfortable,—,1,360.0,"6 µs clock, 12 µs latch",Legacy input,3,None,Host,6000.0,—,Latch + clocked shift
+124,N64 / GameCube Joybus,Comfortable,—,1,60.0,4 µs bits; 1 µs features,Legacy input,1,Pull-up,Both,1000.0,—,"Pulse-width bits, open-drain"
+125,I2S audio,Tight,—,1,19.5,BCLK 3.072 MHz (48 kHz stereo),Audio,3,None,Both,325.5,—,Non-integer divider → 1-tick jitter
+126,TDM audio (4 channels),Tight,—,1,9.8,BCLK 6.144 MHz,Audio,3,None,Both,162.8,—,"Frame sync, slot counting"
+127,PDM microphones,Tight,—,1,19.5,1–3.072 MHz clock,Audio,2,None,Controller,325.5,—,Sample on both edges for stereo
+128,"S/PDIF (32 kHz, biphase-mark)",Tight,—,1,14.6,2.048 Mbit/s; 4.1 MHz cells,Audio,1,None (TTL) / transformer,Both,244.1,—,Few ticks per cell; preambles
+129,AES3 (32 kHz),Tight,—,1,14.6,Same as S/PDIF,Audio,2,RS-422 / transformer,Both,244.1,—,Few ticks per cell; preambles
+130,HD44780 character LCD (4/8-bit),Comfortable,—,1,27.0,E pulse ≥ 450 ns,Displays,7,5 V level shift if needed,Controller,450,—,"Enable timing, busy flag"
+131,8080 / 6800 parallel LCD bus,Tight,—,1,18.0,≈ 300 ns write cycle,Displays,12,None,Controller,300,—,Pin-heavy; strobe timing
+132,IEEE 1284 parallel port (compatibility mode),Tight,—,1,30.0,≥ 0.5 µs strobe,Legacy,17,5 V buffers,Host,500,—,Pin-heavy; BUSY/ACK handshake. Busy + nAck fit uio; full status lines need external inputs on ui_in
+133,"VGA (640×480 timing, low horizontal resolution)",Tight,—,1,4.0,31.47 kHz lines; 4-tick pixels,Video,5,Resistor DAC (Tiny VGA Pmod),Controller,66.7,—,Non-integer pixel clock; line/frame timing
+134,"Parallel camera (DVP, slow PCLK)",Tight,—,1,10.0,≤ 6 MHz PCLK,Video,11,None,Receive,166.7,—,Pin-heavy; VSYNC/HREF framing. 11 inputs: needs external inputs on ui_in

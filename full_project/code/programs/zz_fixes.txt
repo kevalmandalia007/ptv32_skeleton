@@ -1,0 +1,219 @@
+Fixes of 27 Dec 2026 (D72): the last words of a frame block, so that a real host loses none. This file is read last and replaces the older versions.
+=== can_rx
+idle: set timer, IDLE
+quiet: wait !pin0, timeout -> ready
+ jmp idle
+ready: set w, 1
+ cfg STATUS, w
+ wait evA consume
+ set timer, TS-HS
+ set z, 3
+ cfg CRC_CTL, z
+ set z, 2
+ mov isr, null
+ set x, 18
+ set y, 5
+ wait timer
+samp: set timer, BT-2
+ jmp !y, stuff
+ jmp pin0, s1
+ jmp !w, eq
+ set w, 0
+ jmp ne
+s1: jmp w, eq
+ set w, 1
+ne: set y, 4
+ jmp dat
+eq: alu y, y - 1
+dat: in pins, 1
+ jmp x--, next
+ jmp !z, crcd
+ alu z, z - 1
+ jmp !z, crcf
+ alu z, z - 1
+ jmp z, dlc
+ mov x, isr
+ alu x, x & 32
+ jmp !x, dlc
+ set z, 3
+ set x, 19
+ jmp next
+dlc: set z, 1
+ mov x, isr
+ alu x, x & 64
+ jmp x, crcf
+ mov x, isr
+ alu x, x & 8
+ jmp x, eight
+ mov x, isr
+ alu x, x & 7
+ jmp !x, crcf
+ alu x, x << 3
+ alu x, x - 1
+ jmp free
+eight: set x, 63
+ jmp free
+crcf: set z, 0
+ set x, 14
+free: wait timer
+ jmp evA, samp consume
+ jmp samp
+stuff: jmp pin0, st1
+ jmp !w, serr
+ jmp sok
+st1: jmp w, serr
+sok: alu w, w ^ 1
+ set y, 4
+next: wait evA, timeout -> samp consume
+ set timer, TS-RS
+ wait timer
+ jmp samp
+crcd: push noblock
+ cfg x, CRC_VAL
+ jmp y, dl
+ wait timer
+ set timer, BT-2
+dl: wait timer
+ jmp !pin0, ferr
+ set timer, BT-TS-2
+ wait timer
+ jmp x, end
+ set pins, 0
+ set timer, BT-2
+ wait timer
+ set pins, 1
+end: set timer, IDLE
+ mov isr, x
+ push block
+ jmp quiet
+serr: flag irq 6
+ jmp idle
+ferr: flag irq 7
+ jmp idle
+
+=== eth10_rx
+hunt: wait pin0
+ in pins, 1
+ set timer, T
+ alu z, z + 1
+ jmp !pin0, w1
+ jmp w0
+w1: wait pin0, timeout -> eop
+ in pins, 1
+ set timer, T
+ alu z, z + 1
+ jmp !pin0, w1
+w0: wait !pin0, timeout -> eop
+ in pins, 1
+ set timer, T
+ alu z, z + 1
+ jmp !pin0, w1
+eop: push block
+ mov isr, ::z
+ push block
+ set z, 0
+ mov isr, null
+ wait !pin0
+ jmp hunt
+
+=== sd4_rd
+; SD native and eMMC read, N = 4 or 8 data lines: SCK = side 0, DAT = IN pin0... Waits for the start bit, then X+1 groups. Every group is taken in the clock period
+; that launched it (6 clocks, 10 MHz), so the clock may stop at any place when the host is late. (28 Dec: the 15 MHz version needed a host that is never late.)
+ pull block
+ out x, 32
+st: nop side 1 [2]
+ nop side 0 [1]
+ jmp pin0, st
+nib: nop side 1 [2]
+ in pins, N side 0 [1]
+ jmp x--, nib
+ flag irq 1
+h: jmp h
+=== dht
+; DHT11 / DHT22, tick = 1 us: start pulse, presence, then 40 bits that are told apart 40 us after their rising edge. (28 Dec: waits for the released line first.)
+ pull block
+ set timer, 1100 side 0
+ wait timer
+ set timer, 100 side 1
+ wait pin0, timeout -> err
+ set timer, 100
+ wait !pin0, timeout -> err
+ set timer, 100
+ wait pin0, timeout -> err
+ set timer, 100
+ wait !pin0, timeout -> err
+ set y, 39
+bit: set timer, 100
+ wait pin0, timeout -> err
+ set timer, 40
+ wait timer
+ in pins, 1
+ set timer, 100
+ wait !pin0, timeout -> err
+ jmp y--, bit
+ push block
+err: flag irq 3
+h: jmp h
+=== i3c_tgt
+; (28 Dec: line stays low while the read phase switches to push-pull.)
+idle: wait evA consume
+rst: set w, 1
+ cfg PINMODE, w
+ set pins, 1
+ mov isr, null
+ set x, 7
+ab: wait rise1, evA -> rst2
+ in pins, 1
+ jmp x--, ab
+ set w, 2
+ cfg STATUS, w
+ mov y, isr
+ set x, 0
+ alu z, y ^ 252
+ jmp !z, ack
+ alu z, y >> 1
+ alu z, z ^ DA
+ jmp z, idle
+ alu z, y & 1
+ set x, 1
+ack: wait evB, evA -> rst2 consume
+ set pins, 0
+ wait rise1, evA -> rst2
+ set w, 2
+ cfg STATUS, w
+ jmp !x, hdr
+ jmp z, rd
+ wait evB, evA -> rst2 consume
+ set pins, 1
+ mov isr, null
+wr: set w, 3
+ cfg CRC_CTL, w
+ set x, 8
+wrb: wait rise1, evA -> rst2
+ in pins, 1
+ jmp x--, wrb
+ cfg w, CRC_VAL
+ in w, 1
+ jmp wr
+hdr: wait evB, evA -> rst2 consume
+ set pins, 1
+ jmp idle
+rd: pull noblock
+ set pindirs, 1                      ; first the direction, then push-pull: otherwise the line jumps, a false START if the controller pauses here
+ set w, 0
+ cfg PINMODE, w
+ set x, 7
+rdb: wait evB, evA -> rst2 consume
+ out pins, 1
+ jmp x--, rdb
+ wait evB, evA -> rst2 consume
+ jmp !osrbit, last
+ out pins, 1
+ jmp rd
+last: out pins, 1
+ wait evB, evA -> rst2 consume
+ set w, 1
+ cfg PINMODE, w
+ set pins, 1
+ jmp idle
+rst2: jmp evA, rst consume

@@ -1,0 +1,379 @@
+PTV-32, raw results of the final test run before the freeze, 28 Dec 2026 (D78-D80). Summary: design/final-review.md. Commands: chip/README.md.
+Notes: the catalogue run was made before test "3 tgt4" (SPI target, four modes) was added; that test passed on its own (123,254 clocks equal), so 88 of 88.
+In section 3, "emmc8 FAIL" is the engine-only test whose run time was too short for the slower program; test length fixed afterwards, then PASS. "mut host" failed to start there (missing argument) and was run again: section 4.
+
+######## 1. catalogue.py: catalogue protocols on the final RTL
+  2 spi4          PASS  (196,136 clocks equal, 57 s)  [all four modes, full duplex: 15 MHz with spi_any, 7.5 MHz with seq]
+ 17 nmea          PASS  (399,942 clocks equal, 71 s)
+ 18 tod           PASS  (348,080 clocks equal, 42 s)
+ 19 timecodes     PASS  (1,855,738 clocks equal, 219 s)  [time scaled 1:2000, one minute of each code]
+ 20 timecodes     PASS  (1,855,738 clocks equal, 219 s)  [time scaled 1:2000, one minute of each code]
+ 21 timecodes     PASS  (1,855,738 clocks equal, 219 s)  [time scaled 1:2000, one minute of each code]
+ 22 ref10         PASS  50.0 ppm measured after 2.2 ms, better with time  (149,348 clocks equal, 19 s)  [10 MHz + 50 ppm: time stamp of every 1000th edge]
+ 23 ppsdrift      PASS  (346,580 clocks equal, 40 s)  [time scaled 1:1000]
+ 25 t1            PASS  (102,761 clocks equal, 13 s)  [raw bit stream both ways on the clock of the line unit; frame search and CRC-6 in the host, as for E1]
+ 26 mdio          PASS  (38,796 clocks equal, 5 s)  [2.5 MHz; clause 22 write and read, clause 45 address, write and read]
+ 27 mdio          PASS  (38,796 clocks equal, 5 s)  [2.5 MHz; clause 22 write and read, clause 45 address, write and read]
+ 28 sfp           PASS  (76,422 clocks equal, 10 s)
+ 29 qsfp          PASS  (75,747 clocks equal, 10 s)
+ 30 cmis          PASS  (43,986 clocks equal, 6 s)
+ 31 optics        PASS  (58,472 clocks equal, 7 s)  [TX_DISABLE pulse out; LOS and MOD_ABS edges logged with time]
+ 32 smbus         PASS  (200,282 clocks equal, 25 s)
+ 33 pmbus         PASS  (37,506 clocks equal, 5 s)
+ 34 ipmb          PASS  (146,718 clocks equal, 19 s)
+ 35 fmplus        PASS  (39,126 clocks equal, 5 s)
+ 37 i3c           PASS  (32,417 clocks equal, 4 s)  [controller against an independent target, 4 MHz]
+ 38 ddc           PASS  (1,113,410 clocks equal, 142 s)
+ 39 sccb          PASS  (48,072 clocks equal, 6 s)
+ 42 xilinx        PASS  (33,544 clocks equal, 5 s)
+ 43 altera        PASS  (33,544 clocks equal, 5 s)
+ 44 lattice       PASS  (31,447 clocks equal, 4 s)
+ 45 nor           PASS  (33,676 clocks equal, 4 s)  [10 MHz with return path; write at up to 15 MHz]
+ 46 quadspi       PASS  (30,274 clocks equal, 4 s)  [quad output read 6Bh, quad I/O read EBh, quad page program 32h, 10 MHz]
+ 47 sdspi         PASS  (61,713 clocks equal, 8 s)  [sd_host against an independent card: CMD0, CMD8 with CRC-7, block read with CRC-16 checked by the engine]
+ 48 sdnative      PASS  (109,152 clocks equal, 15 s)  [10 MHz: commands with CRC-7, 4-bit block read with CRC-16 per line, 1-bit block write]
+ 49 emmc          PASS  (72,787 clocks equal, 10 s)  [10 MHz, 1 bit: commands, block read and write with CRC]
+ 50 cjtag         PASS  (27,625 clocks equal, 4 s)  [OScan1 packets after the activation sequence, 5 MHz TCKC]
+ 51 swo           PASS  (43,222 clocks equal, 5 s)  [NRZ (UART) encoding at 2 Mbit/s]
+ 52 sbw           PASS  (45,921 clocks equal, 6 s)  [TMS / TDI / TDO slots at 1 MHz, after the entry sequence]
+ 53 avrisp        PASS  (40,052 clocks equal, 5 s)
+ 54 updi          PASS  (77,071 clocks equal, 10 s)
+ 55 pdi           PASS  (32,052 clocks equal, 4 s)
+ 56 debugwire     PASS  (102,975 clocks equal, 13 s)
+ 57 icsp          PASS  (33,552 clocks equal, 5 s)
+ 60 pwm           PASS  (138,971 clocks equal, 19 s)
+ 61 fan           PASS  (97,063 clocks equal, 13 s)
+ 63 owod          PASS  (82,441 clocks equal, 11 s)
+ 64 rs232         PASS  (226,079 clocks equal, 30 s)
+ 65 rs422         PASS  (47,782 clocks equal, 6 s)
+ 66 rs485         PASS  (154,586 clocks equal, 21 s)
+ 67 lin           PASS  (133,020 clocks equal, 19 s)
+ 68 dmx           PASS  (153,346 clocks equal, 22 s)
+ 69 midi          PASS  (113,756 clocks equal, 16 s)
+ 70 modbus        PASS  (478,114 clocks equal, 68 s)
+ 71 modbus_ascii  PASS  (236,826 clocks equal, 35 s)
+ 72 mstp          PASS  (290,980 clocks equal, 40 s)
+ 73 osdp          PASS  (240,594 clocks equal, 34 s)
+ 74 irda          PASS  (85,490 clocks equal, 12 s)
+ 75 iso7816       PASS  (131,353 clocks equal, 19 s)
+ 76 sbus          PASS  (295,363 clocks equal, 45 s)
+ 77 sdi12         PASS  (157,570 clocks equal, 23 s)
+ 78 j1708         PASS  (152,990 clocks equal, 24 s)
+ 79 kline         PASS  (237,112 clocks equal, 36 s)  [fast init: 25 ms low, 25 ms high]
+ 80 knx           PASS  (97,282 clocks equal, 14 s)  [logic side of the transceiver: 35 us pulse = 0]
+ 81 mbus          PASS  (169,630 clocks equal, 29 s)
+ 82 hart          PASS  (233,447 clocks equal, 36 s)
+ 83 iolink        PASS  (65,525 clocks equal, 10 s)
+ 84 profibus      PASS  (48,230 clocks equal, 8 s)
+ 85 ppp           PASS  (261,440 clocks equal, 43 s)
+ 86 hdlc          PASS  (27,703 clocks equal, 5 s)  [1 Mbit/s; flags, zero insertion and CRC-16 in the host]
+ 89 ws2811        PASS  T0H 0.75 us, T1H 1.75 us  (35,674 clocks equal, 7 s)
+ 90 apa102        PASS  (27,836 clocks equal, 6 s)
+ 93 hx711         PASS  (31,052 clocks equal, 5 s)
+ 94 tm163x        PASS  (72,120 clocks equal, 17 s)  [TM1637 with ACK, TM1638 with key scan]
+ 95 shiftreg      PASS  (26,262 clocks equal, 12 s)
+ 96 hcsr04        PASS  (76,900 clocks equal, 27 s)
+ 97 quadenc       PASS  (35,439 clocks equal, 16 s)  [5 MHz edges]
+100 ppm           PASS  (88,999 clocks equal, 29 s)  [time scaled 1:10]
+104 psi5          PASS  (51,438 clocks equal, 9 s)  [125 kbit/s data; the sync pulse is a timed pulse]
+105 vpw           PASS  (251,135 clocks equal, 43 s)  [transmit and receive; the bus level is not checked bit by bit against other senders]
+106 jpwm          PASS  (76,415 clocks equal, 14 s)
+112 ssi           PASS  (70,372 clocks equal, 12 s)  [13 + 12 bits, 1.5 MHz and 100 kHz]
+114 tformat       PASS  (43,618 clocks equal, 7 s)
+115 usbpd         PASS  (75,626 clocks equal, 13 s)  [300 kbit/s, both directions; 4b5b and CRC-32 in the host]
+117 rc5           PASS  (198,715 clocks equal, 38 s)  [time scaled 1:10]
+118 rc6           PASS  (192,696 clocks equal, 33 s)  [time scaled 1:10]
+119 sirc          PASS  (170,936 clocks equal, 29 s)  [time scaled 1:10]
+120 ook           PASS  (312,199 clocks equal, 56 s)
+122 adb           PASS  (263,975 clocks equal, 47 s)
+123 nes           PASS  (38,708 clocks equal, 7 s)
+125 i2s           PASS  (28,809 clocks equal, 5 s)  [controller, 48 kHz, 2 x 32 bits, both channels]
+129 aes3          PASS  (27,455 clocks equal, 5 s)  [transmitter at 32 kHz with preambles; receiver: test spdif_rx]
+134 dvp2          PASS  (117,194 clocks equal, 23 s)  [1.2 MHz pixel clock without pause (one endless read transaction); 6 MHz with a line buffer in the memory of an engine pair]
+87 of 87 pass; 12,788,412 chip clocks compared; 1911 s; with the tests of the engine 134 of 134
+
+######## 2. lockhost.py: the 57 engine tests on the final RTL
+uart           PASS  (36 words, 164,298 clocks equal, 43 s)
+spi            PASS  (40 words, 95,318 clocks equal, 27 s)
+i2c            PASS  (38 words, 197,694 clocks equal, 41 s)
+ws2812         PASS  (6 words, 60,143 clocks equal, 8 s)
+onewire        PASS  (4 words, 326,938 clocks equal, 42 s)
+can            PASS  (212 words, 3,135,420 clocks equal, 462 s)
+jtag           PASS  (14 words, 97,577 clocks equal, 17 s)
+swd            PASS  (33 words, 94,135 clocks equal, 17 s)
+ps2            PASS  (5 words, 500,990 clocks equal, 89 s)
+nec            PASS  (2 words, 657,671 clocks equal, 119 s)
+pps            PASS  (19 words, 85,476 clocks equal, 16 s)
+i3c            PASS  (20 words, 68,686 clocks equal, 13 s)
+m1553          PASS  (14 words, 134,080 clocks equal, 26 s)
+sd             FAIL  AssertionError: ([255, 4294967295, 255], [72, 0, 1, 135, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255])  (27 words, 78,668 clocks equal, 16 s)
+eth10          PASS  (382 words, 290,114 clocks equal, 59 s)
+gateway        PASS  (20 words, 102,652 clocks equal, 20 s)
+flags          PASS  (0 words, 38,211 clocks equal, 7 s)
+tables         PASS  (61 words, 67,848 clocks equal, 13 s)
+codecs         N/A   uses the host pins  (10 words, 25,743 clocks equal, 5 s)
+usb_ls         PASS  (1 words, 75,408 clocks equal, 16 s)
+timestamps     PASS  (18 words, 69,850 clocks equal, 15 s)
+blind          PASS  (8 words, 280,217 clocks equal, 57 s)
+spdif_rx       PASS  (27 words, 99,171 clocks equal, 21 s)
+canfd_rx       PASS  (15 words, 94,464 clocks equal, 20 s)
+rmii_rx        PASS  (228 words, 108,075 clocks equal, 24 s)
+sd4            PASS  (8 words, 22,105 clocks equal, 5 s)
+i2c_hs         PASS  (12 words, 56,876 clocks equal, 14 s)
+quadrature     FAIL  AssertionError: ([], 82)  (1 words, 30,609 clocks equal, 7 s)
+tdm            PASS  (8 words, 22,703 clocks equal, 6 s)
+biss           PASS  (8 words, 101,888 clocks equal, 24 s)
+e1             PASS  (223 words, 320,684 clocks equal, 77 s)
+dvp            FAIL  AssertionError: ['0x163d66c9', '0xb1944b85', '0xd8cae199']  (5 words, 20,144 clocks equal, 5 s)
+hub75          PASS  (62 words, 30,931 clocks equal, 8 s)
+vga            PASS  (94 words, 84,829 clocks equal, 21 s)
+logic_analyser PASS  (64 words, 49,002 clocks equal, 13 s)
+pattern_gen    PASS  (0 words, 57,672 clocks equal, 14 s)
+usb_ls_rx      PASS  (8 words, 153,432 clocks equal, 39 s)
+irig           PASS  (30 words, 831,024 clocks equal, 290 s)
+sent           PASS  (18 words, 753,642 clocks equal, 211 s)
+cec            PASS  (7 words, 209,971 clocks equal, 60 s)
+hd44780        PASS  (7 words, 44,775 clocks equal, 13 s)
+i8080          PASS  (98 words, 36,338 clocks equal, 10 s)
+ieee1284       PASS  (4 words, 26,181 clocks equal, 7 s)
+arinc429       PASS  (24 words, 787,632 clocks equal, 230 s)
+wiegand        PASS  (3 words, 183,867 clocks equal, 54 s)
+stepper        PASS  (38 words, 47,279 clocks equal, 15 s)
+servo          PASS  (1 words, 53,332 clocks equal, 16 s)
+dshot          PASS  (2 words, 28,204 clocks equal, 8 s)
+dht22          PASS  (2 words, 85,026 clocks equal, 25 s)
+dali           PASS  (4 words, 63,953 clocks equal, 19 s)
+joybus         PASS  (0 words, 38,563 clocks equal, 11 s)
+pdm            PASS  (8 words, 20,749 clocks equal, 6 s)
+dcc            PASS  (2 words, 167,957 clocks equal, 48 s)
+mii            PASS  (36 words, 58,579 clocks equal, 17 s)
+emmc8          PASS  (32 words, 26,290 clocks equal, 8 s)
+endat          PASS  (3 words, 75,684 clocks equal, 23 s)
+canfd          PASS  (158 words, 403,381 clocks equal, 131 s)
+53 of 57 pass; 11,842,149 chip clocks compared
+
+######## 3. all other checks
+== A engine programs with RTL
+17:21
+== regress
+FAILURES: 0 124 s
+FAILURES: 0 114 s
+== risk
+FAILURES: 0
+FAILURES: 0
+== families
+FAILURES: 1
+emmc8           FAIL AssertionError:   0.1 s
+FAILURES: 1
+== lock random plain + gated
+17:30
+tail: option used in invalid context -- 2
+== multi
+17:40
+the_three_required   PASS  UART both ways, I2C controller, SPI controller, WS2812 LEDs  (46 host words, 108,759 clocks equal, 15 s)
+target_roles         PASS  UART both ways, I2C target, SPI target, exact pulse  (28 host words, 110,535 clocks equal, 13 s)
+debug_probe          PASS  UART both ways, JTAG probe, SWD probe, CAN sender  (36 host words, 122,270 clocks equal, 15 s)
+two_long_programs    PASS  CAN receiver, JTAG device  (3 host words, 81,883 clocks equal, 10 s)
+stretch_goals        PASS  10BASE-T frame, USB low speed, UART both ways  (23 host words, 150,066 clocks equal, 17 s)
+failures: 0
+== cocotb
+17:42
+** test.two_long_programs             PASS     1263373.00          27.55      45858.59  **
+** test.ethernet_usb_uart_at_once     PASS     2410448.00          63.42      38009.83  **
+** TESTS=16 PASS=16 FAIL=0 SKIP=0              8107724.01         181.69      44623.50  **
+** test.two_long_programs             PASS     1263373.00          40.05      31543.27  **
+** test.ethernet_usb_uart_at_once     PASS     2410448.00         105.79      22785.46  **
+** TESTS=16 PASS=16 FAIL=0 SKIP=0              8107724.01         259.33      31264.55  **
+== host all
+17:49
+SCK 15.0 MHz, pauses up to 0 us: b'Hello, PTV-32!' {'rx': 0, 'tx': 0, 'irq': 0, 'halted': 0, 'cause': 0} dropped 0 clash 0 in 464 us
+SCK 13.7 MHz, pauses up to 0 us: b'Hello, PTV-32!' {'rx': 0, 'tx': 0, 'irq': 0, 'halted': 0, 'cause': 0} dropped 0 clash 0 in 464 us
+SCK 10.0 MHz, pauses up to 0 us: b'Hello, PTV-32!' {'rx': 0, 'tx': 0, 'irq': 0, 'halted': 0, 'cause': 0} dropped 0 clash 0 in 512 us
+SCK 7.5 MHz, pauses up to 0 us: b'Hello, PTV-32!' {'rx': 0, 'tx': 0, 'irq': 0, 'halted': 0, 'cause': 0} dropped 0 clash 0 in 645 us
+SCK 15.0 MHz, pauses up to 5 us: b'Hello, PTV-32!' {'rx': 0, 'tx': 0, 'irq': 0, 'halted': 0, 'cause': 0} dropped 0 clash 0 in 496 us
+== host functions
+identify_and_reset_state         PASS  all pads released, ID 0x3213
+dump_memory_by_neighbour         PASS  64 words read back in 407 us, loading included
+dump_registers                   PASS  
+pause_and_step                   PASS  8 single steps, pc read after each
+start_on_the_same_clock          PASS  four pads rise on one clock
+illegal_word_interrupts          PASS  line stays high until the engine is stopped
+interrupt_causes                 PASS  a header alone does not clear them, STATUS does
+long_program_and_clash           PASS  104 words run at full speed over two memories
+reload_one_while_others_run      PASS  207 periods of engine 0 without a slip meanwhile
+flags_and_time_base              PASS  host releases a waiting engine; time base read by three instructions
+dropped_word                     PASS  
+reset_releases_pads              PASS  
+spike_filter                     PASS  1-3 clock spikes gone, 4 clocks pass
+failures: 0
+== protocols, whole chip, 15 MHz link
+uart           X PASS  (36 words, 6 s)
+spi            X PASS  (40 words, 4 s)
+i2c            A PASS  (38 words, 7 s)
+ws2812         A PASS  (6 words, 2 s)
+onewire        A PASS  (4 words, 10 s)
+can            A PASS  (212 words, 109 s)
+jtag           A PASS  (14 words, 4 s)
+swd            A PASS  (33 words, 4 s)
+ps2            A PASS  (5 words, 18 s)
+nec            A PASS  (2 words, 23 s)
+pps            A PASS  (19 words, 3 s)
+i3c            A PASS  (20 words, 3 s)
+m1553          A PASS  (14 words, 5 s)
+sd             A FAIL  AssertionError: ([255, 4294967295, 255], [72, 0, 1, 135, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255])  (27 words, 3 s)
+eth10          A PASS  (382 words, 11 s)
+gateway        A PASS  (20 words, 4 s)
+flags          A PASS  (0 words, 2 s)
+tables         A PASS  (61 words, 3 s)
+codecs         A N/A   uses the host pins  (10 words, 1 s)
+usb_ls         A PASS  (1 words, 3 s)
+timestamps     A PASS  (18 words, 3 s)
+blind          A PASS  (8 words, 11 s)
+spdif_rx       A PASS  (27 words, 4 s)
+canfd_rx       A PASS  (15 words, 4 s)
+rmii_rx        A PASS  (228 words, 5 s)
+sd4            A PASS  (8 words, 1 s)
+i2c_hs         A PASS  (12 words, 3 s)
+quadrature     A FAIL  AssertionError: ([], 82)  (1 words, 1 s)
+tdm            X PASS  (8 words, 1 s)
+biss           A PASS  (8 words, 5 s)
+e1             A PASS  (223 words, 15 s)
+dvp            A FAIL  AssertionError: ['0x163d66c9', '0xb1944b85', '0xd8cae199']  (5 words, 1 s)
+hub75          A PASS  (62 words, 2 s)
+vga            W PASS  (94 words, 4 s)
+logic_analyser A PASS  (64 words, 2 s)
+pattern_gen    A PASS  (0 words, 3 s)
+usb_ls_rx      A PASS  (8 words, 8 s)
+irig           A PASS  (30 words, 38 s)
+sent           A PASS  (18 words, 35 s)
+cec            A PASS  (7 words, 10 s)
+hd44780        A PASS  (7 words, 2 s)
+i8080          A PASS  (98 words, 2 s)
+ieee1284       A PASS  (4 words, 2 s)
+arinc429       A PASS  (24 words, 38 s)
+wiegand        A PASS  (3 words, 9 s)
+stepper        A PASS  (38 words, 2 s)
+servo          A PASS  (1 words, 3 s)
+dshot          A PASS  (2 words, 2 s)
+dht22          A PASS  (2 words, 5 s)
+dali           A PASS  (4 words, 3 s)
+joybus         A PASS  (0 words, 2 s)
+pdm            A PASS  (8 words, 1 s)
+dcc            A PASS  (2 words, 8 s)
+mii            A PASS  (36 words, 4 s)
+emmc8          A PASS  (32 words, 2 s)
+endat          A PASS  (3 words, 5 s)
+canfd          A PASS  (158 words, 20 s)
+53 of 57
+== 12 MHz, host with pauses
+uart           X PASS  (36 words, 7 s)
+spi            X PASS  (40 words, 4 s)
+i2c            A PASS  (38 words, 7 s)
+ws2812         A PASS  (6 words, 2 s)
+jtag           A PASS  (14 words, 3 s)
+swd            A PASS  (33 words, 3 s)
+canfd          A PASS  (158 words, 14 s)
+usb_ls         A PASS  (1 words, 3 s)
+i3c            A PASS  (20 words, 2 s)
+9 of 9
+== host review
+corner cases: all as the map says
+== formal
+18:01
+hlink    proven  94 s /tmp/tmp7txyrxfp
+bus      proven  14 s /tmp/tmp9z6ow72i
+mempair  proven  3 s /tmp/tmpw96_rl8c
+stopped  proven  4 s /tmp/tmpkt2xt19f
+pads     proven  7 s /tmp/tmpr3rmo30q
+hlink    finds its bug
+bus      finds its bug
+mempair  finds its bug
+stopped  finds its bug
+pads     finds its bug
+== gate
+18:05
+ptv_pads: area 6227 um2, 273 cells, 72 flops
+ptv_mempair: area 4293 um2, 237 cells, 4 flops
+60000 clocks, 0 differences (unknown values count as differences)
+/home/claude/ptv/host/sim/gate_tb.v:20: $finish called at 960022000 (1ps)
+== mut host
+18:06
+Traceback (most recent call last):
+  File "/home/claude/ptv/host/sim/mutate.py", line 4, in <module>
+    HERE = os.path.dirname(os.path.abspath(__file__)); W, SEC = os.path.abspath(sys.argv[1]), sys.argv[2]
+                                                                                ~~~~~~~~^^^
+IndexError: list index out of range
+== mut chip
+18:06
+18 ptv_mempair.v  1'b1 ? h_data : wdata                                found   FAIL 5.1: clock 3072: memory 3 word 3: rtl 0xf758 sim 0x3403f758 
+19 ptv_mempair.v  1'b0                                                 found   FAIL 5.4: clock 4532: clash bit rtl 0 sim 1, halted since [4533, 4533, 4533, 4533] 
+20 ptv_bus.v      1'b0                                                 found   FAIL 5.6: engine 3 clock 16323: rx_level: rtl 0x0 iss 0x1, rx_data: rtl 0x58 iss 0xc000, rx_tag: rtl 0x0 iss 0x8  histor
+21 ptv_bus.v      h_word                                               found   FAIL 5.0: clock 3706: pads (uo, uio, oe) rtl ['0x20', '0x60', '0x60'] sim ['0xa0', '0x60', '0x60'] 
+22 project.v      .A_WEN(w[4]), .A_REN(!w[4])                          found   FAIL 5.5: clock 3072: memory 2 word 56: rtl 0xfcb sim 0x20020fcb 
+23 project.v      .A_ADDR({1'b0, a[16:12]}), .A_DIN(d[95:80])          found   FAIL 5.0: engine 2 clock 1028: x: rtl 0x9000b4ef iss 0x28ab4ef  history [(1021, 0, 0), (1022, 0, 0), (1023, 0, 0), (1024
+24 ptv_host.v     (irq & ~pend) | (pend                                MISSED
+24 of 25 found
+FINALDONE
+18:27
+
+######## 4. planted bugs, host block
+31 ptv_bus.v    full[k]                                                    found  clock 4218: (name, rtl, model) [('fifo0', (2, 0, 0), (2, 1, 1))] cmd 0
+32 ptv_bus.v    1'b0                                                       found  clock 11733: (name, rtl, model) [('miso', 0, 1)] cmd 0xc addr 0x2 bits
+33 ptv_bus.v    dst                                                        found  clock 2: (name, rtl, model) [('fifo3', (0, 0, 0), (0, 1, 1))] cmd 0x0 
+34 ptv_bus.v    src                                                        found  clock 1480: (name, rtl, model) [('miso', 0, 1)] cmd 0xd addr 0xd2 bits
+35 ptv_bus.v    h_push ? {3'd0, h_push} << h_eng : dst & {4{!full[0]}}     found  clock 2167: (name, rtl, model) [('fifo2', (0, 2, 16), (1, 2, 16)), ('t
+36 of 36 found
+DONE2
+
+######## 5a. random lock-step, plain RTL
+seed 901: 190 episodes, 2,195,469 chip clocks = 8,781,876 engine clocks, 0 differences
+   borrowing 198, clash bit 22, dropped bit 8, episode: bit order changed with words in the FIFO 1, episode: end 179, episode: memory of a running neighbour 9, episode: window base 1, halted engines at the end 42, host words 2,791, loads over the wires 38, pause or step 162, resets 40, restarts 127, writes to a running engine 26
+
+######## 5b. random lock-step, clock-gated RTL
+seed 902: 196 episodes, 2,101,578 chip clocks = 8,406,312 engine clocks, 0 differences
+   borrowing 208, clash bit 12, dropped bit 13, episode: end 184, episode: memory of a running neighbour 11, episode: window base 1, halted engines at the end 51, host words 2,945, loads over the wires 26, pause or step 145, resets 46, restarts 149, writes to a running engine 18
+
+######## 6. synthesis and placement study: nominal, then pessimistic wires and 5 % derate
+official synthesis: area 359713.872000 um2, 84 clock gates
+nom
+[ERROR STA-0340] cannot open './tzdata/Asia/Calcutta'.
+RESULT 16:29:36 placed
+RESULT 16:29:56 before repair 3.222
+RESULT 16:30:34 after repair, placed: setup 4.607 hold -0.344
+RESULT 16:31:45 hold repair: 
+RESULT 16:31:52 after hold repair: setup slow 4.566 hold fast 0.100 hold slow 0.541
+RESULT 16:31:52 placed area 458462.59199994034 cells 29293
+[ERROR STA-0511] report_checks command failed.
+[ERROR STA-0511] report_checks command failed.
+RESULT 16:32:09 with global routes, hold slow 0.568: setup 4.163 hold 0.059
+Metal2          327434        107443           32.81%             0 /  0 /  0
+Metal3          384800        150414           39.09%             0 /  0 /  0
+Metal4          290084         22451            7.74%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total          1002318        280308           27.97%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 2341949 um
+[INFO GRT-0014] Routed nets: 29439
+RESULT 16:32:09 with global routes, hold slow 0.568: setup 4.163 hold 0.059
+pess
+[ERROR STA-0340] cannot open './tzdata/Asia/Calcutta'.
+RESULT 16:34:35 placed
+RESULT 16:35:01 before repair 2.196
+RESULT 16:36:01 after repair, placed: setup 3.947 hold -0.366
+RESULT 16:36:26 hold repair: 
+RESULT 16:36:33 after hold repair: setup slow 3.916 hold fast 0.098 hold slow 0.553
+RESULT 16:36:33 placed area 463040.3231999389 cells 29581
+[ERROR STA-0511] report_checks command failed.
+[ERROR STA-0511] report_checks command failed.
+RESULT 16:36:50 with global routes, hold slow 0.547: setup 3.443 hold 0.064
+Metal2          327432        107742           32.91%             0 /  0 /  0
+Metal3          384800        150846           39.20%             0 /  0 /  0
+Metal4          290086         23222            8.01%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total          1002318        281810           28.12%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 2358316 um
+[INFO GRT-0014] Routed nets: 29727
+RESULT 16:36:50 with global routes, hold slow 0.547: setup 3.443 hold 0.064
+ALLDONE
+

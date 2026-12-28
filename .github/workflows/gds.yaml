@@ -2,6 +2,7 @@ name: gds
 
 on:
   push:
+    branches-ignore: [ptv32-v1-complete]   # the archive branch never starts a build
   workflow_dispatch:
 
 concurrency:                      # a build takes about 3 hours: a newer push replaces it

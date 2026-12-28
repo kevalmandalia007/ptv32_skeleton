@@ -1,0 +1,329 @@
+Generic programs of 28 Dec 2026 (D78): small programs that cover whole families by their parameters and by the words the host sends.
+Tokens @x are replaced by text before assembly (polarity of a line).
+=== seq
+; NO, NI: bits per clock out / in; M: pads that turn to outputs for wr.
+; Clocked half-duplex sequencer. OUT window = data, then up to 5 more lines (CS, latch, reset); SET window = data; side 0 = clock; IN pin0 = data in, pin1 = status.
+; Commands: address in [6:0], then lines: values [12:7], hold time [31:13]; wr / rd / xf: bits - 1 in [31:7] (rd, xf up to 32). D: half period = D + 1 ticks, X = D - 3 (xf needs D >= 3, 7.5 MHz).
+; A, B: clock during the first / second half of a written bit; R: active level when reading; E: idle level.
+idle: pull block
+ out pc, 7
+lines: out pins, 6
+ out timer, 19
+ wait timer
+ jmp idle
+hi: wait @H
+ jmp idle
+lo: wait @L
+ jmp idle
+wr: out x, 25
+ set pindirs, M
+wb: pull block ifempty
+ out pins, NO side A [D]
+ jmp x--, wb side B [D-1]
+ jmp idle side E
+rd: out x, 25
+ set pindirs, 0
+ mov isr, null
+rb: nop side R [D]
+ in pins, NI side 1-R [D-1]
+ jmp x--, rb
+ push block
+ jmp idle
+xf: out x, 25
+ mov isr, null
+xb: pull block ifempty
+ out pins, 1 side A [D]
+ nop side B [X]
+ in pins, 1
+ jmp x--, xb
+ push block side E
+ jmp idle
+=== spi_any
+; SPI controller, full duplex, all modes, 15 MHz with D = 1. Clock levels: A first half, B second half, E idle. Bits - 1 first, then data.
+; A bit is taken one clock after the end of its period, so pads and the other chip together may take up to 3 clocks (50 ns) less their setup.
+; The clock waits in its second half when the host is late with a word: neither side changes anything there.
+start: pull block side E
+ out x, 32
+ set pins, 0
+ pull block ifempty [2]
+ out pins, 1 side A [D]
+loop: jmp x--, cont side B [D-1]
+ nop
+ nop side E
+ in pins, 1
+ set pins, 1
+ jmp start
+cont: pull block ifempty
+ out pins, 1 side A
+ in pins, 1 [D-1]
+=== spi_tgt1
+; SPI target for modes 1 and 3 (the partner launches on the first edge and samples on the second); modes 0 and 2: spi_tgt. @F, @T: first and second clock edge.
+start: set x, 7
+ mov isr, null
+sel: wait !pin2
+bit: wait @F, evA -> desel side 1
+ out pins, 1
+ wait @T, evA -> desel
+ in pins, 1
+ jmp x--, bit
+ set x, 7
+desel: set pindirs, 0
+ jmp evA, d2 consume
+d2: set y, 7
+ jmp x==y, sel
+ out null, 32
+ jmp start
+=== qspi
+; Quad SPI: OUT and IN window = IO0-3, CS is the pad behind them. dirs: directions [11:7]. w1 on IO0, w4 / r4 on four lanes; w4 and r4 count nibbles, r4 in whole words (autopush 32).
+idle: pull block
+ out pc, 7
+lines: out pins, 5
+ out timer, 20
+ wait timer
+ jmp idle
+dirs: out pindirs, 5
+ jmp idle
+w1: out x, 25
+a: pull block ifempty
+ out pins, 1 side 0 [D]
+ jmp x--, a side 1 [D-1]
+ jmp idle side 0
+w4: out x, 25
+b: pull block ifempty
+ out pins, 4 side 0 [D]
+ jmp x--, b side 1 [D-1]
+ jmp idle side 0
+r4: out x, 25
+c: nop side 1 [D]
+ in pins, 4 side 0 [D-1]
+ jmp x--, c
+ jmp idle
+=== oscan
+; Two-wire JTAG (cJTAG OScan1, Spy-Bi-Wire): per TCK two slots from the host and one from the device. x + 1 = JTAG bits. Clock idles at P.
+ pull block
+ out x, 32
+l: pull block ifempty
+ out pins, 1 side P [D]
+ nop side 1-P [D]
+ out pins, 1 side P [D]
+ nop side 1-P [D]
+ set pindirs, 0 side P [D]
+ nop side 1-P [D-1]
+ in pins, 1
+ set pindirs, 1 side P
+ jmp x--, l
+ push block
+=== atx
+; Async sender, 16 ticks per bit. Word: bits - 1 in [4:0], then the raw line levels, start and stop bits included: any format, break or polarity.
+; side 0 = driver enable, on while words follow each other.
+top: pull block
+ out x, 5 side 1
+b: out pins, 1 side 1 [7]
+ jmp x--, b side 1 [7]
+ jmp txne, top side 1
+ nop side 0
+ jmp top
+=== arx
+; Async receiver, 16 ticks per bit, NB = data + parity + first stop bit. A silence of GAP ticks gives the word 0xFFFFFFFF (frame end), a break gives zeros.
+idle: wait @S, timeout -> gap [7]
+s: set x, NB-1 [1]
+b: nop [13]
+ in pins, 1
+ jmp x--, b
+ push noblock
+ set timer, GAP
+ wait @I
+ jmp idle
+gap: mov isr, ~null
+ push noblock
+ wait @S [6]
+ jmp s
+=== sirtx
+; Pulse-coded async (IrDA SIR, KNX): a 0 is a pulse of P ticks, a 1 is nothing. Same words as atx.
+top: pull block
+ out x, 5
+b: out y, 1
+ jmp y, one
+ set pins, V [P-1]
+ set pins, 1-V [11-P]
+ jmp nx
+one: nop [11]
+ jmp nx
+nx: jmp x--, b
+=== sirrx
+ set y, 1
+idle: wait evA consume [7]
+ set x, NB-1 [2]
+b: nop [12]
+ jmp evA, z consume
+ in y, 1
+ jmp x--, b
+ jmp dn
+z: in null, 1
+ jmp x--, b
+dn: push noblock
+ jmp idle
+=== pulse_tx
+; Plays any timed level sequence. FIFO: 16 bits per step, level(s) in [1:0], time in ticks - 6 in [15:2].
+l: pull block ifempty
+ out y, 2
+ wait timer
+ mov pins, y
+ out timer, 14
+=== edge_rx
+; Logs every edge of pin0: time in clocks x 2 + new level.
+l: wait evA consume
+ cfg x, TB_LO
+ alu x, x << 1
+ jmp !pin0, e
+ alu x, x | 1
+e: mov isr, x
+ push noblock
+=== ir_tx
+; Infrared: carrier cycles - 1 in [15:0], pause in ticks in [31:16]. Three ticks per carrier cycle.
+ pull block
+ out x, 16
+c: nop side 1
+ nop side 0
+ jmp x--, c
+ out timer, 16
+ wait timer
+=== ow
+; 1-Wire at any speed, all times are parameters in ticks (overdrive: 0.25 us ticks). Same commands as onewire.
+idle: pull block
+ out pc, 7
+reset: set pins, 0
+ set timer, RL
+ wait timer
+ set pins, 1
+ set timer, PS
+ wait timer
+ in pins, 1
+ set timer, RR
+ wait timer
+ push block
+ jmp idle
+wbyte: set x, 7
+wb: set timer, W0
+ set pins, 0 [W1]
+ out pins, 1
+ wait timer
+ set pins, 1 [REC]
+ jmp x--, wb
+ jmp idle
+rbyte: set x, 7
+rb: set timer, W0+REC
+ set pins, 0 [W1]
+ set pins, 1 [RS]
+ in pins, 1
+ wait timer
+ jmp x--, rb
+ push block
+ jmp idle
+=== raw_tx
+; Any bit stream, one bit per tick.
+ out pins, 1
+=== toggle
+ set pins, 1
+ set pins, 0
+=== count
+; Time stamp after every N rising edges of pin0 (event A): frequency and phase of up to 20 MHz.
+r: set x, N-1
+l: wait evA consume
+ jmp x--, l
+ cfg x, TB_LO
+ mov isr, x
+ push noblock
+=== i2s
+; I2S controller, 32 bits per channel. side 0 = BCLK, side 1 = WS, which moves one bit early.
+ set x, 30
+a: out pins, 1 side 0 [D]
+ jmp x--, a side 1 [D]
+ out pins, 1 side 2 [D]
+ set x, 30 side 3 [D]
+b: out pins, 1 side 2 [D]
+ jmp x--, b side 3 [D]
+ out pins, 1 side 0 [D]
+ set x, 30 side 1 [D]
+=== bmc_rx
+; Biphase mark (USB PD): an edge at every bit start, one more in the middle of a 1. Q = 3/4 bit in clocks. Words of 32 bits, the rest after a silence, then the count.
+idle: mov isr, null
+ set z, 0
+ set y, 1
+ wait evA consume
+ jmp f
+n: set timer, 2*Q
+ wait evA, timeout -> end consume
+f: set timer, Q-3
+ alu z, z + 1
+ wait timer
+ jmp evA, o consume
+ in null, 1
+ jmp k
+o: in y, 1
+k: push block iffull
+ jmp n
+end: push block
+ mov isr, z
+ push block
+ jmp idle
+=== i2c_multi
+; I2C controller with arbitration (IPMB): waits for a free bus, sends START and bytes, reads every 1 back. Lost: releases both lines, interrupt 3, the next word starts again.
+idle: pull block
+ set timer, FREE
+fr: jmp !pin0, rs
+ jmp !pin1, rs
+ jmp !timer, fr
+ set pins, 0 [QL]
+ nop side 0 [QL]
+ jmp byte
+rs: set timer, FREE
+ jmp fr
+byte: set x, 7                       ; 9 bits per byte: data as sent, then 1 = another byte follows (autopull at 27)
+bit: out y, 1
+ mov pins, y [QL]
+ nop side 1
+ wait pin1 [QH-1]
+ jmp !y, z
+ jmp !pin0, lost
+z: jmp x--, bit side 0 [QL]
+ set pins, 1 [QL]
+ nop side 1
+ wait pin1 [QH]
+ in pins, 1 side 0 [QL]
+ out y, 1
+ jmp y, byte
+ push block
+ set pins, 0 [QL]
+ nop side 1 [QH]
+ set pins, 1 [QL]
+ jmp idle
+lost: flag irq 3
+ set pins, 1
+ mov isr, ~null
+ push block
+ jmp idle
+=== ckio
+; Bits in and out on the partner's clock (pin1), full duplex: T1, HDLC and every other line with a clock of its own.
+ wait rise1
+ in pins, 1
+ out pins, 1
+=== man_rx
+; Manchester receiver: an edge in the middle of every bit, Q = 3/4 bit in clocks. A bit reads as the level after its edge. End of frame as in bmc_rx.
+idle: mov isr, null
+ set z, 0
+ wait evA consume
+ jmp f
+n: set timer, 2*Q
+ wait evA, timeout -> end consume
+f: set timer, Q-3
+ in pins, 1
+ alu z, z + 1
+ push block iffull
+ wait timer
+ jmp evA, n consume
+ jmp n
+end: push block
+ mov isr, z
+ push block
+ jmp idle

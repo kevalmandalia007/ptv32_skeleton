@@ -1,0 +1,1353 @@
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40321_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23637/X (sg13cmos5l_buf_4)
+   0.00    0.87 ^ _40321_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.87   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40321_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.87   data arrival time
+---------------------------------------------------------
+           0.17   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40339_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.00    0.87 ^ _40339_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.87   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40339_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.87   data arrival time
+---------------------------------------------------------
+           0.17   slack (MET)
+
+
+Startpoint: _40300_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37937_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.43    0.43   clock network delay (propagated)
+   0.00    0.43 ^ _40300_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.54 ^ _40300_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.78 ^ hold25261/X (sg13cmos5l_dlygate4sd3_1)
+   0.08    0.86 ^ fanout22764/X (sg13cmos5l_buf_4)
+   0.08    0.94 ^ fanout22713/X (sg13cmos5l_buf_2)
+   0.00    0.94 ^ _37937_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.94   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.58    0.58   clock network delay (propagated)
+   0.25    0.83   clock uncertainty
+  -0.01    0.82   clock reconvergence pessimism
+           0.82 ^ _37937_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.75   library removal time
+           0.75   data required time
+---------------------------------------------------------
+           0.75   data required time
+          -0.94   data arrival time
+---------------------------------------------------------
+           0.20   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40270_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.09    0.88 ^ fanout23621/X (sg13cmos5l_buf_4)
+   0.00    0.88 ^ _40270_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.88   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.51    0.51   clock network delay (propagated)
+   0.25    0.76   clock uncertainty
+  -0.01    0.75   clock reconvergence pessimism
+           0.75 ^ _40270_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.68   library removal time
+           0.68   data required time
+---------------------------------------------------------
+           0.68   data required time
+          -0.88   data arrival time
+---------------------------------------------------------
+           0.20   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40355_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.03    0.69 ^ _40355_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.69   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.31    0.31   clock network delay (propagated)
+   0.25    0.56   clock uncertainty
+  -0.01    0.54   clock reconvergence pessimism
+           0.54 ^ _40355_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.08    0.46   library removal time
+           0.46   data required time
+---------------------------------------------------------
+           0.46   data required time
+          -0.69   data arrival time
+---------------------------------------------------------
+           0.23   slack (MET)
+
+
+Startpoint: _40300_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37879_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.43    0.43   clock network delay (propagated)
+   0.00    0.43 ^ _40300_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.54 ^ _40300_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.78 ^ hold25261/X (sg13cmos5l_dlygate4sd3_1)
+   0.08    0.86 ^ fanout22764/X (sg13cmos5l_buf_4)
+   0.09    0.95 ^ fanout22763/X (sg13cmos5l_buf_2)
+   0.00    0.95 ^ _37879_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.01    0.79   clock reconvergence pessimism
+           0.79 ^ _37879_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.72   library removal time
+           0.72   data required time
+---------------------------------------------------------
+           0.72   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.23   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40313_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23637/X (sg13cmos5l_buf_4)
+   0.08    0.95 ^ fanout23636/X (sg13cmos5l_buf_4)
+   0.00    0.95 ^ _40313_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40313_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40314_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23637/X (sg13cmos5l_buf_4)
+   0.08    0.95 ^ fanout23636/X (sg13cmos5l_buf_4)
+   0.00    0.95 ^ _40314_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40314_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40309_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23637/X (sg13cmos5l_buf_4)
+   0.08    0.95 ^ fanout23636/X (sg13cmos5l_buf_4)
+   0.00    0.95 ^ _40309_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40309_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40466_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.03    0.68 ^ _40466_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.68   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.27    0.27   clock network delay (propagated)
+   0.25    0.52   clock uncertainty
+  -0.01    0.51   clock reconvergence pessimism
+           0.51 ^ _40466_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.08    0.43   library removal time
+           0.43   data required time
+---------------------------------------------------------
+           0.43   data required time
+          -0.68   data arrival time
+---------------------------------------------------------
+           0.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40310_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23637/X (sg13cmos5l_buf_4)
+   0.08    0.95 ^ fanout23636/X (sg13cmos5l_buf_4)
+   0.00    0.95 ^ _40310_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40310_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.25   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40311_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23637/X (sg13cmos5l_buf_4)
+   0.08    0.95 ^ fanout23636/X (sg13cmos5l_buf_4)
+   0.00    0.95 ^ _40311_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40311_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.25   slack (MET)
+
+
+Startpoint: _40298_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39440_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.43    0.43   clock network delay (propagated)
+   0.00    0.43 ^ _40298_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.54 ^ _40298_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.78 ^ hold25897/X (sg13cmos5l_dlygate4sd3_1)
+   0.08    0.86 ^ fanout23017/X (sg13cmos5l_buf_4)
+   0.08    0.94 ^ fanout22951/X (sg13cmos5l_buf_2)
+   0.00    0.94 ^ _39440_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.94   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.52    0.52   clock network delay (propagated)
+   0.25    0.77   clock uncertainty
+  -0.01    0.76   clock reconvergence pessimism
+           0.76 ^ _39440_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.68   library removal time
+           0.68   data required time
+---------------------------------------------------------
+           0.68   data required time
+          -0.94   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40332_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.09    0.96 ^ fanout23641/X (sg13cmos5l_buf_4)
+   0.00    0.96 ^ _40332_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.96   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40332_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.96   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40335_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.09    0.96 ^ fanout23641/X (sg13cmos5l_buf_4)
+   0.00    0.96 ^ _40335_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.96   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40335_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.96   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40336_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.09    0.96 ^ fanout23641/X (sg13cmos5l_buf_4)
+   0.00    0.96 ^ _40336_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.96   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40336_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.96   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40338_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.09    0.96 ^ fanout23641/X (sg13cmos5l_buf_4)
+   0.00    0.96 ^ _40338_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.96   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40338_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.96   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40330_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.09    0.96 ^ fanout23641/X (sg13cmos5l_buf_4)
+   0.00    0.96 ^ _40330_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.96   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40330_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.96   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40454_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40340_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40454_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.35 ^ _40454_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.59 ^ hold24857/X (sg13cmos5l_dlygate4sd3_1)
+   0.07    0.66 ^ fanout23648/X (sg13cmos5l_buf_8)
+   0.13    0.79 ^ fanout23645/X (sg13cmos5l_buf_4)
+   0.08    0.87 ^ fanout23644/X (sg13cmos5l_buf_2)
+   0.08    0.96 ^ fanout23640/X (sg13cmos5l_buf_2)
+   0.00    0.96 ^ _40340_/RESET_B (sg13cmos5l_dfrbpq_2)
+           0.96   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.77   clock reconvergence pessimism
+           0.77 ^ _40340_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.07    0.70   library removal time
+           0.70   data required time
+---------------------------------------------------------
+           0.70   data required time
+          -0.96   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _40298_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39311_ (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.43    0.43   clock network delay (propagated)
+   0.00    0.43 ^ _40298_/CLK (sg13cmos5l_dfrbpq_1)
+   0.10    0.54 ^ _40298_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.78 ^ hold25897/X (sg13cmos5l_dlygate4sd3_1)
+   0.08    0.86 ^ fanout23017/X (sg13cmos5l_buf_4)
+   0.09    0.95 ^ fanout22941/X (sg13cmos5l_buf_2)
+   0.00    0.95 ^ _39311_/RESET_B (sg13cmos5l_dfrbpq_1)
+           0.95   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.52    0.52   clock network delay (propagated)
+   0.25    0.77   clock uncertainty
+  -0.01    0.76   clock reconvergence pessimism
+           0.76 ^ _39311_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.07    0.69   library removal time
+           0.69   data required time
+---------------------------------------------------------
+           0.69   data required time
+          -0.95   data arrival time
+---------------------------------------------------------
+           0.26   slack (MET)
+
+
+Startpoint: _39429_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39428_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.44    0.44   clock network delay (propagated)
+   0.00    0.44 ^ _39429_/CLK (sg13cmos5l_dfrbpq_1)
+   0.13    0.57 v _39429_/Q (sg13cmos5l_dfrbpq_1)
+   0.06    0.63 v _33140_/Y (sg13cmos5l_xnor2_1)
+   0.04    0.67 ^ _33141_/Y (sg13cmos5l_xnor2_1)
+   0.04    0.71 v _33142_/Y (sg13cmos5l_a21oi_1)
+   0.04    0.75 ^ _33143_/Y (sg13cmos5l_a22oi_1)
+   0.02    0.77 v _33144_/Y (sg13cmos5l_inv_1)
+   0.00    0.77 v _39428_/D (sg13cmos5l_dfrbpq_1)
+           0.77   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.51    0.51   clock network delay (propagated)
+   0.25    0.76   clock uncertainty
+  -0.07    0.69   clock reconvergence pessimism
+           0.69 ^ _39428_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.02    0.67   library hold time
+           0.67   data required time
+---------------------------------------------------------
+           0.67   data required time
+          -0.77   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39025_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: sram_e1_lo (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.48    0.48   clock network delay (propagated)
+   0.00    0.48 ^ _39025_/CLK (sg13cmos5l_dfrbpq_1)
+   0.13    0.61 ^ _39025_/Q (sg13cmos5l_dfrbpq_1)
+   0.04    0.64 v _33551_/Y (sg13cmos5l_nand2_1)
+   0.07    0.71 ^ _33555_/Y (sg13cmos5l_nand4_1)
+   0.04    0.75 v _23379_/Y (sg13cmos5l_nand2_1)
+   0.03    0.78 ^ _23383_/Y (sg13cmos5l_o21ai_1)
+   0.07    0.85 ^ wire21033/X (sg13cmos5l_buf_4)
+   0.00    0.86 ^ sram_e1_lo/A_DIN[12] (RM_IHPSG13_1P_64x16_c2)
+           0.86   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.28    0.28   clock network delay (propagated)
+   0.25    0.53   clock uncertainty
+  -0.04    0.49   clock reconvergence pessimism
+           0.49 ^ sram_e1_lo/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   0.26    0.76   library hold time
+           0.76   data required time
+---------------------------------------------------------
+           0.76   data required time
+          -0.86   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _37951_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38314_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.50    0.50   clock network delay (propagated)
+   0.00    0.50 ^ _37951_/CLK (sg13cmos5l_dfrbpq_1)
+   0.12    0.61 ^ _37951_/Q (sg13cmos5l_dfrbpq_1)
+   0.03    0.64 v _31768_/Y (sg13cmos5l_nand2_1)
+   0.06    0.71 ^ _31772_/Y (sg13cmos5l_nand4_1)
+   0.11    0.82 ^ _31785_/X (sg13cmos5l_mux2_2)
+   0.00    0.82 ^ _38314_/D (sg13cmos5l_dfrbpq_1)
+           0.82   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.03    0.77   clock reconvergence pessimism
+           0.77 ^ _38314_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.72   library hold time
+           0.72   data required time
+---------------------------------------------------------
+           0.72   data required time
+          -0.82   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _40762_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40767_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.25    0.25   clock network delay (propagated)
+   0.00    0.25 ^ _40762_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.37 v _40762_/Q (sg13cmos5l_dfrbpq_1)
+   0.09    0.46 ^ _30970_/Y (sg13cmos5l_a22oi_1)
+   0.05    0.51 v _33593_/Y (sg13cmos5l_a21oi_1)
+   0.05    0.57 ^ _25396_/Y (sg13cmos5l_a22oi_1)
+   0.03    0.60 v _25397_/Y (sg13cmos5l_nand2_1)
+   0.00    0.60 v _40767_/D (sg13cmos5l_dfrbpq_1)
+           0.60   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.29    0.29   clock network delay (propagated)
+   0.25    0.54   clock uncertainty
+  -0.03    0.52   clock reconvergence pessimism
+           0.52 ^ _40767_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.02    0.50   library hold time
+           0.50   data required time
+---------------------------------------------------------
+           0.50   data required time
+          -0.60   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _37929_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: sram_e2_hi (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.50    0.50   clock network delay (propagated)
+   0.00    0.50 ^ _37929_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.61 ^ _37929_/Q (sg13cmos5l_dfrbpq_1)
+   0.03    0.64 v _31699_/Y (sg13cmos5l_nand2_1)
+   0.06    0.70 ^ _31704_/Y (sg13cmos5l_nand4_1)
+   0.08    0.78 ^ _22832_/X (sg13cmos5l_mux2_1)
+   0.04    0.81 v _23235_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.84 ^ _23237_/Y (sg13cmos5l_o21ai_1)
+   0.06    0.90 ^ wire20917/X (sg13cmos5l_buf_2)
+   0.00    0.90 ^ sram_e2_hi/A_DIN[2] (RM_IHPSG13_1P_64x16_c2)
+           0.90   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.31    0.31   clock network delay (propagated)
+   0.25    0.56   clock uncertainty
+  -0.03    0.53   clock reconvergence pessimism
+           0.53 ^ sram_e2_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   0.26    0.80   library hold time
+           0.80   data required time
+---------------------------------------------------------
+           0.80   data required time
+          -0.90   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _38900_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38392_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.45    0.45   clock network delay (propagated)
+   0.00    0.45 ^ _38900_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.55 ^ _38900_/Q (sg13cmos5l_dfrbpq_1)
+   0.05    0.61 v _22734_/Y (sg13cmos5l_a22oi_1)
+   0.07    0.68 ^ _22735_/Y (sg13cmos5l_a21oi_2)
+   0.03    0.71 v _22736_/Y (sg13cmos5l_a221oi_1)
+   0.03    0.74 ^ _22738_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.76 v _22739_/Y (sg13cmos5l_a21oi_1)
+   0.02    0.79 ^ _22740_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.81 v _22741_/Y (sg13cmos5l_a21oi_1)
+   0.04    0.85 ^ _22742_/Y (sg13cmos5l_o21ai_1)
+   0.00    0.85 ^ _38392_/D (sg13cmos5l_dfrbpq_2)
+           0.85   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.56    0.56   clock network delay (propagated)
+   0.25    0.81   clock uncertainty
+  -0.01    0.80   clock reconvergence pessimism
+           0.80 ^ _38392_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.05    0.75   library hold time
+           0.75   data required time
+---------------------------------------------------------
+           0.75   data required time
+          -0.85   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _40538_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _40538_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.27    0.27   clock network delay (propagated)
+   0.00    0.27 ^ _40538_/CLK (sg13cmos5l_dfrbpq_1)
+   0.13    0.40 v _40538_/Q (sg13cmos5l_dfrbpq_1)
+   0.03    0.43 ^ _27356_/Y (sg13cmos5l_nand2_1)
+   0.04    0.47 v _27357_/Y (sg13cmos5l_o21ai_1)
+   0.06    0.53 v _27395_/X (sg13cmos5l_or2_1)
+   0.04    0.56 ^ _27396_/Y (sg13cmos5l_nand3_1)
+   0.03    0.60 v _27397_/Y (sg13cmos5l_o21ai_1)
+   0.00    0.60 v _40538_/D (sg13cmos5l_dfrbpq_1)
+           0.60   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.31    0.31   clock network delay (propagated)
+   0.25    0.56   clock uncertainty
+  -0.04    0.52   clock reconvergence pessimism
+           0.52 ^ _40538_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.02    0.50   library hold time
+           0.50   data required time
+---------------------------------------------------------
+           0.50   data required time
+          -0.60   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39721_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: sram_e0_lo (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.45    0.45   clock network delay (propagated)
+   0.00    0.45 ^ _39721_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.56 ^ _39721_/Q (sg13cmos5l_dfrbpq_1)
+   0.08    0.64 ^ _34204_/X (sg13cmos5l_mux2_2)
+   0.05    0.69 v _34209_/Y (sg13cmos5l_a21oi_1)
+   0.09    0.77 ^ _34210_/Y (sg13cmos5l_a21oi_2)
+   0.06    0.83 v _22927_/Y (sg13cmos5l_nand2_1)
+   0.04    0.87 ^ _22930_/Y (sg13cmos5l_nand2_2)
+   0.00    0.88 ^ sram_e0_lo/A_DIN[5] (RM_IHPSG13_1P_64x16_c2)
+           0.88   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.28    0.28   clock network delay (propagated)
+   0.25    0.53   clock uncertainty
+  -0.01    0.52   clock reconvergence pessimism
+           0.52 ^ sram_e0_lo/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   0.26    0.77   library hold time
+           0.77   data required time
+---------------------------------------------------------
+           0.77   data required time
+          -0.88   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39073_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39366_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.48    0.48   clock network delay (propagated)
+   0.00    0.48 ^ _39073_/CLK (sg13cmos5l_dfrbpq_1)
+   0.12    0.60 ^ _39073_/Q (sg13cmos5l_dfrbpq_1)
+   0.05    0.64 v _33117_/Y (sg13cmos5l_a22oi_1)
+   0.05    0.69 ^ _33118_/Y (sg13cmos5l_nand4_1)
+   0.07    0.76 ^ _33134_/Y (sg13cmos5l_nor2b_1)
+   0.07    0.83 v _33135_/Y (sg13cmos5l_a21oi_2)
+   0.00    0.83 v _39366_/D (sg13cmos5l_dfrbpq_1)
+           0.83   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.53    0.53   clock network delay (propagated)
+   0.25    0.78   clock uncertainty
+  -0.01    0.76   clock reconvergence pessimism
+           0.76 ^ _39366_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.03    0.73   library hold time
+           0.73   data required time
+---------------------------------------------------------
+           0.73   data required time
+          -0.83   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _38900_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38456_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.45    0.45   clock network delay (propagated)
+   0.00    0.45 ^ _38900_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.55 ^ _38900_/Q (sg13cmos5l_dfrbpq_1)
+   0.05    0.61 v _22734_/Y (sg13cmos5l_a22oi_1)
+   0.07    0.68 ^ _22735_/Y (sg13cmos5l_a21oi_2)
+   0.03    0.71 v _22736_/Y (sg13cmos5l_a221oi_1)
+   0.03    0.74 ^ _22738_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.76 v _22739_/Y (sg13cmos5l_a21oi_1)
+   0.02    0.79 ^ _22740_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.81 v _22741_/Y (sg13cmos5l_a21oi_1)
+   0.04    0.85 ^ _22742_/Y (sg13cmos5l_o21ai_1)
+   0.00    0.85 ^ _38456_/D (sg13cmos5l_dfrbpq_1)
+           0.85   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.56    0.56   clock network delay (propagated)
+   0.25    0.81   clock uncertainty
+  -0.01    0.80   clock reconvergence pessimism
+           0.80 ^ _38456_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.75   library hold time
+           0.75   data required time
+---------------------------------------------------------
+           0.75   data required time
+          -0.85   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _38492_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38923_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.47    0.47   clock network delay (propagated)
+   0.00    0.47 ^ _38492_/CLK (sg13cmos5l_dfrbpq_1)
+   0.12    0.59 ^ _38492_/Q (sg13cmos5l_dfrbpq_1)
+   0.03    0.63 v _32615_/Y (sg13cmos5l_a22oi_1)
+   0.04    0.67 ^ _32616_/Y (sg13cmos5l_nand3_1)
+   0.03    0.69 v _32617_/Y (sg13cmos5l_a21oi_2)
+   0.06    0.76 ^ _32633_/Y (sg13cmos5l_a21oi_1)
+   0.08    0.84 ^ fanout20682/X (sg13cmos5l_buf_4)
+   0.00    0.84 ^ _38923_/D (sg13cmos5l_dfrbpq_1)
+           0.84   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.25    0.82   clock uncertainty
+  -0.03    0.79   clock reconvergence pessimism
+           0.79 ^ _38923_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.84   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _38404_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38757_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.48    0.48   clock network delay (propagated)
+   0.00    0.48 ^ _38404_/CLK (sg13cmos5l_dfrbpq_1)
+   0.13    0.61 ^ _38404_/Q (sg13cmos5l_dfrbpq_1)
+   0.06    0.67 v _32219_/Y (sg13cmos5l_a22oi_1)
+   0.07    0.73 ^ _32220_/Y (sg13cmos5l_nand4_1)
+   0.07    0.80 ^ _32267_/X (sg13cmos5l_and2_1)
+   0.04    0.84 v _32268_/Y (sg13cmos5l_a21oi_2)
+   0.00    0.84 v _38757_/D (sg13cmos5l_dfrbpq_1)
+           0.84   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.03    0.77   clock reconvergence pessimism
+           0.77 ^ _38757_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.03    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.84   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _37766_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37878_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.26    0.26   clock network delay (propagated)
+   0.00    0.26 ^ _37766_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.36 ^ _37766_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.60 ^ hold24288/X (sg13cmos5l_dlygate4sd3_1)
+   0.08    0.68 ^ fanout23848/X (sg13cmos5l_buf_2)
+   0.04    0.72 v _19251_/Y (sg13cmos5l_nor2_1)
+   0.06    0.78 ^ _19286_/Y (sg13cmos5l_nand2_2)
+   0.07    0.85 v _21941_/Y (sg13cmos5l_o21ai_1)
+   0.00    0.85 v _37878_/D (sg13cmos5l_dfrbpq_1)
+           0.85   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.03    0.77   clock reconvergence pessimism
+           0.77 ^ _37878_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.03    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.85   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _37766_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _37814_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.26    0.26   clock network delay (propagated)
+   0.00    0.26 ^ _37766_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.36 ^ _37766_/Q (sg13cmos5l_dfrbpq_1)
+   0.24    0.60 ^ hold24288/X (sg13cmos5l_dlygate4sd3_1)
+   0.08    0.68 ^ fanout23848/X (sg13cmos5l_buf_2)
+   0.04    0.72 v _19251_/Y (sg13cmos5l_nor2_1)
+   0.06    0.78 ^ _19286_/Y (sg13cmos5l_nand2_2)
+   0.07    0.85 v _21941_/Y (sg13cmos5l_o21ai_1)
+   0.00    0.85 v _37814_/D (sg13cmos5l_dfrbpq_1)
+           0.85   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.03    0.77   clock reconvergence pessimism
+           0.77 ^ _37814_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.03    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.85   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39508_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39064_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.45    0.45   clock network delay (propagated)
+   0.00    0.45 ^ _39508_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.55 ^ _39508_/Q (sg13cmos5l_dfrbpq_1)
+   0.06    0.62 v _22682_/Y (sg13cmos5l_a22oi_1)
+   0.07    0.68 ^ _22683_/Y (sg13cmos5l_a21oi_2)
+   0.03    0.71 v _22684_/Y (sg13cmos5l_a221oi_1)
+   0.03    0.73 ^ _22685_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.75 v _22686_/Y (sg13cmos5l_a21oi_1)
+   0.02    0.78 ^ _22687_/Y (sg13cmos5l_o21ai_1)
+   0.02    0.79 v _22688_/Y (sg13cmos5l_a21oi_1)
+   0.05    0.84 ^ _22689_/Y (sg13cmos5l_o21ai_1)
+   0.00    0.84 ^ _39064_/D (sg13cmos5l_dfrbpq_1)
+           0.84   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.01    0.79   clock reconvergence pessimism
+           0.79 ^ _39064_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.84   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39087_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: sram_e1_lo (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.47    0.47   clock network delay (propagated)
+   0.00    0.47 ^ _39087_/CLK (sg13cmos5l_dfrbpq_1)
+   0.12    0.59 ^ _39087_/Q (sg13cmos5l_dfrbpq_1)
+   0.04    0.63 v _33350_/Y (sg13cmos5l_a22oi_1)
+   0.08    0.71 ^ _33352_/Y (sg13cmos5l_nand4_1)
+   0.05    0.76 v _20931_/Y (sg13cmos5l_nand2_1)
+   0.03    0.78 ^ _20934_/Y (sg13cmos5l_o21ai_1)
+   0.07    0.85 ^ wire21055/X (sg13cmos5l_buf_4)
+   0.00    0.86 ^ sram_e1_lo/A_DIN[10] (RM_IHPSG13_1P_64x16_c2)
+           0.86   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.28    0.28   clock network delay (propagated)
+   0.25    0.53   clock uncertainty
+  -0.04    0.49   clock reconvergence pessimism
+           0.49 ^ sram_e1_lo/A_CLK (RM_IHPSG13_1P_64x16_c2)
+   0.26    0.76   library hold time
+           0.76   data required time
+---------------------------------------------------------
+           0.76   data required time
+          -0.86   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39499_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39055_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.45    0.45   clock network delay (propagated)
+   0.00    0.45 ^ _39499_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.55 ^ _39499_/Q (sg13cmos5l_dfrbpq_1)
+   0.04    0.59 v _22234_/Y (sg13cmos5l_a22oi_1)
+   0.02    0.62 ^ _22235_/Y (sg13cmos5l_inv_1)
+   0.03    0.65 v _22237_/Y (sg13cmos5l_a221oi_1)
+   0.10    0.75 ^ _22239_/Y (sg13cmos5l_o21ai_1)
+   0.03    0.78 v _22240_/Y (sg13cmos5l_a21oi_1)
+   0.06    0.84 ^ _22243_/Y (sg13cmos5l_nand4_1)
+   0.00    0.84 ^ _39055_/D (sg13cmos5l_dfrbpq_1)
+           0.84   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.01    0.79   clock reconvergence pessimism
+           0.79 ^ _39055_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.84   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _37947_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _38318_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.50    0.50   clock network delay (propagated)
+   0.00    0.50 ^ _37947_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.61 ^ _37947_/Q (sg13cmos5l_dfrbpq_1)
+   0.03    0.64 v _31897_/Y (sg13cmos5l_nand2_1)
+   0.07    0.71 ^ _31900_/Y (sg13cmos5l_nand4_1)
+   0.11    0.82 ^ _31913_/X (sg13cmos5l_mux2_2)
+   0.00    0.82 ^ _38318_/D (sg13cmos5l_dfrbpq_1)
+           0.82   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.03    0.77   clock reconvergence pessimism
+           0.77 ^ _38318_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.72   library hold time
+           0.72   data required time
+---------------------------------------------------------
+           0.72   data required time
+          -0.82   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _39499_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39023_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.45    0.45   clock network delay (propagated)
+   0.00    0.45 ^ _39499_/CLK (sg13cmos5l_dfrbpq_1)
+   0.11    0.55 ^ _39499_/Q (sg13cmos5l_dfrbpq_1)
+   0.04    0.59 v _22234_/Y (sg13cmos5l_a22oi_1)
+   0.02    0.62 ^ _22235_/Y (sg13cmos5l_inv_1)
+   0.03    0.65 v _22237_/Y (sg13cmos5l_a221oi_1)
+   0.10    0.75 ^ _22239_/Y (sg13cmos5l_o21ai_1)
+   0.03    0.78 v _22240_/Y (sg13cmos5l_a21oi_1)
+   0.06    0.84 ^ _22243_/Y (sg13cmos5l_nand4_1)
+   0.00    0.84 ^ _39023_/D (sg13cmos5l_dfrbpq_1)
+           0.84   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.55    0.55   clock network delay (propagated)
+   0.25    0.80   clock uncertainty
+  -0.01    0.79   clock reconvergence pessimism
+           0.79 ^ _39023_/CLK (sg13cmos5l_dfrbpq_1)
+  -0.05    0.74   library hold time
+           0.74   data required time
+---------------------------------------------------------
+           0.74   data required time
+          -0.84   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+
+Startpoint: _40745_ (rising edge-triggered flip-flop clocked by clk)
+Endpoint: _39142_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+Corner: fast
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.24    0.24   clock network delay (propagated)
+   0.00    0.24 ^ _40745_/CLK (sg13cmos5l_dfrbpq_2)
+   0.12    0.35 ^ _40745_/Q (sg13cmos5l_dfrbpq_2)
+   0.03    0.39 v _35474_/Y (sg13cmos5l_nor2_2)
+   0.06    0.45 v fanout22084/X (sg13cmos5l_buf_2)
+   0.06    0.51 v fanout22083/X (sg13cmos5l_buf_2)
+   0.05    0.56 ^ _35529_/Y (sg13cmos5l_o21ai_1)
+   0.04    0.60 v _35530_/Y (sg13cmos5l_o21ai_1)
+   0.08    0.68 v _35546_/X (sg13cmos5l_mux2_1)
+   0.05    0.73 ^ _18367_/Y (sg13cmos5l_nand3_1)
+   0.05    0.78 v _18476_/Y (sg13cmos5l_nor3_2)
+   0.06    0.84 ^ _21142_/Y (sg13cmos5l_nor2_1)
+   0.03    0.88 v _22496_/Y (sg13cmos5l_nor3_1)
+   0.00    0.88 v _39142_/D (sg13cmos5l_dfrbpq_2)
+           0.88   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.57    0.57   clock network delay (propagated)
+   0.25    0.82   clock uncertainty
+  -0.03    0.79   clock reconvergence pessimism
+           0.79 ^ _39142_/CLK (sg13cmos5l_dfrbpq_2)
+  -0.02    0.77   library hold time
+           0.77   data required time
+---------------------------------------------------------
+           0.77   data required time
+          -0.88   data arrival time
+---------------------------------------------------------
+           0.10   slack (MET)
+
+

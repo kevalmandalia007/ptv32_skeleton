@@ -1,0 +1,48 @@
+158. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+    22959        - wires
+    30841        - wire bits
+     2539        - public wires
+     9532        - public wire bits
+        8        - ports
+       43        - port bits
+    29144 1.59E+05 cells
+      894        -   $_ANDNOT_
+     6678        -   $_AND_
+     5387        -   $_MUX_
+     5407        -   $_NAND_
+     1309        -   $_NOR_
+      954        -   $_NOT_
+      601        -   $_ORNOT_
+     2428        -   $_OR_
+      714        -   $_XNOR_
+      899        -   $_XOR_
+        8        -   RM_IHPSG13_1P_64x16_c2
+      180  1632.96   sg13cmos5l_a21oi_1
+     3105 1.52E+05   sg13cmos5l_dfrbpq_1
+      196 1.07E+03   sg13cmos5l_inv_1
+       84 2.29E+03   sg13cmos5l_lgcp_1
+      120  870.912   sg13cmos5l_nand2_1
+       60  435.456   sg13cmos5l_nor2_1
+      120  1088.64   sg13cmos5l_o21ai_1
+
+   Area for cell type $_ANDNOT_ is unknown!
+   Area for cell type $_AND_ is unknown!
+   Area for cell type $_MUX_ is unknown!
+   Area for cell type $_NAND_ is unknown!
+   Area for cell type $_NOR_ is unknown!
+   Area for cell type $_NOT_ is unknown!
+   Area for cell type $_ORNOT_ is unknown!
+   Area for cell type $_OR_ is unknown!
+   Area for cell type $_XNOR_ is unknown!
+   Area for cell type $_XOR_ is unknown!
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+   Chip area for module '\tt_um_kevalmandalia007_ptv32': 159491.203200
+     of which used for sequential elements: 152110.224000 (95.37%)
+

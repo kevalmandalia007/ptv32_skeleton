@@ -1,0 +1,321 @@
+Official Tiny Tapeout run 52336323412, branch ptv32-v1, commit 1653e60, 28 Dec 2026 16:25-19:51 UTC. Excerpts of the gds and gl_test job logs.
+
+## Graded report
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Congestion
+---------------------------------------------------------------------------------------
+Metal1               0             0            0.00%             0 /  0 /  0
+Metal2          251759        103203           40.99%             0 /  0 /  0
+Metal3          331038        160267           48.41%             0 /  0 /  0
+Metal4          232469          4993            2.15%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total           815266        268463           32.93%             0 /  0 /  0
+
+
+PTV-32 skeleton run: runs/wokwi
+  instances 92,909, core area 1,208,170 um^2, std-cell area 480,228 um^2, macros 121,924 um^2
+  setup slack 1.673 ns at 16.667 ns -> fmax ~ 66.7 MHz (worst corner)
+
+  logic utilisation (excl. macros)        44.210 %  PASS
+  setup WNS, worst corner                 1.673 ns  PASS
+  hold WNS, worst corner                  0.060 ns  PASS
+  routing DRC errors                             0  PASS
+  LVS errors                                     0  PASS
+  KLayout DRC errors                           n/a  CHECK (missing)
+  power-grid violations                        464  CHECK
+  max slew violations                           51  FAIL
+  max cap violations                             3  CHECK
+  antenna violating nets                         0  PASS
+
+SRAM power hookup:
+  ExtendPowerStripes log: runs/wokwi/22-project-extendpowerstripes/project-extendpowerstripes.log  (1 warning/error lines)
+    WARNING
+  irdrop.rpt: runs/wokwi/54-openroad-irdropreport/irdrop.rpt
+  no unconnected VPWR/VGND shapes reported
+    Worstcase voltage: 1.20e+00 V
+    Average voltage  : 1.20e+00 V
+    Average IR drop  : 1.27e-05 V
+    Worstcase IR drop: 3.40e-04 V
+    Worstcase voltage: 1.86e-04 V
+    Average voltage  : 1.25e-05 V
+    Average IR drop  : 1.25e-05 V
+    Worstcase IR drop: 1.86e-04 V
+
+Worst setup path: runs/wokwi/53-openroad-stapostpnr/nom_slow_1p08V_125C/max.rpt
+  Startpoint: sram_e2_hi (rising edge-triggered flip-flop clocked by clk)
+  Endpoint: _38058_ (rising edge-triggered flip-flop clocked by clk)
+  Path Group: clk
+  Path Type: max
+  
+  Fanout         Cap        Slew       Delay        Time   Description
+  ---------------------------------------------------------------------------------------------
+                                    0.000000    0.000000   clock clk (rise edge)
+                                    0.000000    0.000000   clock source latency
+       2    0.157493    0.258012    0.245837    0.245837 ^ clk (in)
+                                                           clk (net)
+                        0.308234    0.000000    0.245837 ^ clkbuf_0_clk/A (sg13cmos5l_buf_16)
+       4    0.138279    0.083038    0.251618    0.497455 ^ clkbuf_0_clk/X (sg13cmos5l_buf_16)
+                                                           clknet_0_clk (net)
+                        0.094944    0.025443    0.522898 ^ clkbuf_2_3_0_clk/A (sg13cmos5l_buf_8)
+       6    0.261721    0.217654    0.262514    0.785412 ^ clkbuf_2_3_0_clk/X (sg13cmos5l_buf_8)
+                                                           clknet_2_3_0_clk (net)
+                        0.241865    0.058456    0.843868 ^ clkbuf_leaf_11_clk/A (sg13cmos5l_buf_8)
+       4    0.099519    0.100946    0.254213    1.098082 ^ clkbuf_leaf_11_clk/X (sg13cmos5l_buf_8)
+                                                           clknet_leaf_11_clk (net)
+                        0.101079    0.003160    1.101242 ^ delaybuf_1_clk/A (sg13cmos5l_buf_4)
+       1    0.004592    0.037685    0.169735    1.270976 ^ delaybuf_1_clk/X (sg13cmos5l_buf_4)
+                                                           delaynet_1_clk (net)
+                        0.037686    0.000351    1.271327 ^ delaybuf_2_clk/A (sg13cmos5l_buf_4)
+       1    0.008375    0.041132    0.135301    1.406629 ^ delaybuf_2_clk/X (sg13cmos5l_buf_4)
+                                                           delaynet_2_clk (net)
+                        0.041136    0.000898    1.407527 ^ delaybuf_3_clk/A (sg13cmos5l_buf_4)
+       1    0.009241    0.042374    0.138625    1.546152 ^ delaybuf_3_clk/X (sg13cmos5l_buf_4)
+                                                           delaynet_3_clk (net)
+                        0.042377    0.000879    1.547031 ^ delaybuf_4_clk/A (sg13cmos5l_buf_4)
+       2    0.048985    0.098431    0.190824    1.737856 ^ delaybuf_4_clk/X (sg13cmos5l_buf_4)
+                                                           delaynet_4_clk (net)
+                        0.131458    0.002867    1.740723 ^ sram_e2_hi/A_CLK (RM_IHPSG13_1P_64x16_c2)
+       2    0.042716    0.165646    5.383080    7.123803 ^ sram_e2_hi/A_DOUT[0] (RM_IHPSG13_1P_64x16_c2)
+                                                           core.m[1].u.s_rdata[16] (net)
+                        0.124235    0.005602    7.129405 ^ _29054_/A_N (sg13cmos5l_nand2b_1)
+       2    0.006976    0.100136    0.164541    7.293946 ^ _29054_/Y (sg13cmos5l_nand2b_1)
+                                                           _16107_ (net)
+                        0.100137    0.000459    7.294405 ^ _29056_/B (sg13cmos5l_nand2b_1)
+       8    0.094857    0.889100    0.760807    8.055212 v _29056_/Y (sg13cmos5l_nand2b_1)
+                                                           _16109_ (net)
+                        0.889765    0.021513    8.076724 v _29057_/B (sg13cmos5l_nor2_1)
+       2    0.010945    0.300593    0.375830    8.452555 ^ _29057_/Y (sg13cmos5l_nor2_1)
+                                                           _16110_ (net)
+                        0.300593    0.000834    8.453388 ^ _31393_/A2 (sg13cmos5l_a22oi_1)
+       1    0.006691    0.158033    0.235411    8.688799 v _31393_/Y (sg13cmos5l_a22oi_1)
+                                                           _18066_ (net)
+                        0.158034    0.000443    8.689242 v _31394_/A (sg13cmos5l_nand4_1)
+       1    0.010353    0.119429    0.148863    8.838105 ^ _31394_/Y (sg13cmos5l_nand4_1)
+                                                           _18067_ (net)
+                        0.119434    0.000856    8.838962 ^ rebuffer9822/A (sg13cmos5l_buf_8)
+       3    0.080428    0.082820    0.182057    9.021019 ^ rebuffer9822/X (sg13cmos5l_buf_8)
+                                                           net9821 (net)
+                        0.096062    0.026123    9.047142 ^ place7776/A (sg13cmos5l_buf_2)
+       2    0.010525    0.052085    0.158182    9.205324 ^ place7776/X (sg13cmos5l_buf_2)
+                                                           net7776 (net)
+                        0.052098    0.000764    9.206088 ^ _31436_/A (sg13cmos5l_nor3_2)
+       2    0.013363    0.098796    0.082450    9.288537 v _31436_/Y (sg13cmos5l_nor3_2)
+                                                           _00899_ (net)
+                        0.098819    0.001473    9.290010 v place7631/A (sg13cmos5l_buf_8)
+       8    0.073162    0.069311    0.180497    9.470509 v place7631/X (sg13cmos5l_buf_8)
+                                                           net7631 (net)
+                        0.070903    0.008634    9.479142 v _31444_/C1 (sg13cmos5l_a221oi_1)
+       1    0.004358    0.191296    0.159871    9.639013 ^ _31444_/Y (sg13cmos5l_a221oi_1)
+                                                           _00906_ (net)
+                        0.191296    0.000331    9.639345 ^ _31445_/A (sg13cmos5l_nand3_1)
+       1    0.037211    0.529703    0.534787   10.174132 v _31445_/Y (sg13cmos5l_nand3_1)
+                                                           _00907_ (net)
+                        0.529746    0.004257   10.178390 v _31446_/B1 (sg13cmos5l_a21oi_2)
+       1    0.045303    0.419530    0.500439   10.678828 ^ _31446_/Y (sg13cmos5l_a21oi_2)
+                                                           _00908_ (net)
+                        0.419729    0.008554   10.687382 ^ _31447_/B1 (sg13cmos5l_a21oi_2)
+       2    0.007133    0.260273    0.135194   10.822576 v _31447_/Y (sg13cmos5l_a21oi_2)
+                                                           _00909_ (net)
+                        0.260273    0.000429   10.823005 v _31449_/B2 (sg13cmos5l_a22oi_1)
+       2    0.010040    0.225688    0.261080   11.084085 ^ _31449_/Y (sg13cmos5l_a22oi_1)
+                                                           _00910_ (net)
+                        0.225688    0.000669   11.084754 ^ _31450_/A (sg13cmos5l_xnor2_1)
+       3    0.014993    0.186595    0.275574   11.360328 v _31450_/Y (sg13cmos5l_xnor2_1)
+                                                           _00911_ (net)
+                        0.186595    0.000098   11.360426 v rebuffer10052/A (sg13cmos5l_buf_1)
+       1    0.007409    0.056254    0.185217   11.545643 v rebuffer10052/X (sg13cmos5l_buf_1)
+                                                           net10051 (net)
+                        0.056259    0.000591   11.546233 v _31452_/A2 (sg13cmos5l_a21oi_2)
+       2    0.054138    0.419316    0.347467   11.893701 ^ _31452_/Y (sg13cmos5l_a21oi_2)
+                                                           _00427_ (net)
+                        0.419687    0.010773   11.904473 ^ _31453_/A (sg13cmos5l_inv_2)
+       2    0.045879    0.241046    0.307650   12.212123 v _31453_/Y (sg13cmos5l_inv_2)
+                                                           core.e[3].u.mv[0] (net)
+                        0.241080    0.002692   12.214815 v place6688/A (sg13cmos5l_buf_2)
+       8    0.094753    0.253412    0.393317   12.608131 v place6688/X (sg13cmos5l_buf_2)
+                                                           net6688 (net)
+                        0.253902    0.008852   12.616984 v place6687/A (sg13cmos5l_buf_1)
+       9    0.156248    0.806802    0.750680   13.367663 v place6687/X (sg13cmos5l_buf_1)
+                                                           net6687 (net)
+                        0.812267    0.057425   13.425089 v _21764_/A (sg13cmos5l_nor2_1)
+       3    0.156316    1.992130    1.851381   15.276470 ^ _21764_/Y (sg13cmos5l_nor2_1)
+                                                           _08775_ (net)
+                        1.994449    0.059718   15.336188 ^ _21766_/A2 (sg13cmos5l_o21ai_1)
+       2    0.014528    0.423677    0.540529   15.876718 v _21766_/Y (sg13cmos5l_o21ai_1)
+                                                           core.e[3].u.u_rxq.din[0] (net)
+                        0.423677    0.001215   15.877933 v _38058_/D (sg13cmos5l_dfrbpq_1)
+                                               15.877933   data arrival time
+  
+                                   16.667000   16.667000   clock clk (rise edge)
+                                    0.000000   16.667000   clock source latency
+       2    0.154081    0.253922    0.217565   16.884565 ^ clk (in)
+                                                           clk (net)
+                        0.301640    0.000000   16.884565 ^ clkbuf_0_clk/A (sg13cmos5l_buf_16)
+       4    0.133921    0.081093    0.224723   17.109289 ^ clkbuf_0_clk/X (sg13cmos5l_buf_16)
+                                                           clknet_0_clk (net)
+                        0.089582    0.018881   17.128170 ^ clkbuf_2_1_0_clk/A (sg13cmos5l_buf_8)
+       6    0.259622    0.217092    0.239805   17.367973 ^ clkbuf_2_1_0_clk/X (sg13cmos5l_buf_8)
+                                                           clknet_2_1_0_clk (net)
+                        0.228890    0.037408   17.405382 ^ clkbuf_leaf_8_clk/A (sg13cmos5l_buf_8)
+       3    0.043219    0.060519    0.194721   17.600103 ^ clkbuf_leaf_8_clk/X (sg13cmos5l_buf_8)
+                                                           clknet_leaf_8_clk (net)
+                        0.060543    0.001396   17.601500 ^ core.e[3].u.u_rxq.u_m0.gated.u_cg.u_cell/CLK (sg13cmos5l_lgcp_1)
+       1    0.017136    0.123981    0.198115   17.799614 ^ core.e[3].u.u_rxq.u_m0.gated.u_cg.u_cell/GCLK (sg13cmos5l_lgcp_1)
+                                                           core.e[3].u.u_rxq.u_m0.gated.gclk (net)
+                        0.123995    0.001293   17.800907 ^ clkbuf_0_core.e[3].u.u_rxq.u_m0.gated.gclk/A (sg13cmos5l_buf_16)
+       8    0.157872    0.083038    0.172856   17.973763 ^ clkbuf_0_core.e[3].u.u_rxq.u_m0.gated.gclk/X (sg13cmos5l_buf_16)
+                                                           clknet_0_core.e[3].u.u_rxq.u_m0.gated.gclk (net)
+                        0.084632    0.008567   17.982330 ^ clkbuf_3_6__f_core.e[3].u.u_rxq.u_m0.gated.gclk/A (sg13cmos5l_buf_16)
+       4    0.021499    0.032101    0.120366   18.102697 ^ clkbuf_3_6__f_core.e[3].u.u_rxq.u_m0.gated.gclk/X (sg13cmos5l_buf_16)
+                                                           clknet_3_6__leaf_core.e[3].u.u_rxq.u_m0.gated.gclk (net)
+                        0.032105    0.000650   18.103348 ^ _38058_/CLK (sg13cmos5l_dfrbpq_1)
+                                   -0.250000   17.853348   clock uncertainty
+                                    0.055167   17.908514   clock reconvergence pessimism
+                                   -0.357463   17.551050   library setup time
+                                               17.551050   data required time
+  ---------------------------------------------------------------------------------------------
+                                               17.551050   data required time
+                                              -15.877933   data arrival time
+
+## Cells before fill
+  Macro                                     8   121923.58                       
+  Antenna cell                            301     1638.40                       
+  Buffer                                    1        7.26                       
+  Clock buffer                            842    33907.51                       
+  Timing Repair Buffer                   7118    81677.03                       
+  Inverter                               1249     6914.68                       
+  Clock inverter                           41      230.43                       
+  Clock gate cell                          84     2286.14                       
+  Sequential cell                        3105   152110.22                       
+  Multi-Input combinational cell        19033   201456.46                       
+  Total                                 31782   602151.72                       
+
+## Clock limit per corner (MHz)
+Possible Clock Frequencies
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┓
+┃ Corner/Clock Name    ┃ clk      ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━┩
+│ nom_fast_1p32V_m40C  │ 161.3947 │
+│ nom_slow_1p08V_125C  │ 66.6939  │
+│ nom_typ_1p20V_25C    │ 107.5208 │
+│ Worst Corner         │ 66.6939  │
+│ Best Corner          │ 161.3947 │
+└──────────────────────┴──────────┘
+
+## Checks and warnings
+────────────────────── Layout vs. Schematic Error Checke
+[19:23:01] VERBOSE  Running 'Checker.LVS' at                        step.py:1128
+                    'runs/wokwi/63-checker-lvs'…                                
+[19:23:01] INFO     Check for LVS errors clear.                   checker.py:130
+[19:23:01] INFO     Gating variable for step 'Yosys.EQY' set   sequential.py:350
+                    to 'False'- the step will be skipped.                       
+[19:23:01] INFO     Skipping step 'Equivalence Check'…         sequential.py:358
+─────────────────────── Setup Timing Violations Checke
+[19:23:01] VERBOSE  Running 'Checker.SetupViolations' at            step.py:1128
+                    'runs/wokwi/64-checker-setupviolations'…                    
+[19:23:01] VERBOSE  No setup violations found                     checker.py:625
+──────────────────────── Hold Timing Violations Chec
+[19:23:01] VERBOSE  Running 'Checker.HoldViolations' at             step.py:1128
+                    'runs/wokwi/65-checker-holdviolations'…                     
+[19:23:01] VERBOSE  No hold violations found                      checker.py:625
+─────────────────────── Maximum Slew Violations Checke
+[19:23:01] VERBOSE  Running 'Checker.MaxSlewViolations' at          step.py:1128
+                    'runs/wokwi/66-checker-maxslewviolations'…                  
+[19:23:01] WARNING  Max Slew violations found in the following    checker.py:623
+                    corners:                                                    
+                    * nom_fast_1p32V_m40C                                       
+                    * nom_slow_1p08V_125C                                       
+                    * nom_typ_1p20V_25C                                         
+[19:23:01] VERBOSE  No max slew violations found                  checker.py:625
+──────────────────── Maximum Capacitance Violations Checker 
+[19:23:01] VERBOSE  Running 'Checker.MaxCapViolations' at           step.py:1128
+                    'runs/wokwi/67-checker-maxcapviolations'…                   
+[19:23:01] WARNING  Max Cap violations found in the following     checker.py:623
+                    corners:                                                    
+                    * nom_fast_1p32V_m40C                                       
+                    * nom_slow_1p08V_125C                                       
+                    * nom_typ_1p20V_25C                                         
+[19:23:01] VERBOSE  No max cap violations found                   checker.py:625
+───────────────── Report Manufacturability (DRC, LVS, Antenna) ─
+[19:23:01] VERBOSE  Running 'Misc.ReportManufacturability' at       step.py:1128
+                    'runs/wokwi/68-misc-reportmanufacturability'…               
+[19:23:01] WARNING  klayout__drc_error__count not reported.          misc.py:102
+                    KLayout.DRC may have been skipped.                          
+[19:23:01] WARNING  magic__drc_error__count not reported. Magic.DRC  misc.py:110
+                    may have been skipped.                                      
+* Antenna
+Passed ✅
+
+* LVS
+Passed ✅
+
+* DRC
+N/A
+
+[19:23:01] INFO     Saving views to                                 state.py:208
+                    '/home/runner/work/ptv32_skeleton/ptv32_skeleto             
+                    n/runs/wokwi/final'…                                        
+[19:23:01] INFO     Flow complete.                             sequential.py:401
+[19:23:01] WARNING  The following warnings were generated by the     flow.py:692
+                    flow:                                                       
+[19:23:01] WARNING  [Checker.LintWarnings] 16 Lint warnings found.   flow.py:694
+[19:23:01] WARNING  [OpenROAD.CheckSDCFiles] 'PNR_SDC_FILE' is not   flow.py:694
+                    defined. Using generic fallback SDC for OpenROAD            
+                    PnR steps.                                                  
+[19:23:01] WARNING  [OpenROAD.CheckSDCFiles] 'SIGNOFF_SDC_FILE' is   flow.py:694
+                    not defined. Using generic fallback SDC for                 
+                    OpenROAD PnR steps.                                         
+[19:23:01] WARNING  [OpenROAD.GeneratePDN] [PSM-0038] Unconnected    flow.py:694
+                    shape on net VPWR at (277.380um, 3.780um) -                 
+                    (280.190um, 22.675um), layer: Metal4. (and 447              
+                    similar warnings)                                           
+[19:23:01] WARNING  [OpenROAD.GeneratePDN] [PSM-0039] Unconnected    flow.py:694
+                    instance sram_e0_lo/VDDARRAY! at location                   
+                    (391.520um, 13.227um). (and 23 similar warnings)            
+[19:23:01] WARNING  [OpenROAD.GeneratePDN] Grid check for VPWR       flow.py:694
+                    failed: PSM-0069 (and 4 similar warnings)                   
+[19:23:01] WARNING  [Checker.PowerGridViolations] 464 power grid     flow.py:694
+                    violations (as reported by OpenROAD PSM- you may            
+                    ignore these if LVS passes) found.                          
+[19:23:01] WARNING  [OpenROAD.ResizerTimingPostCTS] [RSZ-0062]       flow.py:694
+                    Unable to repair all setup violations.                      
+[19:23:01] WARNING  [OpenROAD.DetailedRouting] [DRT-0349]            flow.py:694
+                    LEF58_ENCLOSURE with no CUTCLASS is not                     
+                    supported. Skipping for layer Cont (and 13                  
+                    similar warnings)                                           
+[19:23:01] WARNING  [OpenROAD.DetailedRouting] [DRT-0418] Term       flow.py:694
+                    sram_e0_lo/A_DIN[8] has no pins on routing grid             
+                    (and 119 similar warnings)                                  
+[19:23:01] WARNING  [Checker.WireLength] Threshold for               flow.py:694
+                    Threshold-surpassing long wires is not set. The             
+                    checker will be skipped.                                    
+[19:23:01] WARNING  [OpenROAD.IRDropReport] 'VSRC_LOC_FILES' was not flow.py:694
+                    given a value, which may make the results of IR             
+                    drop analysis inaccurate. If you are not                    
+                    integrating a top-level chip for manufacture,               
+                    you may ignore this warning, otherwise, see the             
+                    documentation for 'VSRC_LOC_FILES'.                         
+[19:23:01] WARNING  [Checker.MaxSlewViolations] Max Slew violations  flow.py:694
+                    found in the following corners:                             
+                    * nom_fast_1p32V_m40C                                       
+                    * nom_slow_1p08V_125C                                       
+                    * nom_typ_1p20V_25C                                         
+[19:23:01] WARNING  [Checker.MaxCapViolations] Max Cap violations    flow.py:694
+                    found in the following corners:                             
+                    * nom_fast_1p32V_m40C                                       
+                    * nom_slow_1p08V_125C                                       
+                    * nom_typ_1p20V_25C                                         
+
+## Precheck
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --loc
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extra
+            1| (import <nixpkgs> {}).bashInteractive
+             |  ^
+            1| (import <nixpkgs> {}).bashInteractive
+             |         ^
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2026  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+INFO: Precheck passed for /home/runner/work/ptv32_skeleton/ptv32_skeleton/tt_submission/tt_um_kevalmandalia007_ptv32.gds! 🎉
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --loc
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extra

@@ -1,0 +1,1897 @@
+# PTV-32 v1.1 bundle (20 Dec 2026). Unpack from isa_final/: python3 -c "import re,sys;s=open(sys.argv[1]).read();[open(n,'w').write(b) for n,b in re.findall(r'^=== FILE (\S+) ===\n(.*?)(?=^=== FILE |\Z)',s,re.S|re.M)]" v11_programs_bundle.txt
+=== FILE programs/spi_tgt.s ===
+; SPI target, mode 0 (CPOL 0, CPHA 0), MSB first, any number of whole bytes per CS frame.
+; IN pin0 = MOSI, pin1 = SCK, pin2 = CS (active low). OUT/SET pin = MISO on a uio pad, driven only
+; while selected: side-set ctl0 has the DIRECTION role for MISO, SET pindirs releases it.
+; Event A = CS rising: every WAIT escapes to desel on it.
+; TX: host word = byte << 24, rev_pull, autopull 8 non-blocking (empty FIFO: zeros + tx_underflow).
+; RX: autopush 8 non-blocking, IN shifts left -> byte in [7:0].
+; Bit 7 of the next byte is put on MISO at the falling edge before it (or at start), so it is
+; valid when MISO turns on. CS fall -> first SCK rise may be as short as 1 clock.
+; A frame cut mid-byte drops the rest of that TX byte and the partial RX byte.
+start:  out pins, 1                  ; present bit 7 of the next byte
+        set x, 7
+        mov isr, null
+sel:    wait !pin2                   ; CS low
+bit:    wait rise1, evA -> desel side 1  ; (MISO driven) SCK rises: sample MOSI
+        in pins, 1
+        wait fall1, evA -> desel     ; SCK falls: next MISO bit
+        out pins, 1
+        jmp x--, bit
+        set x, 7                     ; byte done (wrap -> bit)
+desel:  set pindirs, 0               ; CS high: release MISO
+        jmp evA, d2 consume
+d2:     set y, 7
+        jmp x==y, sel                ; ended on a byte boundary: next bit 7 is already on MISO
+        out null, 32                 ; mid-byte: drop the rest (eager refill loads the next byte)
+        jmp start
+=== FILE programs/sd_host.s ===
+; SD card host, SPI mode 0. MOSI = OUT pin and SET bit 0, CS = SET bit 1, SCK = side ctl0 (value),
+; MISO = IN pin0. rev_pull + autopull 32 (blocking): MSB-first words, pre-reversed by the host library.
+; Command words: [6:0] entry, [31:7] argument (`out pc, 7` dispatch). One RX word per result.
+; On chip: R1 hunting (NCR <= 8 bytes), data-token hunting, the R3/R7 32-bit tail, and the CRC-16
+; check of data blocks (attached CRC unit, CCITT, IN path): the status word after a block is 0
+; when the block is valid. Host: CRC7 of each command, init at <= 400 kHz via `speed` (CFG DIV).
+; Bit timing: SCK high D+1 ticks, low D+1 ticks; MISO sampled on the tick that drops SCK.
+idle:   out pc, 7
+clocks: out x, 25                    ; arg = SCK clocks - 1 with CS high, MOSI high (init, deselect)
+        set pins, 3
+ckb:    nop side 1 [D]
+        jmp x--, ckb side 0 [D]
+        jmp idle
+speed:  out x, 25                    ; arg = divider (16.8 fixed point)
+        cfg DIV, x
+        jmp idle
+cmd:    out z, 25                    ; arg = 0: R1 only, 1: R1 + 32-bit tail (R3/R7); then 2 words:
+        set pins, 1                  ; CS low  (command bytes 0-3, bytes 4-5)
+        set x, 47
+cbit:   out pins, 1                  ; MOSI = bit, MSB first
+        nop side 1 [D]
+        jmp x--, cbit side 0 [D-1]
+        out null, 16                 ; unused half of the second word
+        set pins, 1                  ; MOSI high while reading
+        set y, 7                     ; NCR: up to 8 bytes
+hunt:   mov isr, null
+        set x, 7
+hb:     nop side 1 [D]
+        in pins, 1 side 0 [D]
+        jmp x--, hb
+        mov w, isr
+        alu w, w & 128
+        jmp !w, r1                   ; MSB 0: this is R1
+        jmp y--, hunt
+r1:     push block                   ; R1 (0xFF: no response)
+        jmp !z, idle
+        set y, 0                     ; one 32-bit word follows
+        set z, 0                     ; mode: response tail (no CRC)
+        jmp dw
+rblock: out y, 25                    ; arg = token wait limit in bytes - 1
+th:     mov isr, null
+        set x, 7
+tb:     nop side 1 [D]
+        in pins, 1 side 0 [D]
+        jmp x--, tb
+        mov w, isr
+        alu w, w ^ 254
+        jmp !w, data                 ; 0xFE: start block token
+        jmp y--, th
+        push block                   ; no token: the last byte read (non-zero status)
+        jmp idle
+data:   set z, 3
+        cfg CRC_CTL, z               ; CRC on, reset; mode: data block
+        set y, 127                   ; 128 words = 512 bytes
+dw:     set x, 31
+db:     nop side 1 [D]
+        in pins, 1 side 0 [D]
+        jmp x--, db
+        push block                   ; 4 bytes, first byte in [31:24]
+        jmp y--, dw
+        jmp !z, idle                 ; response tail done
+        set x, 15                    ; CRC-16 field
+crb:    nop side 1 [D]
+        in pins, 1 side 0 [D]
+        jmp x--, crb
+        cfg y, CRC_VAL
+        mov isr, y
+        push block                   ; status: 0 = CRC good
+        jmp idle
+=== FILE programs/sd_card.s ===
+; SD card side (SPI mode 0 target) for card emulation: byte engine with idle fill. Every byte the
+; host clocks is pushed to the RX FIFO; every byte sent comes from the TX FIFO, or is 0xFF when
+; the FIFO is empty (PULL non-blocking copies X = 0xFFFFFFFF), so the card firmware answers when
+; ready (NCR, NAC: the host polls). IN pin0 = MOSI, pin1 = SCK, pin2 = CS; OUT/SET pin = MISO
+; (side ctl0 = MISO direction). Event A = CS rising. rev_pull: TX word = byte << 24. Autopush 8.
+start:  mov x, ~null                 ; filler
+        pull noblock
+        out pins, 1                  ; bit 7 of the first byte
+        mov isr, null
+sel:    wait !pin2
+byte:   set y, 6
+b:      wait rise1, evA -> desel side 1
+        in pins, 1
+        wait fall1, evA -> desel
+        out pins, 1                  ; bits 6..0
+        jmp y--, b
+        wait rise1, evA -> desel     ; bit 0
+        in pins, 1
+        pull noblock                 ; next byte (or 0xFF) while SCK is high
+        wait fall1, evA -> desel
+        out pins, 1                  ; its bit 7
+        jmp byte
+desel:  set pindirs, 0
+        jmp evA, start consume       ; a deselect ends the byte stream: restart clean
+=== FILE programs/ws2812_rx.s ===
+; WS2812 receiver (pixel-stream decoder, the LED's side), div 1. DIN = IN pin0.
+; Each bit starts with a rising edge; the level SAMPLE clocks later decides 0 / 1 (datasheet:
+; T0H 0.25-0.55 us, T1H 0.65-0.95 us -> threshold ~0.6 us). Autopush 24: one pixel per RX word,
+; GRB order, first bit in [23]. Line low for more than RESET clocks = latch: IRQ 1, partial bits dropped.
+start:  wait rise0
+bit:    set timer, SAMPLE
+        wait timer
+        in pins, 1                   ; level at the threshold point
+        wait !pin0                   ; end of the high time
+        set timer, RESET
+        wait rise0, timeout -> latch
+        jmp bit
+latch:  mov isr, null                ; drop a partial pixel
+        flag irq 1                   ; frame latched
+        jmp start
+=== FILE programs/onewire_dev.s ===
+; 1-Wire device (slave), standard speed. Tick = 0.1 us (div 6), U = 10 ticks/us. DQ = IN pin0 =
+; SET pin0, open-drain. Event A = DQ falling edge (latched): a slot start is never missed, even with
+; the minimum 1 us recovery, and slot timing counts from the latched edge.
+; Reset (low > 300 us) -> presence pulse 120 us, 30 us after the release. Script words (TX FIFO)
+; say what the next bits are:  [0] 0 = receive, 1 = send; [5:1] bits - 1; [31:6] data, LSB first.
+; A reset drops a script word that has started (partial transfer) and keeps one that has not, so the
+; host can queue a whole transaction ahead. Received bits: RX word, LSB first in [31:24] for 8 bits
+; (rev_push). Z = 1 once the current word has seen a slot. No script: only resets are answered.
+init:   set z, 1
+rst0:   wait evA consume             ; falling edge
+        set timer, 300*U
+        wait pin0, timeout -> rsth   ; released within 300 us: not a reset
+        jmp rst0
+rsth:   wait pin0                    ; end of the reset pulse
+        set timer, 30*U
+        wait timer
+        set pins, 0                  ; presence
+        set timer, 120*U
+        wait timer
+        set pins, 1
+        mov isr, null
+        set w, 1
+        cfg STATUS, w                ; forget our own presence edge (event A, write-1-to-clear)
+        jmp !z, resume               ; the pending word had not started: keep it
+word:   jmp !txne, rst0
+        pull block
+        out y, 1                     ; direction
+        out x, 5                     ; bits - 1
+resume: set z, 0
+        jmp y, tx
+rx:     wait evA consume             ; master starts a write slot
+        set timer, 28*U-3
+        wait timer
+        in pins, 1                   ; sample ~28 us after the falling edge
+        set timer, 400*U
+        wait pin0, timeout -> rsth   ; still low: this is a reset pulse
+        set z, 1
+        jmp x--, rx
+        push block
+        jmp word
+tx:     wait evA consume             ; master starts a read slot
+        jmp osrbit, t1
+        set pins, 0                  ; '0': hold the line low ...
+        set timer, 30*U-4
+        wait timer
+        set pins, 1                  ; ... until ~30 us after the edge
+t1:     set timer, 400*U
+        wait pin0, timeout -> rsth
+        set z, 1
+        out null, 1
+        jmp x--, tx
+        jmp word
+=== FILE programs/can_tx.s ===
+; CAN 2.0A/2.0B transmitter: NRZ, bit stuffing (after 5 identical bits insert the complement), CRC-15
+; by the CRC helper on the OUT path, arbitration-loss / bit-error detection, ACK check.
+; Every bit is paced by the TIMER, so all code paths through a bit take the same time with no padding.
+; div 1: bit = TS + TR + 6 clocks (500 kbit/s: TS 88, TR 26 -> 120 clocks, sample point 75%).
+; TXD = OUT/SET pin (to the transceiver), RXD = IN pin0 (bus, from the transceiver).
+; Starts only after the bus has been recessive for IDLE ticks (11 bits: integration / after ACK).
+; Host: nbits (SOF .. last data bit, always odd for CAN), then the bits in transmission order, LSB
+; first (autopull 32). RX: 0 = sent and ACKed. IRQ 4 = no ACK, 5 = arbitration lost / bit error: the
+; rest of the frame's data is flushed from the FIFO, so the host can simply queue it again.
+; W = level on the wire, X = bits left, Y = identical bits still allowed, Z = scratch, ISR[0] = phase (0 data, 1 CRC)
+start:  pull block                   ; (TXD is recessive here: preset, or left so by every exit)
+        out x, 32                    ; X = nbits
+        set z, 3
+        cfg CRC_CTL, z               ; CRC on + reset (after the header word)
+        mov isr, null                ; phase: data
+        set w, 1                     ; the idle bus is recessive (Y is set by SOF)
+idl:    set timer, IDLE
+        wait !pin0, timeout -> next  ; bus idle: IDLE ticks recessive (11 bits after the last dominant)
+        jmp idl
+cell:   mov pins, w                  ; drive this bit
+        set timer, TS
+        wait timer                   ; until the sample point
+        set timer, TR                ; rest of the bit, from a common point on every path
+        jmp !w, decide
+        jmp !pin0, lost              ; sent recessive but the bus is dominant
+decide: jmp !y, stuff                ; 5 identical bits sent: next is a stuff bit
+        jmp !x, fend
+next:   alu x, x - 1
+        out z, 1                     ; next bit (the CRC helper sees it)
+        alu z, z ^ w
+        jmp !z, same
+        alu w, w ^ 1                 ; level changes
+        set y, 4
+        jmp wend
+same:   alu y, y - 1
+wend:   wait timer
+        jmp cell
+stuff:  alu w, w ^ 1                 ; complement, no data consumed, not fed to the CRC
+        set y, 4
+        jmp wend
+fend:   jmp isrbit, tail             ; CRC sent too: unstuffed tail
+        mov isr, ~null               ; phase: CRC
+        cfg z, CRC_VAL
+        alu z, z << 1
+        mov osr, ::z                 ; CRC bit 14 -> OSR bit 16
+        out null, 16                 ; ... -> OSR[0]: MSB first; 15 more shifts leave the count at 31,
+        set x, 15                    ;     so the next frame's header is not pulled early
+        jmp next
+tail:   wait timer                   ; end of the last CRC (or stuff) bit
+        nop
+        set pins, 1                  ; CRC delimiter
+        set timer, BT-3
+        wait timer
+        set timer, TS                ; ACK slot (we send recessive)
+        wait timer
+        nop
+        jmp pin0, noack              ; a receiver must pull the bus dominant here
+        mov isr, null
+        push block                   ; 0 = sent and acknowledged
+        jmp start
+noack:  flag irq 4
+        jmp start
+lost:   flag irq 5                   ; we lost while sending recessive, so TXD is already released
+        jmp isrbit, start            ; (in the CRC field the data words are already consumed)
+fl:     jmp x--, fo                  ; flush the unsent data bits of this frame
+        jmp start
+fo:     out null, 1
+        jmp fl
+=== FILE programs/can_rx.s ===
+; CAN 2.0A/2.0B receiver with ACK. div 1, bit = BT clocks, sample point TS clocks after the edge.
+; RXD = IN pin0 (from the transceiver), TXD = SET pin0 (ACK only). Event A = RXD falling edge
+; (recessive -> dominant), latched: hard sync on SOF, resync on every such edge (the sample point is
+; re-anchored TS after it). Bits are taken with branches on pin0 and destuffed in software; only data
+; bits are shifted in (IN), so the attached CRC-15 unit (IN path) sees exactly the CRC'd bits.
+; Frame length is decoded on the fly: IDE (29-bit ID), RTR (no data), DLC 0-8 (9-15 = 8 bytes).
+; RX (autopush 32, MSB first): the frame bits from SOF to the end of the CRC field, then the partial
+; last word, then a status word = CRC residue (0 = valid; ACK sent only then). IRQ 6 stuff error,
+; IRQ 7 form error (CRC delimiter dominant). X = bits left in the field, Y = identical bits still
+; allowed before a stuff bit, W = last bit level, Z = field (2 header, 3 extended header, 1 data, 0 CRC).
+idle:   set timer, IDLE
+        wait !pin0, timeout -> ready ; bus recessive for IDLE ticks (10.5 bits: SOF may start in the 3rd intermission bit)
+        jmp idle
+ready:  set w, 1
+        cfg STATUS, w                ; forget old edges
+        wait evA consume             ; SOF: hard sync
+        set timer, TS-HS
+        set z, 3
+        cfg CRC_CTL, z               ; CRC on, reset
+        set z, 2
+        mov isr, null
+        set x, 18                    ; SOF + ID(11) + RTR/SRR + IDE + r0 + DLC(4)
+        set y, 5                     ; (W = 1: the bus was recessive)
+        wait timer
+samp:   set timer, BT-2              ; sample point; next one a bit later unless an edge resyncs
+        jmp !y, stuff
+        jmp pin0, s1
+        jmp !w, eq
+        set w, 0
+        jmp ne
+s1:     jmp w, eq
+        set w, 1
+ne:     set y, 4
+        jmp dat
+eq:     alu y, y - 1
+dat:    in pins, 1                   ; data bit -> ISR and CRC
+        jmp x--, next
+        jmp !z, crcd                 ; field done: dispatch on Z
+        alu z, z - 1
+        jmp !z, crcf                 ; data done
+        alu z, z - 1
+        jmp z, dlc                   ; extended header done
+        mov x, isr
+        alu x, x & 32
+        jmp !x, dlc                  ; IDE = 0: standard frame
+        set z, 3
+        set x, 19                    ; ID17-0, RTR, r1, r0, DLC(4)
+        jmp next
+dlc:    set z, 1
+        mov x, isr
+        alu x, x & 64
+        jmp x, crcf                  ; RTR = 1: remote frame, no data
+        mov x, isr
+        alu x, x & 8
+        jmp x, eight
+        mov x, isr
+        alu x, x & 7
+        jmp !x, crcf                 ; DLC = 0
+        alu x, x << 3
+        alu x, x - 1
+        jmp next
+eight:  set x, 63
+        jmp next
+crcf:   set z, 0
+        set x, 14                    ; 15 CRC bits
+        jmp next
+stuff:  jmp pin0, st1
+        jmp !w, serr                 ; a 0 after five 0s
+        jmp sok
+st1:    jmp w, serr                  ; a 1 after five 1s
+sok:    alu w, w ^ 1
+        set y, 4
+next:   wait evA, timeout -> samp consume
+        set timer, TS-RS             ; resync: next sample TS after this edge
+        wait timer
+        jmp samp
+crcd:   push noblock                 ; last partial word
+        cfg x, CRC_VAL
+        mov isr, x
+        push noblock                 ; status: CRC residue
+        jmp y, dl
+        wait timer                   ; a stuff bit follows the CRC field
+        set timer, BT-2
+dl:     wait timer                   ; CRC delimiter sample point
+        jmp !pin0, ferr
+        set timer, BT-TS-2
+        wait timer
+        jmp x, idle                  ; bad CRC: no ACK
+        set pins, 0                  ; ACK slot
+        set timer, BT-2
+        wait timer
+        set pins, 1
+        jmp idle
+serr:   flag irq 6
+        jmp idle
+ferr:   flag irq 7
+        jmp idle
+=== FILE programs/jtag_host.s ===
+; JTAG host (TCK/TMS/TDI out, TDO in): generic cycle streamer. OUT window = TMS, TDI (2 pins),
+; side ctl0 = TCK (value). IN pin0 = TDO. Host: header = cycles - 1, then 16 (TMS, TDI) pairs per
+; word, LSB first (autopull 32). TMS/TDI change while TCK is low.
+; LATE SAMPLING (as spi_ctrl.s): TDO of cycle k is read on the tick that drops TCK at the end of
+; cycle k, just before the TAP changes it, so the TAP has a whole TCK period to answer.
+; RX: TDO bits, autopush 32 + one final push (the host knows the count). TCK high D+1, low D+1 ticks.
+start:  pull block
+        out x, 32
+        out pins, 2                  ; first TMS/TDI
+loop:   jmp x--, cont side 1 [D]     ; TCK rises; more cycles after this one?
+        in pins, 1    side 0 [D]     ; last cycle: TCK falls, TDO sampled
+        push block
+        jmp start
+cont:   in pins, 1    side 0         ; TCK falls, TDO sampled (late)
+        out pins, 2          [D-1]   ; next TMS/TDI  (wrap -> loop)
+=== FILE programs/jtag_tap.s ===
+; JTAG TAP (IEEE 1149.1 target) with IR (4 bits), IDCODE (32), BYPASS (1) and an 8-bit read/write
+; user DR (IR 1000). IN pin0 = TDI, pin1 = TCK, pin2 = TMS; OUT pin = TDO. Event A = TCK rising,
+; event B = TCK falling (latched, so no edge is missed). The 16-state machine is a table in SRAM:
+; one word per state = next(TMS=0) | next(TMS=1) << 4 | rising handler << 8 | falling handler << 15,
+; dispatched with `out pc, 7`. The shift register is the ISR, kept bit-mirrored (TDI enters at
+; bit 0 with IN, TDO = ISR[L-1]), so capture/update need no reversal: IR, user DR and IDCODE are
+; stored mirrored. X = state, Y = next state, W = L-1 of the selected register, Z = scratch.
+; State numbers: 0 TLR 1 RTI 2 SelDR 3 CapDR 4 ShDR 5 Ex1DR 6 PauDR 7 Ex2DR 8 UpdDR
+;                9 SelIR 10 CapIR 11 ShIR 12 Ex1IR 13 PauIR 14 Ex2IR 15 UpdIR
+cyc:    wait evA consume             ; TCK rising
+        load y, [x + TBL]
+        mov osr, y
+        jmp !pin2, n0                ; TMS
+        alu y, y >> 4
+n0:     alu y, y & 15                ; Y = next state
+        out null, 8
+        out pc, 7                    ; rising action of the current state
+nx:     mov x, y
+        wait evB consume             ; TCK falling
+        load y, [x + TBL]
+        mov osr, y
+        out null, 15
+        out pc, 7                    ; falling action of the new state
+capdr:  load z, [x + IRA-3]          ; (X = 3) IR, mirrored
+        alu w, z ^ 8                 ; IDCODE (0001)
+        jmp !w, cid
+        alu w, z ^ 1                 ; USER (1000)
+        jmp !w, cus
+        mov isr, null                ; BYPASS and all others: 1-bit register, captures 0
+        set w, 0
+        jmp nx
+cid:    load z, [x + IDA-3]
+        mov isr, z
+        set w, 31
+        jmp nx
+cus:    load z, [x + USA-3]
+        mov isr, z
+        set w, 7
+        jmp nx
+capir:  set z, 8                     ; (X = 10) capture 0001
+        mov isr, z
+        set w, 3
+        jmp nx
+shift:  in pins, 1                   ; TDI in (Shift-DR / Shift-IR)
+        jmp nx
+tdo:    mov z, isr                   ; (new state Shift-xR) TDO = SR[0] = ISR[L-1]
+        alu z, z >> w
+        mov pins, z
+        jmp cyc
+upddr:  load z, [x + IRA-8]          ; (X = 8) only the user DR is writable
+        alu z, z ^ 1
+        jmp z, cyc
+        mov z, isr
+        alu z, z & 255
+        store z, [x + USA-8]
+        jmp cyc
+updir:  mov z, isr                   ; (X = 15)
+        alu z, z & 15
+        store z, [x + IRA-15]
+        jmp cyc
+tlr:    set z, 8                     ; (X = 0) Test-Logic-Reset: IR = IDCODE
+        store z, [x + IRA]
+        jmp cyc
+TBL:    .word 1 | 0 << 4 | nx << 8 | tlr << 15
+        .word 1 | 2 << 4 | nx << 8 | cyc << 15
+        .word 3 | 9 << 4 | nx << 8 | cyc << 15
+        .word 4 | 5 << 4 | capdr << 8 | cyc << 15
+        .word 4 | 5 << 4 | shift << 8 | tdo << 15
+        .word 6 | 8 << 4 | nx << 8 | cyc << 15
+        .word 6 | 7 << 4 | nx << 8 | cyc << 15
+        .word 4 | 8 << 4 | nx << 8 | cyc << 15
+        .word 1 | 2 << 4 | nx << 8 | upddr << 15
+        .word 10 | 0 << 4 | nx << 8 | cyc << 15
+        .word 11 | 12 << 4 | capir << 8 | cyc << 15
+        .word 11 | 12 << 4 | shift << 8 | tdo << 15
+        .word 13 | 15 << 4 | nx << 8 | cyc << 15
+        .word 13 | 14 << 4 | nx << 8 | cyc << 15
+        .word 11 | 15 << 4 | nx << 8 | cyc << 15
+        .word 1 | 2 << 4 | nx << 8 | updir << 15
+IRA:    .word 8
+IDA:    .word IDM
+USA:    .word 0
+=== FILE programs/swd_host.s ===
+; SWD host (ADIv5). SWDIO = OUT/SET/IN pin (uio pad), side ctl0 = SWCLK (value), side ctl1 = SWDIO
+; drive enable (role 2: direction of the OUT window). The host drives SWDIO while SWCLK is low (the
+; target samples on the rising edge); it reads SWDIO on the tick that raises SWCLK (the target
+; changes it after the rising edge). Host words: request byte (LSB first, parity by the host);
+; for a write two more words follow: data, then parity in bit 0 (rev_pull off, autopull 32).
+; RX: ACK as 3 bits (OK = 4, WAIT = 2, FAULT = 1, no answer = 7); after an OK read: data (rev_push:
+; LSB first) and the parity bit (in bit 31). On WAIT / FAULT / no answer the data phase is skipped
+; (a write's two words are discarded). Every transfer ends with 2 idle cycles, SWDIO low.
+start:  pull block            side 2 ; SWCLK low, SWDIO driven
+        jmp !osrbit, lreset          ; start bit 0: not a request -> line reset
+        mov z, osr                   ; request (RnW = bit 2)
+        set x, 7
+req:    out pins, 1           side 2 [D]
+        jmp x--, req          side 3 [D]  ; rising edge: the target samples
+        nop                   side 0 [D]  ; turnaround: release SWDIO
+        nop                   side 1 [D]
+        mov isr, null
+        set x, 2
+ack:    nop                   side 0 [D]
+        in pins, 1            side 1      ; sample, then SWCLK rises
+        jmp x--, ack          side 1 [D-1]
+        mov y, isr
+        push block                   ; ACK
+        alu y, y ^ 4
+        alu z, z & 4
+        jmp y, bad
+        jmp z, read
+        nop                   side 0 [D]  ; write: turnaround back to the host
+        nop                   side 1 [D]
+        pull block                   ; data
+        set x, 32                    ; 32 data bits + parity (eager refill brings the parity word)
+wd:     out pins, 1           side 2 [D]
+        jmp x--, wd           side 3 [D]
+        jmp idle
+read:   set x, 31
+rd:     nop                   side 0 [D]
+        in pins, 1            side 1
+        jmp x--, rd           side 1 [D-1]
+        push block                   ; data
+        nop                   side 0 [D]
+        in pins, 1            side 1 [D]  ; parity
+        push block
+tat:    nop                   side 0 [D]  ; turnaround: the target releases
+        nop                   side 1 [D]
+idle:   set pins, 0           side 2 [D]
+        nop                   side 3 [D]
+        nop                   side 2 [D]
+        jmp start             side 3 [D]
+bad:    jmp !z, wflush
+        jmp tat
+wflush: pull block                   ; discard a write's data and parity words
+        pull block
+        jmp tat
+lreset: set pins, 1
+        set x, 55                    ; 56 cycles SWDIO high, then the idle cycles
+lr:     nop                   side 2 [D]
+        jmp x--, lr           side 3 [D]
+        jmp idle
+=== FILE programs/swd_tgt.s ===
+; SWD target: SW-DP emulation. IN pin0 = SWDIO, pin1 = SWCLK; OUT/SET pin = SWDIO, side ctl0 = its
+; drive enable (role 2). Event A = SWCLK rising (latched). The target samples on rising edges and
+; changes SWDIO right after a rising edge. Requests: start 1, framing (stop 0, park 1) and even parity
+; are checked; a bad request gets no answer and the target waits for an idle 0 before looking for
+; the next start bit. DP registers in SRAM, indexed by A[3:2] (A=0 read DPIDR / write ABORT ignored);
+; AP accesses answer WAIT. Read parity: CRC unit as CRC-1 on the OUT path. Writes: RX word = data
+; is also reported in the RX FIFO; a write with bad parity is dropped and sets CTRL/STAT.WDATAERR
+; (bit 7, sticky; cleared by the host's next CTRL/STAT write).
+scan:   wait evA consume
+        jmp !pin0, scan              ; idle 0
+        mov isr, null
+        set x, 6
+rq:     wait evA consume
+        in pins, 1
+        jmp x--, rq
+        mov y, isr                   ; [6] APnDP [5] RnW [4] A2 [3] A3 [2] P [1] stop [0] park
+        alu z, y & 3
+        alu z, z ^ 1
+        jmp z, resync                ; framing
+        alu y, y >> 2                ; [4] APnDP [3] RnW [2] A2 [1] A3 [0] P
+        alu z, y >> 1
+        alu z, z ^ y
+        alu w, z >> 2
+        alu w, w ^ z
+        alu z, z >> 4
+        alu z, z ^ w
+        alu z, z & 1
+        jmp z, resync                ; odd parity over APnDP..P
+        alu z, y & 16
+        set w, 2                     ; ACK pattern WAIT (LSB first 010)
+        jmp z, answer
+        set w, 1                     ; OK (100)
+answer: mov osr, w
+        wait evA consume             ; turnaround clock
+        out pins, 1           side 1 ; ACK0 (drive on)
+        wait evA consume
+        out pins, 1
+        wait evA consume
+        out pins, 1
+        alu w, w ^ 1
+        jmp w, rel                   ; not OK: release after ACK
+        alu z, y & 6                 ; register index (A2, A3 bits)
+        alu w, y & 8
+        jmp w, rdat
+        wait evA consume             ; write: release after ACK2 ...
+        set pindirs, 0
+        wait evA consume             ; ... turnaround clock
+        mov isr, null
+        set x, 31
+wb:     wait evA consume
+        in pins, 1                   ; WDATA, LSB first
+        jmp x--, wb
+        mov y, ::isr                 ; data
+        wait evA consume             ; parity bit
+        mov isr, null
+        in pins, 1
+        mov w, y                     ; even parity of data + parity bit must be 0
+        alu x, w >> 16
+        alu w, w ^ x
+        alu x, w >> 8
+        alu w, w ^ x
+        alu x, w >> 4
+        alu w, w ^ x
+        alu x, w >> 2
+        alu w, w ^ x
+        alu x, w >> 1
+        alu w, w ^ x
+        alu w, w & 1
+        mov x, isr
+        alu w, w ^ x
+        jmp w, wderr
+        mov isr, y
+        push noblock                 ; (also reported to the host)
+        jmp !z, scan                 ; A = 0: ABORT, not stored
+        store y, [z + REGS]
+        jmp scan
+wderr:  set x, 0                     ; write parity error: data dropped, CTRL/STAT.WDATAERR (bit 7) set
+        load w, [x + REGS+4]
+        alu w, w | 128
+        store w, [x + REGS+4]
+        jmp scan
+rdat:   load y, [z + REGS]
+        set w, 3
+        cfg CRC_CTL, w               ; parity = CRC-1 over the data bits
+        mov osr, y
+        set x, 31
+rb:     wait evA consume
+        out pins, 1
+        jmp x--, rb
+        cfg w, CRC_VAL
+        mov osr, w
+        wait evA consume
+        out pins, 1                  ; parity
+rel:    wait evA consume
+        set pindirs, 0               ; release ...
+        wait evA consume             ; ... and skip the turnaround clock (the line floats high)
+        jmp scan
+resync: wait evA consume             ; bad request: wait for an idle 0 first
+        jmp pin0, resync
+        jmp scan
+REGS:   .word DPIDR
+        .word 0
+        .word 0
+        .word 0
+        .word 0
+        .word 0
+        .word 0
+=== FILE programs/ps2_dev.s ===
+; PS/2 device (keyboard / mouse side). Tick = 1 us (div 60). DATA = IN pin0 = SET/OUT pin0, CLK =
+; IN pin1 = side ctl0; both open-drain. The device generates the clock: low CL, high CH us.
+; Device -> host: TX FIFO byte (LSB first) sent as start 0, 8 data, odd parity, stop 1. The parity
+; comes from the CRC unit as CRC-1 with init 1 (fed by `out y, 8`); the 11-bit frame is built in OSR.
+; Sent only after CLK has been high 50 us; if the host pulls CLK low during the frame (inhibit) the
+; frame is abandoned with IRQ 3 (the firmware re-queues the byte).
+; Host -> device: host holds CLK low (inhibit), then DATA low (request to send) and releases CLK: the
+; device clocks in 8 data + parity + stop (read while CLK is high), then ACKs (DATA low, one clock).
+; RX word: those 10 bits, IN shifts left (stop in bit 0); the device firmware checks parity.
+idle:   jmp !pin1, host              ; host pulls CLK low
+        jmp !txne, idle
+        set timer, 50
+        wait !pin1, timeout -> go    ; CLK must stay high 50 us
+        jmp idle
+go:     pull block
+        set w, 3
+        cfg CRC_CTL, w               ; parity: CRC-1, init 1 -> odd
+        out y, 8                     ; byte (the CRC unit sees it)
+        cfg z, CRC_VAL
+        alu z, z << 9                ; parity -> bit 9
+        alu y, y << 1                ; start bit 0 -> bit 0
+        alu y, y | z
+        set z, 1024                  ; stop bit -> bit 10
+        alu y, y | z
+        mov osr, y
+        set x, 10                    ; 11 bits
+bit:    out pins, 1                  ; next bit while CLK is high
+        set timer, 5
+        wait timer                   ; data setup
+        set timer, CL     side 0
+        wait timer                   ; CLK low: the host samples
+        set timer, CH-6   side 1
+        wait timer
+        jmp !x, idle                 ; stop bit sent: the frame is complete for the host
+        alu x, x - 1
+        jmp pin1, bit                ; the host holds CLK low: inhibit
+abort:  set pins, 1
+        flag irq 3
+        jmp idle
+host:   wait pin1                    ; host releases CLK
+        jmp pin0, idle               ; DATA high: it was only an inhibit
+        mov isr, null
+        set x, 9                     ; 8 data + parity + stop
+rxb:    set timer, CL     side 0
+        wait timer                   ; CLK low: the host sets DATA
+        set timer, CH/2   side 1
+        wait timer
+        in pins, 1                   ; read while CLK is high
+        set timer, CH/2
+        wait timer
+        jmp x--, rxb
+        set pins, 0                  ; ACK
+        set timer, 5
+        wait timer                   ; data setup
+        set timer, CL     side 0
+        wait timer
+        set timer, CH     side 1
+        wait timer
+        set pins, 1
+        push noblock
+        jmp idle
+=== FILE programs/ps2_host.s ===
+; PS/2 host (PC side). Tick = 1 us (div 60). DATA = IN pin0 = SET/OUT pin0, CLK = IN pin1 = side
+; ctl0; both open-drain. Event A = CLK falling edge (latched).
+; Receive: 11 bits sampled at CLK falling edges -> RX word (IN shifts left: start bit in [10]).
+; Send (TX FIFO word = 8 data, parity, stop = 1 as bits 0-9, LSB first): inhibit (CLK low 110 us),
+; request to send (DATA low), release CLK, then present each bit after a device CLK falling edge;
+; after the stop bit read the device's ACK at the next falling edge -> RX word 0xFFFFFFFE | ack.
+; A frame from the device that started before the request is lost by the inhibit (PS/2 rule).
+idle:   jmp txne, send
+        jmp !evA, idle
+        mov isr, null
+        set x, 10
+rb:     wait evA consume             ; CLK falling: DATA is valid
+        in pins, 1
+        jmp x--, rb
+        push block
+        jmp idle
+send:   pull block
+        set timer, 110    side 0     ; inhibit: CLK low
+        wait timer
+        set pins, 0                  ; request to send (start bit)
+        set timer, 5
+        wait timer
+        set x, 1          side 1     ; release CLK
+        cfg STATUS, x                ; forget our own CLK edge (event A, write-1-to-clear)
+        set x, 9
+tb:     wait evA consume             ; device CLK falling: present the next bit
+        out pins, 1
+        jmp x--, tb
+        wait evA consume             ; ACK clock
+        mov isr, ~null
+        in pins, 1                   ; ACK (0 = acknowledged), with 1s above it
+        push block
+        wait pin1                    ; device releases CLK ...
+        wait pin0                    ; ... and DATA
+        jmp idle
+=== FILE programs/nec_tx.s ===
+; NEC IR transmitter with the 38 kHz carrier generated by the engine. div = 60 MHz / (3 x 38 kHz)
+; = 526.33, so 3 ticks = one carrier period; side ctl0 = IR LED drive: high 1 tick, low 2 (1/3 duty).
+; Unit T = 562.5 us = 64 ticks. Host words: 0 then the 32-bit frame (address, ~address, command,
+; ~command; LSB first), or 1 = repeat code. Frame: 9 ms mark, 4.5 ms space, 32 x (mark T, space T or
+; 3T), final mark T. Repeat: 9 ms mark, 2.25 ms space, final mark T. Then GAP ticks of silence.
+start:  pull block
+        out y, 32                    ; 0 = frame, 1 = repeat
+        set x, 341
+hm:     nop               side 1
+        nop               side 0
+        jmp x--, hm       side 0     ; 9 ms mark: 342 carrier periods = 1026 ticks
+        jmp y, rep
+        set timer, 511
+        wait timer                   ; 4.5 ms space (512 ticks)
+        pull block                   ; frame bits
+        set z, 32
+        jmp mk
+rep:    set timer, 255
+        wait timer                   ; 2.25 ms space
+        set z, 0
+mk:     set x, 20
+bm:     nop               side 1
+        nop               side 0
+        jmp x--, bm       side 0     ; mark T (21 periods = 63 ticks)
+        jmp !z, gap                  ; final mark done
+        alu z, z - 1
+        set timer, 63
+        jmp !osrbit, sp
+        set timer, 191
+sp:     out null, 1
+        wait timer                   ; space T (0) or 3T (1)
+        jmp mk
+gap:    set timer, GAP
+        wait timer                   ; >= 40 ms of silence before the next message (repeat codes: the
+        jmp start                    ; host keeps the 108 ms message period)
+=== FILE programs/nec_rx.s ===
+; NEC IR receiver: input = demodulated output of an IR receiver module (low while the carrier is
+; present). Tick = 10 us (div 600). Header mark must last > 7 ms; space > 3 ms = frame, else repeat.
+; Bits: after each mark, a space shorter than 1.12 ms is 0, longer is 1 (timer escape).
+; RX: 32-bit frame, LSB first (rev_push). Repeat code: IRQ 2. W = 1 (host preset or start).
+start:  set w, 1
+idle:   wait !pin0                   ; mark starts
+        set timer, 700
+        wait pin0, timeout -> hdr    ; ended before 7 ms: noise
+        jmp idle
+hdr:    wait pin0                    ; end of the 9 ms mark
+        set timer, 300
+        wait !pin0, timeout -> frame ; next mark before 3 ms: repeat code
+        flag irq 2
+        jmp idle
+frame:  wait !pin0                   ; first bit mark
+        mov isr, null
+        set x, 31
+fb:     wait pin0                    ; end of the mark
+        set timer, 112
+        wait !pin0, timeout -> one   ; next mark before 1.12 ms: 0
+        in null, 1
+        jmp nxt
+one:    in w, 1
+        wait !pin0
+nxt:    jmp x--, fb
+        push block                   ; (the final mark follows)
+        wait pin0
+        jmp idle
+=== FILE programs/pps_gen.s ===
+; PPS / periodic pulse generator, exact to the clock: div 1, period = Y + X + 9 clocks, high time =
+; Y + 3 clocks (constant per-loop overhead, clock-exact WAIT). Host presets Y = width - 3 and
+; X = period - width - 6 (D35). A word written to the TX FIFO replaces X from the next period on
+; (frequency trimming / disciplining); without one, PULL non-blocking re-copies X (no change).
+; 1 PPS at 60 MHz: X ~ 5.4e7, Y ~ 6.0e6 (100 ms); the 32-bit timer holds up to 71 s.
+loop:   set pins, 1                  ; rising edge
+        cfg TIMER, y
+        wait timer
+        set pins, 0
+        pull noblock                 ; new low time from the host, else X again
+        mov x, osr
+        cfg TIMER, x
+        wait timer
+        jmp loop
+=== FILE programs/pps_rx.s ===
+; PPS receiver / edge timestamper: every rising edge of IN pin0 -> RX words TB_LO, TB_HI (the 48-bit
+; time base; reading TB_LO latches TB_HI). Clock-exact WAIT: constant 3-clock offset from the pad edge.
+loop:   wait rise0
+        cfg x, TB_LO
+        cfg y, TB_HI
+        in x, 32                     ; autopush 32
+        in y, 32
+        jmp loop
+=== FILE programs/i3c_ctrl.s ===
+; I3C controller, SDR private transfers. SDA = OUT/SET/IN pin0 (uio pad), SCL = side ctl0 (push-pull
+; output). PINMODE bit 0 switches SDA mid-frame: open-drain for START / Sr / header / address / ACK,
+; push-pull for written data and T-bits. Open-drain phases run at SCL low/high QO+1 ticks, push-pull
+; data at Q+1 ticks (I3C allows the slower open-drain timing). ACK is read on the tick that raises
+; SCL; read data is read on the tick that drops SCL (late sampling, as spi_ctrl.s).
+; Host words: [6:0] entry, then (MSB first, pre-reversed as for i2c_ctrl.s) data:
+;   start | sr | stop | addr: byte (OD) -> RX ack bit | wbyte: byte + T-bit (PP) | rbyte -> RX 9 bits
+;   (data in [8:1], T in [0]: 1 = target has more, 0 = end of data)
+idle:   pull block
+        out pc, 7
+start:  set w, 1
+        cfg PINMODE, w               ; open-drain
+        set pins, 1       side 1 [QO]
+        set pins, 0       side 1 [QO] ; START: SDA falls while SCL is high
+        nop               side 0 [QO]
+        jmp idle
+sr:     set w, 1
+        cfg PINMODE, w
+        set pins, 1       side 0 [QO]
+        nop               side 1 [QO]
+        set pins, 0       side 1 [QO] ; repeated START
+        nop               side 0 [QO]
+        jmp idle
+stop:   set w, 1
+        cfg PINMODE, w
+        set pins, 0       side 0 [QO]
+        nop               side 1 [QO]
+        set pins, 1       side 1 [QO] ; STOP: SDA rises while SCL is high
+        jmp idle
+addr:   set w, 1
+        cfg PINMODE, w               ; header / address: open-drain
+        set x, 7
+ab:     out pins, 1       side 0 [QO]
+        jmp x--, ab       side 1 [QO]
+        set pins, 1       side 0 [QO] ; release for the ACK
+        mov isr, null
+        in pins, 1        side 1 [QO] ; ACK (0 = acknowledged)
+        push block
+        nop               side 0
+        jmp idle
+wbyte:  set w, 0
+        cfg PINMODE, w               ; push-pull data
+        set pindirs, 1
+        set x, 8                     ; 8 data + T-bit
+wb:     out pins, 1       side 0 [Q]
+        jmp x--, wb       side 1 [Q]
+        nop               side 0
+        jmp idle
+rbyte:  set w, 1
+        cfg PINMODE, w
+        set pins, 1                  ; released: the target drives
+        mov isr, null
+        set x, 8
+        nop               side 0 [Q] ; (SCL low: the target presents D7)
+rb:     nop               side 1 [Q]
+        in pins, 1        side 0 [Q-1]   ; SCL falls; the bit is read just before
+        jmp x--, rb
+        push block
+        jmp idle
+=== FILE programs/i3c_tgt.s ===
+; I3C target, SDR private write / read, dynamic address DA. IN pin0 = SDA, pin1 = SCL; SDA =
+; OUT/SET pin0. Event A = START / repeated START (SDA falls while SCL is high); event B = SCL falling.
+; Both latched: every WAIT escapes to rst on event A, and SCL falls are never missed even when the
+; address decode takes longer than half a clock (event B is cleared right after the rising edge it
+; follows). Open-drain for ACK, push-pull (PINMODE 0, driven) for read data.
+; Write: RX word per byte = data in [9:2], T in [1], parity flag in [0] (0 = odd parity OK; CRC unit
+; as CRC-1 with init 1 on the IN path). Read: TX word = rev8(byte) | T << 8 (T = 1: more data,
+; 0: last byte; an empty FIFO sends 0x00 with T = 0). The broadcast header 7E/W is ACKed; other
+; addresses than DA are ignored. X after the address: 0 = broadcast, 1 = ours; Z = RnW.
+idle:   wait evA consume
+rst:    set w, 1
+        cfg PINMODE, w               ; open-drain, released
+        set pins, 1
+        mov isr, null
+        set x, 7
+ab:     wait rise1, evA -> rst2
+        in pins, 1
+        jmp x--, ab
+        set w, 2
+        cfg STATUS, w                ; forget earlier SCL falls: the next one ends bit 8
+        mov y, isr                   ; addr << 1 | RnW
+        set x, 0
+        alu z, y ^ 252
+        jmp !z, ack                  ; 7E / W broadcast header
+        alu z, y >> 1
+        alu z, z ^ DA
+        jmp z, idle                  ; not our address
+        alu z, y & 1
+        set x, 1
+ack:    wait evB, evA -> rst2 consume
+        set pins, 0                  ; ACK (open-drain low)
+        wait rise1, evA -> rst2
+        set w, 2
+        cfg STATUS, w                ; the next SCL fall ends the ACK bit
+        jmp !x, hdr                  ; header ACK: the Sr that follows comes in via event A
+        jmp z, rd
+        wait evB, evA -> rst2 consume
+        set pins, 1                  ; release
+        mov isr, null
+wr:     set w, 3
+        cfg CRC_CTL, w               ; parity check per byte
+        set x, 8                     ; 8 data + T
+wrb:    wait rise1, evA -> rst2
+        in pins, 1
+        jmp x--, wrb
+        cfg w, CRC_VAL
+        in w, 1                      ; 10 bits: autopush
+        jmp wr
+hdr:    wait evB, evA -> rst2 consume
+        set pins, 1
+        jmp idle
+rd:     pull noblock                 ; (X = 0 if the FIFO is empty: 0x00, end of data)
+        set w, 0
+        cfg PINMODE, w               ; push-pull
+        set pindirs, 1
+        set x, 7
+rdb:    wait evB, evA -> rst2 consume
+        out pins, 1                  ; D7..D0
+        jmp x--, rdb
+        wait evB, evA -> rst2 consume
+        jmp !osrbit, last
+        out pins, 1                  ; T = 1: more data follows
+        jmp rd
+last:   out pins, 1                  ; T = 0: end of data
+        wait evB, evA -> rst2 consume
+        set w, 1
+        cfg PINMODE, w
+        set pins, 1                  ; release: the controller ends with Sr or STOP
+        jmp idle
+rst2:   jmp evA, rst consume
+=== FILE programs/m1553_tx.s ===
+; MIL-STD-1553B encoder, 1 Mbit/s Manchester II. div 1; half bit = 30 clocks, paced by the timer
+; (every level change happens right after a `wait timer`, so all paths are equally timed).
+; OUT window = TXP, TXN (to the transceiver): positive = 01 (TXP), negative = 10 (TXN), idle 00.
+; Host word: [0] wait flag 0 first (RT response: the RX engine raises flag 0, then a gap of RESP
+; ticks), [1] last word of this transmission, [2] sync (1 = command/status, 0 = data), [18:3] data
+; MSB first (pre-reversed). Odd parity from the CRC unit (CRC-1, init 1). Words follow each other
+; without gaps; flag 1 is set while an RT response is on the bus (its own RX engine ignores it).
+start:  pull block
+        out y, 1                     ; RT response?
+        jmp !y, nxt
+        wait flag0 consume           ; a command for this RT was received
+        flag set 1
+        set timer, RESP
+        wait timer                   ; response gap
+nxt:    out w, 1                     ; last word?
+        out y, 1                     ; sync type
+        set z, 3
+        cfg CRC_CTL, z               ; parity over the 16 data bits only (reset after the control bits)
+        set z, 1                     ; command/status sync starts positive
+        jmp y, s1
+        set z, 2                     ; data sync starts negative
+s1:     set x, 2
+sa:     wait timer
+        mov pins, z                  ; 1.5 us first sync level
+        set timer, H
+        jmp x--, sa
+        alu z, z ^ 3
+        out y, 16                    ; data (the CRC unit sees it: parity)
+        cfg x, CRC_VAL
+        alu x, x << 16
+        alu y, y | x
+        mov osr, y                   ; 16 data bits + parity
+        set x, 2
+sb:     wait timer
+        mov pins, z                  ; 1.5 us second sync level
+        set timer, H
+        jmp x--, sb
+        set x, 16
+bit:    out y, 1
+        set z, 2
+        alu z, z - y                 ; 1 -> positive first (01), 0 -> negative first (10)
+        wait timer
+        mov pins, z
+        set timer, H
+        alu z, z ^ 3
+        wait timer
+        mov pins, z
+        set timer, H
+        jmp x--, bit
+        jmp w, end
+        pull block                   ; next word of the same transmission, no gap
+        out null, 1
+        jmp nxt
+end:    wait timer
+        mov pins, null               ; bus idle
+        flag clr 1
+        jmp start
+=== FILE programs/m1553_rx.s ===
+; MIL-STD-1553B decoder (+ RT logic). div 1. IN pin0 = RXP, pin1 = RXN (transceiver outputs).
+; Sync: first level held, then the mid-sync transition (time reference), bits sampled at the centre
+; of their first half (RXP high = 1), timer-paced (60 clocks per bit). Parity: CRC-1, init 1, on IN.
+; RX word = data << 3 | parity << 2 | sync << 1 | parity error (0 = OK); every word on the bus.
+; RT logic (address RTA; RTA = 32 disables it): a valid command for RTA raises flag 0 for the TX
+; engine: at once for a transmit command, after the last data word for a receive command (WC, 0 =
+; 32). The count of expected data words is kept in the OSR (unused here). Words seen while flag 1 is
+; set (this RT's own response) are reported but ignored by the RT logic.
+hunt:   jmp pin0, cs
+        jmp pin1, ds
+        jmp hunt
+cs:     set w, 1
+        wait !pin0                   ; mid-sync transition (positive -> negative)
+        jmp go
+ds:     set w, 0
+        wait !pin1                   ; (negative -> positive)
+go:     set timer, T1
+        set y, 3
+        cfg CRC_CTL, y
+        mov isr, null
+        set x, 16                    ; 16 data + parity
+        wait timer
+rb:     set timer, BT
+        in pins, 1                   ; RXP in the first half of the bit
+        wait timer
+        jmp x--, rb
+        cfg y, CRC_VAL
+        in w, 1
+        in y, 1
+        mov y, isr
+        push noblock
+        jmp flag1, hunt              ; our own response
+        alu z, y & 1
+        jmp z, hunt                  ; parity error: ignore
+        jmp !w, dword
+        alu y, y >> 3                ; 16-bit word
+        alu z, y >> 11
+        alu z, z ^ RTA
+        jmp z, hunt                  ; not this RT
+        alu z, y >> 10
+        alu z, z & 1                 ; T/R (bit 10: beyond the 10-bit ALU immediate)
+        jmp z, resp                  ; transmit command: answer now
+        alu z, y & 31
+        jmp z, wc
+        set z, 32
+wc:     mov osr, z                   ; data words to come
+        jmp hunt
+dword:  mov z, osr
+        jmp !z, hunt                 ; none expected
+        alu z, z - 1
+        mov osr, z
+        jmp z, hunt
+resp:   flag set 0
+        jmp hunt
+=== FILE isa/ptv.py ===
+"""PTV-32 ISA v1.1: encoding tables, assembler, decoder, bit-exact ISS (v1.0 19 Dec, v1.1 20 Dec 2026).
+
+The ISS executes ONLY decoded 32-bit words, so every program run also tests the encoding.
+Spec: isa_final/05_FINAL_ISA_SPEC.md.  Word layout (all opcodes):
+  [31:28] opcode  [27] E (side-set enable)  [26:22] side-set  [21:18] delay  [17:0] operand
+"""
+import re
+
+MASK = 0xFFFFFFFF
+def rev32(v): return int(f"{v & MASK:032b}"[::-1], 2)
+NPINS = 24
+INPUT_ONLY = {0, 1, 2, 3, 4, 20, 21, 22}            # ui_in
+OUTPUT_ONLY = {13, 14, 15, 16, 17, 18, 19, 23}     # uo_out
+# ------------------------------------------------------------------ tables
+OP = dict(JMP=0, WAIT=1, IN=2, OUT=3, PP=4, MOV=5, SET=6, ALU=7, FLAG=8, LDST=9, CFG=10)
+OPNAME = {v: k for k, v in OP.items()}
+REG = dict(x=0, y=1, z=2, w=3)
+IN_SRC = dict(pins=0, x=1, y=2, z=3, w=4, null=5, isr=6, osr=7)
+OUT_DST = dict(pins=0, x=1, y=2, z=3, w=4, pindirs=5, pc=6, null=7, timer=8, isr=9)
+MOV_DST = dict(pins=0, x=1, y=2, z=3, w=4, pindirs=5, isr=6, osr=7)
+MOV_SRC = dict(pins=0, x=1, y=2, z=3, w=4, null=5, isr=6, osr=7)
+MOV_OP = {"": 0, "~": 1, "::": 2}
+SET_DST = dict(pins=0, x=1, y=2, z=3, w=4, pindirs=5, timer=6)
+ALU_OP = {"+": 0, "-": 1, "&": 2, "|": 3, "^": 4, "<<": 5, ">>": 6}
+FLAG_ACT = dict(set=0, clr=1, irq=2)
+LD_SIZE = {"": 0, ".lo": 1, ".hi": 2}
+SPR = dict(DIV=0, TIMER=1, TB_LO=2, TB_HI=3,
+           PINMODE=10, EVA_CFG=11, EVB_CFG=12, STATUS=13, CRC_CTL=14, CRC_VAL=15, SHIFTCTL=19)
+# D42 map; D45 (v1.1): 4-9 (captures, compares), 16-18 (matchers, line coder) and 20-31 are reserved: halt
+SPR_R = {1, 2, 3, 13, 15}                                     # engine-readable (run-time values only)
+SPR_W = {0, 1, 10, 11, 12, 13, 14, 15, 19}                    # engine-writable (13 = write-1-to-clear)
+ESC = dict(none=0, timer=1, evA=2, both=3)
+
+def cond_code(tok):
+    """condition token -> (inv, code6)."""
+    t = tok.strip()
+    if t in ("", "always"): return 0, 0x00
+    if t == "osrbit": return 0, 0x01
+    if t == "!osrbit": return 1, 0x01
+    if t == "isrbit": return 0, 0x02
+    if t == "!isrbit": return 1, 0x02
+    m = re.fullmatch(r"(!?)([xyzw])", t)
+    if m: return (0 if m.group(1) else 1), 0x04 + REG[m.group(2)]        # !x -> x==0 ; x -> x!=0
+    m = re.fullmatch(r"([xyzw])--", t)
+    if m: return 0, 0x08 + REG[m.group(1)]
+    m = re.fullmatch(r"([xyzw])(<0|>=0)", t)
+    if m: return (0 if m.group(2) == "<0" else 1), 0x0C + REG[m.group(1)]
+    m = re.fullmatch(r"(!?)pin(\d+)", t)
+    if m: return (1 if m.group(1) else 0), 0x10 + int(m.group(2))
+    m = re.fullmatch(r"(rise|fall)(\d+)", t)
+    if m: return (0 if m.group(1) == "rise" else 1), 0x20 + int(m.group(2))
+    m = re.fullmatch(r"(!?)flag(\d)", t)
+    if m: return (1 if m.group(1) else 0), 0x30 + int(m.group(2))
+    simple = {"timer": 0x38, "x==y": 0x39, "osre": 0x3A, "isrf": 0x3B, "txne": 0x3C, "rxf": 0x3D, "evA": 0x3E, "evB": 0x3F}
+    if t in simple: return 0, simple[t]
+    if t.startswith("!") and t[1:] in simple: return 1, simple[t[1:]]
+    if t == "x!=y": return 1, 0x39
+    raise ValueError("bad condition " + tok)
+
+# ------------------------------------------------------------------ assembler
+class AsmError(Exception):
+    pass
+
+def assemble(text, params=None):
+    """Returns (words, labels, listing). Syntax: see 05_FINAL_ISA_SPEC.md s8."""
+    params = dict(params or {})
+    lines, labels = [], {}
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.split(";")[0].strip()
+        if not line:
+            continue
+        while True:
+            m = re.match(r"^(\w+):\s*(.*)$", line)
+            if not m: break
+            labels[m.group(1)] = len(lines)
+            line = m.group(2).strip()
+        if line:
+            lines.append((lineno, line))
+    env = dict(params, **labels)
+    ev = lambda e: int(eval(e, {"__builtins__": {}}, env))
+    words, listing = [], []
+    for lineno, line in lines:
+        try:
+            w = _enc_line(line, ev, labels)
+        except Exception as e:
+            raise AsmError(f"line {lineno}: {line!r}: {e}")
+        words.append(w)
+        listing.append((len(words) - 1, w, line))
+    if len(words) > 128:
+        raise AsmError("program longer than 128 words")
+    return words, labels, listing
+
+def _enc_line(line, ev, labels):
+    delay, side, E = 0, 0, 0
+    m = re.search(r"\[([^\]]+)\]\s*$", line)
+    if m and not re.search(r"\[\s*[xyzw]", m.group(0)):        # not a LOAD/STORE address
+        delay = ev(m.group(1)); line = line[:m.start()].strip()
+    m = re.search(r"\bside\s+(\S+)\s*$", line)
+    if m:
+        side = ev(m.group(1)); E = 1; line = line[:m.start()].strip()
+    if not 0 <= delay <= 15: raise ValueError("delay out of range 0-15")
+    if not 0 <= side <= 31: raise ValueError("side-set out of range")
+    parts = line.split(None, 1)
+    mn = parts[0].lower(); rest = parts[1].strip() if len(parts) > 1 else ""
+    if mn == ".word":                     # raw data word (tables for LOAD/STORE); never executed
+        return ev(rest) & MASK
+    args = [a.strip() for a in rest.split(",")] if rest else []
+    def target(t):
+        v = labels[t] if t in labels else ev(t)
+        if not 0 <= v < 128: raise ValueError("target out of range")
+        return v
+    if mn == "nop":
+        op, opd = OP["MOV"], (MOV_DST["y"] << 15) | (MOV_SRC["y"] << 12)
+    elif mn == "jmp":
+        consume = 0
+        if args and args[-1].endswith(" consume"):
+            args[-1] = args[-1][:-8].strip(); consume = 1
+        c, t = ("always", args[0]) if len(args) == 1 else (args[0], args[1])
+        inv, code = cond_code(c)
+        op, opd = OP["JMP"], (inv << 17) | (code << 11) | (target(t) << 4) | (consume << 3)
+    elif mn == "wait":
+        # wait <cond> [, timeout|evA|both -> label] [consume]
+        consume = 0
+        txt = rest
+        if txt.endswith(" consume"):
+            txt = txt[:-8].strip(); consume = 1
+        esc, tgt = 0, 0
+        m = re.match(r"^(.*?),\s*(timeout|evA|both)\s*->\s*(\w+)$", txt)
+        if m:
+            txt = m.group(1).strip(); esc = {"timeout": 1, "evA": 2, "both": 3}[m.group(2)]; tgt = target(m.group(3))
+        inv, code = cond_code(txt)
+        op, opd = OP["WAIT"], (inv << 17) | (code << 11) | (tgt << 4) | (esc << 2) | (consume << 1)
+    elif mn == "in":
+        n = ev(args[1]); assert 1 <= n <= 32
+        op, opd = OP["IN"], (IN_SRC[args[0]] << 15) | ((n & 31) << 10)
+    elif mn == "out":
+        n = ev(args[1]); assert 1 <= n <= 32
+        op, opd = OP["OUT"], (OUT_DST[args[0]] << 14) | ((n & 31) << 9)
+    elif mn in ("push", "pull"):
+        flags = rest.split()
+        block = 0 if "noblock" in flags else 1
+        iff = 1 if ("iffull" in flags or "ifempty" in flags) else 0
+        op, opd = OP["PP"], ((1 if mn == "pull" else 0) << 17) | (block << 16) | (iff << 15)
+    elif mn == "mov":
+        src = args[1]; mop = ""
+        for p in ("::", "~"):
+            if src.startswith(p): mop, src = p, src[len(p):]
+        op, opd = OP["MOV"], (MOV_DST[args[0]] << 15) | (MOV_SRC[src] << 12) | (MOV_OP[mop] << 10)
+    elif mn == "set":
+        imm = ev(args[1]); assert 0 <= imm < (1 << 15), "SET immediate 0-32767"
+        op, opd = OP["SET"], (SET_DST[args[0]] << 15) | imm
+    elif mn == "alu":
+        d = args[0]
+        m = re.fullmatch(r"([xyzw])\s*(\+|-|&|\||\^|<<|>>)\s*(.+)", args[1])
+        if not m: raise ValueError("alu syntax: alu d, a op b")
+        a, o, b = m.group(1), m.group(2), m.group(3).strip()
+        if b in REG:
+            bi, bv = 0, REG[b]
+        else:
+            bi, bv = 1, ev(b); assert 0 <= bv < 1024, "ALU immediate 0-1023"
+        op, opd = OP["ALU"], (REG[d] << 16) | (REG[a] << 14) | (ALU_OP[o] << 11) | (bi << 10) | bv
+    elif mn == "flag":
+        act, n = rest.split(); n = ev(n); assert 0 <= n < 8
+        op, opd = OP["FLAG"], (FLAG_ACT[act] << 16) | (n << 13)
+    elif mn in ("load", "store") or mn.startswith("load.") or mn.startswith("store."):
+        base, _, sz = mn.partition(".")
+        sz = "." + sz if sz else ""
+        m = re.fullmatch(r"([xyzw])\s*,\s*\[\s*([xyzw])\s*(?:\+\s*(.+?))?\s*\]", rest)
+        if not m: raise ValueError("load/store syntax: load r, [ar + off]")
+        off = ev(m.group(3)) if m.group(3) else 0; assert 0 <= off < 128
+        op = OP["LDST"]
+        opd = ((1 if base == "store" else 0) << 17) | (REG[m.group(1)] << 15) | (REG[m.group(2)] << 13) | (off << 6) | (LD_SIZE[sz] << 4)
+    elif mn == "cfg":
+        a, b = args
+        if a in REG:   # read: cfg x, SPR
+            op, opd = OP["CFG"], (1 << 17) | (REG[a] << 15) | (SPR[b] << 10)
+        else:          # write: cfg SPR, x
+            op, opd = OP["CFG"], (0 << 17) | (REG[b] << 15) | (SPR[a] << 10)
+    else:
+        raise ValueError("unknown mnemonic " + mn)
+    return (op << 28) | (E << 27) | (side << 22) | (delay << 18) | opd
+
+# ------------------------------------------------------------------ decoder
+class Illegal(Exception):
+    pass
+
+def decode(w):
+    """32-bit word -> dict of fields. Raises Illegal for reserved encodings."""
+    op = (w >> 28) & 0xF
+    d = dict(op=op, E=(w >> 27) & 1, side=(w >> 22) & 31, delay=(w >> 18) & 15)
+    if not d["E"] and d["side"]: raise Illegal("side-set bits set with E = 0")
+    o = w & 0x3FFFF
+    def zero(mask):
+        if o & mask: raise Illegal(f"reserved bits set in {OPNAME.get(op, op)}: {o & mask:#x}")
+    if op in (0, 1):
+        d.update(inv=(o >> 17) & 1, cond=(o >> 11) & 63, target=(o >> 4) & 127)
+        if d["cond"] == 0x03: raise Illegal("reserved condition 0x03")
+        if op == 1 and 0x08 <= d["cond"] <= 0x0B: raise Illegal("WAIT on a decrement condition is reserved")
+        if op == 0:
+            d["consume"] = (o >> 3) & 1; zero(0x7)
+        else:
+            d["esc"] = (o >> 2) & 3; d["consume"] = (o >> 1) & 1; zero(0x1)
+    elif op == 2:
+        d.update(src=(o >> 15) & 7, n=((o >> 10) & 31) or 32); zero(0x3FF)
+    elif op == 3:
+        d.update(dst=(o >> 14) & 15, n=((o >> 9) & 31) or 32); zero(0x1FF)
+        if d["dst"] > 9: raise Illegal("reserved OUT destination")
+    elif op == 4:
+        d.update(pull=(o >> 17) & 1, block=(o >> 16) & 1, iff=(o >> 15) & 1); zero(0x7FFF)
+    elif op == 5:
+        d.update(dst=(o >> 15) & 7, src=(o >> 12) & 7, mop=(o >> 10) & 3); zero(0x3FF)
+        if d["mop"] == 3: raise Illegal("reserved MOV op")
+    elif op == 6:
+        d.update(dst=(o >> 15) & 7, imm=o & 0x7FFF)
+        if d["dst"] == 7: raise Illegal("reserved SET destination")
+    elif op == 7:
+        d.update(d=(o >> 16) & 3, a=(o >> 14) & 3, aop=(o >> 11) & 7, bi=(o >> 10) & 1, b=o & 0x3FF)
+        if d["aop"] == 7: raise Illegal("reserved ALU op")
+        if not d["bi"] and d["b"] > 3: raise Illegal("reserved ALU B bits")
+    elif op == 8:
+        d.update(act=(o >> 16) & 3, n=(o >> 13) & 7); zero(0x1FFF)
+        if d["act"] == 3: raise Illegal("reserved FLAG action")
+    elif op == 9:
+        d.update(st=(o >> 17) & 1, r=(o >> 15) & 3, ar=(o >> 13) & 3, off=(o >> 6) & 127, size=(o >> 4) & 3); zero(0xF)
+        if d["size"] == 3: raise Illegal("reserved LOAD/STORE size")
+    elif op == 10:
+        d.update(rd=(o >> 17) & 1, r=(o >> 15) & 3, spr=(o >> 10) & 31); zero(0x3FF)
+        if d["spr"] not in (SPR_R if d["rd"] else SPR_W): raise Illegal("special register not %s" % ("readable" if d["rd"] else "writable"))
+    else:
+        raise Illegal(f"reserved opcode {op}")
+    return d
+
+# ------------------------------------------------------------------ chip-level shared state
+class Shared:
+    """Flags, 48-bit time base, host IRQ lines shared by all engines."""
+    def __init__(s):
+        s.flags = 0
+        s.tb = 0
+        s.irq = []          # (engine, code, tb)
+        s.cmp = [None, None]
+
+# ------------------------------------------------------------------ engine
+class Divider:
+    def __init__(s, div=1.0):
+        s.set(div)
+    def set(s, div):
+        s.D = max(256, int(round(div * 256))); s.acc = 0
+    def rephase(s):
+        s.acc = s.D - 256        # next step() fires
+    def step(s):
+        s.acc += 256
+        if s.acc >= s.D:
+            s.acc -= s.D
+            return True
+        return False
+
+class Engine:
+    def __init__(s, words, cfg, shared, eid=0, depth=4):
+        s.mem = list(words) + [None] * (128 - len(words))   # None = never written (X)
+        s.cfg = dict(in_base=0, out_base=0, out_count=1, set_base=0, set_count=1, side_base=0,
+                     side_count=0, side_roles=[0] * 5, rev_pull=False, rev_push=False,
+                     autopull=None, autopush=None, join=None, wrap=(0, len(words) - 1),
+                     div=1.0, flagxor=0, evA=None, evB=None, crc=None,
+                     od=0, init_val={}, init_dir={}, paired=False)
+        s.cfg.update(cfg)
+        if len(words) > 64 and not s.cfg.get("paired"):     # SRAM: 64 words per engine, 128 with a stopped neighbour's SRAM
+            raise ValueError(f"program of {len(words)} words needs paired=True (borrows a stopped neighbour's SRAM)")
+        s.sh = shared; s.eid = eid
+        s.div = Divider(s.cfg["div"])
+        s.depth = depth * (2 if s.cfg["join"] else 1)
+        s.pc = 0; s.r = [0, 0, 0, 0]; s.osr = s.isr = 0
+        s.osr_cnt = 32; s.isr_cnt = 0; s.delay = 0; s.timer = 0
+        s.txf, s.rxf = [], []
+        s.waiting = False; s.pend = None
+        s.halted = False; s.status = set()
+        s.pin_val = [0] * NPINS; s.pin_dir = [0] * NPINS     # this engine's drive request
+        for p, v in s.cfg["init_val"].items(): s.pin_val[p] = v      # host presets latch while stopped
+        for p, v in s.cfg["init_dir"].items(): s.pin_dir[p] = v
+        s.pinmode_od = s.cfg["od"]                            # bitmask over the 24 pins
+        s.evlatch = [0, 0]
+        s.snap = [1] * NPINS; s.prev_snap = [1] * NPINS
+        s.crc = None
+        if s.cfg["crc"]:
+            c = s.cfg["crc"]; s.crc = dict(c); s.crc["val"] = c["init"]; s.crc.setdefault("on", True)
+        s.used = {}            # mnemonic/feature histogram
+        s.ticks = 0
+
+    # --- helpers
+    def pins_window(s, base, n):
+        return [(base + i) % NPINS for i in range(n)]
+    def read_pin(s, p):
+        return s.snap[p % NPINS]
+
+    def cond(s, inv, code):
+        c = s.cfg
+        if code == 0x00: v = True
+        elif code == 0x01: v = bool(s.osr & 1)            # D41: OUT shifts right, next bit = OSR[0]
+        elif code == 0x02: v = bool(s.isr & 1)            # D41: IN shifts left, last bit = ISR[0]
+        elif 0x04 <= code <= 0x07: v = s.r[code - 4] == 0
+        elif 0x08 <= code <= 0x0B: v = s.r[code - 8] != 0          # decrement done by caller
+        elif 0x0C <= code <= 0x0F: v = bool(s.r[code - 12] >> 31)
+        elif 0x10 <= code <= 0x1F: v = s.read_pin(c["in_base"] + code - 0x10) == 1
+        elif 0x20 <= code <= 0x2F:
+            p = (c["in_base"] + code - 0x20) % NPINS
+            a, b = s.prev_snap[p], s.snap[p]
+            return (a == 1 and b == 0) if inv else (a == 0 and b == 1)  # inv selects falling
+        elif 0x30 <= code <= 0x37: v = bool((s.sh.flags >> ((code - 0x30) ^ c["flagxor"])) & 1)
+        elif code == 0x38: v = s.timer == 0
+        elif code == 0x39: v = s.r[0] == s.r[1]
+        elif code == 0x3A: v = s.osr_cnt >= (c["autopull"][0] if c["autopull"] else 32)
+        elif code == 0x3B: v = s.isr_cnt >= (c["autopush"][0] if c["autopush"] else 32)
+        elif code == 0x3C: v = len(s.txf) > 0
+        elif code == 0x3D: v = len(s.rxf) >= s.depth
+        elif code == 0x3E: v = bool(s.evlatch[0])
+        elif code == 0x3F: v = bool(s.evlatch[1])
+        else: raise Illegal("cond")
+        return (not v) if inv else v
+
+    def consume(s, code):
+        if code == 0x3E: s.evlatch[0] = 0
+        elif code == 0x3F: s.evlatch[1] = 0
+        elif 0x30 <= code <= 0x37: s.sh.flags &= ~(1 << ((code - 0x30) ^ s.cfg["flagxor"]))
+
+    def update_events(s):
+        for k, key in enumerate(("evA", "evB")):
+            e = s.cfg[key]
+            if not e: continue
+            kind = e[0]
+            hit = False
+            if kind == "rel":       # ("rel", a, edge('rise'/'fall'/'any'/'lvl0'/'lvl1'), b, blevel)
+                _, a, edge, b, bl = e
+                pa = (s.cfg["in_base"] + a) % NPINS; pb = (s.cfg["in_base"] + b) % NPINS
+                x0, x1 = s.prev_snap[pa], s.snap[pa]
+                eh = {"rise": x0 == 0 and x1 == 1, "fall": x0 == 1 and x1 == 0, "any": x0 != x1,
+                      "lvl0": x1 == 0, "lvl1": x1 == 1}[edge]
+                hit = eh and s.snap[pb] == bl
+            elif kind == "change":   # ("change", n)
+                _, n = e
+                hit = any(s.prev_snap[(s.cfg["in_base"] + i) % NPINS] != s.snap[(s.cfg["in_base"] + i) % NPINS] for i in range(n))
+            if hit: s.evlatch[k] = 1
+
+    def crc_feed(s, bit):
+        c = s.crc
+        if not c or not c["on"]: return
+        w = c["width"]; m = (1 << w) - 1
+        if c.get("reflect"):
+            fb = (c["val"] & 1) ^ bit; c["val"] >>= 1
+            if fb: c["val"] ^= c["poly"]
+        else:
+            fb = ((c["val"] >> (w - 1)) & 1) ^ bit; c["val"] = (c["val"] << 1) & m
+            if fb: c["val"] ^= c["poly"]
+
+    def use(s, k):
+        s.used[k] = s.used.get(k, 0) + 1
+
+    # --- one system clock
+    def clock(s, snap):
+        if s.halted: return
+        s.prev_snap, s.snap = s.snap, list(snap)
+        s._age = getattr(s, "_age", 0) + 1
+        if s._age <= 3:                                 # D44: an engine starts after its synchronisers have settled:
+            s.prev_snap = s.snap; s.evlatch = [0, 0]    #      no stale levels, edges or events are seen;
+            return                                      #      it issues its first instruction on clock 4
+        s.update_events()
+        en = s.div.step()
+        if s.waiting:
+            d = s.cur
+            ok = s.cond(d["inv"], d["cond"])
+            esc = False
+            if not ok and d["esc"]:
+                if (d["esc"] & 1) and s.timer == 0: esc = True
+                if (d["esc"] & 2) and s.evlatch[0]: esc = True
+            if en and s.timer: s.timer -= 1
+            if ok or esc:
+                s.waiting = False
+                if ok and d["consume"]: s.consume(d["cond"])
+                s.pc = d["target"] if esc else s.nxt
+                s.delay = d["delay"]
+                s.div.rephase()      # next clock is an engine tick (clock-exact wake)
+            return
+        if not en: return
+        s.ticks += 1
+        if s.pend:                                # completing a stalled instruction (push)
+            if s.timer: s.timer -= 1
+            if s._push(True):
+                s.pend = None; s.pc = s.nxt; s.delay = s.cur["delay"]
+            return
+        if s.delay:
+            s.delay -= 1
+            if s.timer: s.timer -= 1
+            return
+        w = s.mem[s.pc]
+        if w is None:
+            s.halt("fetch of unwritten word"); return
+        try:
+            d = decode(w)
+        except Illegal as e:
+            s.halt(str(e)); return
+        s.cur = d
+        if d["E"]: s.apply_side(d["side"])
+        s.nxt = s.cfg["wrap"][0] if s.pc == s.cfg["wrap"][1] else (s.pc + 1) % 128
+        timer_loaded = False
+        s.extra = 0
+        done = s.execute(d)
+        if done == "timer": timer_loaded = True; done = True
+        if not timer_loaded and s.timer: s.timer -= 1
+        if done is True:
+            s.pc = s.nxt; s.delay = d["delay"] + s.extra
+        elif done == "wait":
+            s.waiting = True
+
+    def halt(s, why):
+        s.halted = True; s.status.add("illegal:" + why); s.sh.irq.append((s.eid, "error", s.sh.tb))
+
+    def apply_side(s, v):
+        c = s.cfg
+        for i in range(c["side_count"]):
+            b = (v >> i) & 1; role = c["side_roles"][i]
+            p = (c["side_base"] + i) % NPINS
+            if role == 0: s.pin_val[p] = b
+            elif role == 1: s.pin_dir[p] = b
+            elif role == 2:
+                for q in s.pins_window(c["out_base"], c["out_count"]): s.pin_dir[q] = b
+
+    def write_pins(s, base, n, val, dirs=False):
+        for i, p in enumerate(s.pins_window(base, n)):
+            if dirs: s.pin_dir[p] = (val >> i) & 1
+            else: s.pin_val[p] = (val >> i) & 1
+
+    def pull_word(s):
+        if s.txf:
+            w = s.txf.pop(0)
+            s.osr = rev32(w) if s.cfg["rev_pull"] else w; s.osr_cnt = 0; return True     # D41 bit order at the FIFO boundary
+        return False
+
+    def execute(s, d):
+        op = d["op"]; c = s.cfg; r = s.r
+        s.use(OPNAME[op])
+        if op == 0:     # JMP
+            s.use("cond%02x%s" % (d["cond"], "i" if d["inv"] else ""))
+            ok = s.cond(d["inv"], d["cond"])
+            if 0x08 <= d["cond"] <= 0x0B: r[d["cond"] - 8] = (r[d["cond"] - 8] - 1) & MASK
+            if ok:
+                if d["consume"]: s.consume(d["cond"])
+                s.nxt = d["target"]
+            return True
+        if op == 1:     # WAIT
+            s.use("cond%02x%s" % (d["cond"], "i" if d["inv"] else ""))
+            if s.cond(d["inv"], d["cond"]):
+                if d["consume"]: s.consume(d["cond"])
+                return True
+            if d["esc"]:
+                if ((d["esc"] & 1) and s.timer == 0) or ((d["esc"] & 2) and s.evlatch[0]):
+                    s.nxt = d["target"]; return True
+            return "wait"
+        if op == 2:     # IN
+            n = d["n"]; src = d["src"]
+            if src == 0:
+                bits = 0
+                for i in range(min(n, 16)): bits |= s.read_pin(c["in_base"] + i) << i   # 16-pin IN window
+            elif 1 <= src <= 4: bits = r[src - 1]
+            elif src == 5: bits = 0
+            elif src == 6: bits = s.isr
+            else: bits = s.osr
+            bits &= (1 << n) - 1 if n < 32 else MASK
+            ap = c["autopush"]
+            for i in range(n):            # feed CRC in shift order
+                if s.crc and s.crc.get("src") == "in": s.crc_feed((bits >> i) & 1)
+            s.isr = ((s.isr << n) | bits) & MASK if n < 32 else bits     # D41: IN always shifts left
+            s.isr_cnt = min(32, s.isr_cnt + n)
+            if ap and s.isr_cnt >= ap[0]:
+                if not s._push(ap[1]):
+                    s.pend = "push"; return "pend"   # sample already taken at issue; stall until room
+            return True
+        if op == 3:     # OUT
+            n = d["n"]
+            if c["autopull"] and s.osr_cnt >= c["autopull"][0]:
+                if not s.pull_word():
+                    if c["autopull"][1]: return False        # stall (side-set already applied)
+                    s.status.add("tx_underflow")
+            data = s.osr & ((1 << n) - 1) if n < 32 else s.osr          # D41: OUT always shifts right
+            s.osr = (s.osr >> n) & MASK if n < 32 else 0
+            s.osr_cnt = min(32, s.osr_cnt + n)
+            if c["autopull"] and s.osr_cnt >= c["autopull"][0]:
+                s.pull_word()                 # D40 eager refill: OSR holds the next data whenever the FIFO has it
+            if s.crc and s.crc.get("src") == "out":
+                for i in range(n): s.crc_feed((data >> i) & 1)
+            dst = d["dst"]
+            if dst == 0: s.write_pins(c["out_base"], n, data)
+            elif 1 <= dst <= 4: r[dst - 1] = data
+            elif dst == 5: s.write_pins(c["out_base"], n, data, dirs=True)
+            elif dst == 6: s.nxt = data & 127
+            elif dst == 8: s.timer = data; return "timer"
+            elif dst == 9: s.isr = data; s.isr_cnt = n
+            return True
+        if op == 4:     # PUSH/PULL
+            if d["pull"]:
+                if d["iff"] and not (s.osr_cnt >= (c["autopull"][0] if c["autopull"] else 32)): return True
+                if s.pull_word(): return True
+                if d["block"]: return False
+                s.osr = r[0]; s.osr_cnt = 0; s.status.add("tx_underflow")
+                return True
+            else:
+                if d["iff"] and not (s.isr_cnt >= (c["autopush"][0] if c["autopush"] else 32)): return True
+                return s._push(d["block"])
+        if op == 5:     # MOV
+            src = d["src"]
+            if src == 0:
+                v = 0
+                for i in range(16): v |= s.read_pin(c["in_base"] + i) << i                  # 16-pin IN window
+            elif 1 <= src <= 4: v = r[src - 1]
+            elif src == 5: v = 0
+            elif src == 6: v = s.isr
+            else: v = s.osr
+            if d["mop"] == 1: v = (~v) & MASK
+            elif d["mop"] == 2: v = int(f"{v:032b}"[::-1], 2)
+            dst = d["dst"]
+            if dst == 0: s.write_pins(c["out_base"], c["out_count"], v)
+            elif 1 <= dst <= 4: r[dst - 1] = v
+            elif dst == 5: s.write_pins(c["out_base"], c["out_count"], v, dirs=True)
+            elif dst == 6: s.isr = v; s.isr_cnt = 0
+            else: s.osr = v; s.osr_cnt = 0
+            return True
+        if op == 6:     # SET
+            dst, imm = d["dst"], d["imm"]
+            if dst == 0: s.write_pins(c["set_base"], c["set_count"], imm)
+            elif 1 <= dst <= 4: r[dst - 1] = imm
+            elif dst == 5: s.write_pins(c["set_base"], c["set_count"], imm, dirs=True)
+            elif dst == 6: s.timer = imm; return "timer"
+            return True
+        if op == 7:     # ALU
+            a = r[d["a"]]; b = d["b"] if d["bi"] else r[d["b"] & 3]
+            o = d["aop"]
+            v = [a + b, a - b, a & b, a | b, a ^ b, a << (b & 31), a >> (b & 31)][o]
+            r[d["d"]] = v & MASK
+            s.use("alu" + "+-&|^<>"[o])
+            return True
+        if op == 8:     # FLAG
+            n = d["n"] ^ c["flagxor"]
+            if d["act"] == 0: s.sh.flags |= 1 << n
+            elif d["act"] == 1: s.sh.flags &= ~(1 << n)
+            else: s.sh.irq.append((s.eid, d["n"], s.sh.tb))
+            return True
+        if op == 9:     # LOAD/STORE: 2 ticks (second tick modelled as an extra delay tick)
+            addr = (r[d["ar"]] + d["off"]) & 127
+            if d["st"]:
+                old = s.mem[addr] or 0; v = r[d["r"]]
+                s.mem[addr] = [v, (old & 0xFFFF0000) | (v & 0xFFFF), (old & 0xFFFF) | ((v & 0xFFFF) << 16)][d["size"]]
+            else:
+                m = s.mem[addr]
+                if m is None: s.halt("load of unwritten word"); return False
+                r[d["r"]] = [m, m & 0xFFFF, m >> 16][d["size"]]
+            s.extra = 1      # the stolen fetch slot: LOAD/STORE always take 2 ticks
+            return True
+        if op == 10:    # CFG (D42 map)
+            spr = d["spr"]; k = d["r"]
+            if d["rd"]:
+                if spr == 13:     # STATUS: [1:0] event latches, [2] tx_underflow, [3] rx_overflow, [6:4] TX level, [9:7] RX level
+                    v = (s.evlatch[0] | (s.evlatch[1] << 1) | (("tx_underflow" in s.status) << 2) |
+                         (("rx_overflow" in s.status) << 3) | (len(s.txf) << 4) | (len(s.rxf) << 7))
+                else:
+                    v = {1: s.timer, 2: s.sh.tb & MASK, 3: (s.sh.tb >> 32) & 0xFFFF,
+                         15: (s.crc or {}).get("val", 0)}[spr]
+                r[k] = v & MASK
+            else:
+                v = r[k]
+                if spr == 0: s.div.D = max(256, v & 0xFFFFFF); s.div.rephase()
+                elif spr == 1: s.timer = v; return "timer"
+                elif spr == 10:
+                    for i, p in enumerate(s.pins_window(c["out_base"], c["out_count"])):
+                        s.pinmode_od = (s.pinmode_od & ~(1 << p)) | (((v >> i) & 1) << p)
+                elif spr == 13:
+                    if v & 1: s.evlatch[0] = 0
+                    if v & 2: s.evlatch[1] = 0
+                    if v & 4: s.status.discard("tx_underflow")
+                    if v & 8: s.status.discard("rx_overflow")
+                elif spr == 14 and s.crc:
+                    s.crc["on"] = bool(v & 1)
+                    if v & 2: s.crc["val"] = s.crc["init"]
+                elif spr == 15 and s.crc: s.crc["val"] = v
+                elif spr == 19:   # SHIFTCTL: [4:0] autopush threshold (0 = 32), [9:5] autopull threshold
+                    if c["autopush"]: c["autopush"] = ((v & 31) or 32, c["autopush"][1])
+                    if c["autopull"]: c["autopull"] = (((v >> 5) & 31) or 32, c["autopull"][1])
+            return True
+        raise Illegal("op")
+
+    def _push(s, block):
+        if len(s.rxf) < s.depth:
+            s.rxf.append(rev32(s.isr) if s.cfg["rev_push"] else s.isr); s.isr = 0; s.isr_cnt = 0; return True
+        if block: return False
+        s.status.add("rx_overflow"); s.isr = 0; s.isr_cnt = 0
+        return True
+
+# ------------------------------------------------------------------ chip + pads
+class Chip:
+    """Engines + shared state + pad model.
+    Pads: engine drive requests go through per-pin owner + mode, reach the pad 1 clock later.
+    External models drive pads too (wired-AND for open-drain / released lines with pull-up).
+    Engines see pads `sync` clocks late (2 = default synchroniser)."""
+    def __init__(s, sync=2):
+        s.sh = Shared(); s.engines = []; s.owner = {}; s.sync = sync
+        s.pullup = set(range(NPINS)) - OUTPUT_ONLY; s.ext = []; s.clk = 0   # uo_out resets driving 0
+        s.out_reg = [None] * NPINS           # (value, drive) registered output per pin
+        s.hist = [[1] * NPINS for _ in range(sync + 1)]
+        s.pad = [0 if p in OUTPUT_ONLY else 1 for p in range(NPINS)]
+    def add(s, words, cfg, owns=()):
+        e = Engine(words, cfg, s.sh, eid=len(s.engines)); s.engines.append(e)
+        for p in owns:
+            s.owner[p] = e
+            if p in OUTPUT_ONLY: s.pad[p] = e.pin_val[p]; s.out_reg[p] = (e.pin_val[p], 1)
+        s.hist = [list(s.pad) for _ in range(s.sync + 1)]
+        return e
+    def step(s):
+        s.clk += 1; s.sh.tb += 1
+        # 1. resolve pads from registered outputs (engines) + external drivers
+        drivers = [[] for _ in range(NPINS)]
+        for p, o in enumerate(s.out_reg):
+            if o and o[1]: drivers[p].append(o[0])
+        for x in s.ext:
+            for p, v in x.drive(s.clk, s.pad).items():
+                if v is not None: drivers[p].append(v)
+        for p in range(NPINS):
+            dv = drivers[p]
+            if 0 in dv: s.pad[p] = 0
+            elif 1 in dv: s.pad[p] = 1
+            else: s.pad[p] = 1 if p in s.pullup else 0
+        s.hist.append(list(s.pad)); s.hist.pop(0)
+        snap = s.hist[0]
+        # 2. engines run one clock
+        for e in s.engines: e.clock(snap)
+        # 3. register outputs for next clock (owner mux + open-drain mode)
+        for p in range(NPINS):
+            e = s.owner.get(p)
+            if not e: s.out_reg[p] = None; continue
+            v, dr = e.pin_val[p], e.pin_dir[p]
+            if p in INPUT_ONLY: s.out_reg[p] = None
+            elif (e.pinmode_od >> p) & 1: s.out_reg[p] = (0, 1 if v == 0 else 0)
+            elif p in OUTPUT_ONLY: s.out_reg[p] = (v, 1)     # uo_out pads always drive
+            else: s.out_reg[p] = (v, dr)
+        for x in s.ext:
+            if hasattr(x, "observe"): x.observe(s.clk, s.pad)
+=== FILE checks/audit.py ===
+"""PTV-32 v1.0 encoding audit + static usage histogram over every program (run: python3 audit.py)."""
+import os, sys, random, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "isa"))
+from ptv import decode, assemble, Illegal, OPNAME, SPR, SPR_R, SPR_W
+
+RIDERS = [("E", 27, 27, None), ("side", 26, 22, None), ("delay", 21, 18, None)]
+LAYOUT = {   # opcode: [(field, hi, lo, legal values)]
+ 0: [("inv", 17, 17, None), ("cond", 16, 11, lambda v: v != 3), ("target", 10, 4, None), ("consume", 3, 3, None)],
+ 1: [("inv", 17, 17, None), ("cond", 16, 11, lambda v: v != 3 and not 8 <= v <= 11), ("target", 10, 4, None), ("esc", 3, 2, None), ("consume", 1, 1, None)],
+ 2: [("src", 17, 15, None), ("n", 14, 10, None)],
+ 3: [("dst", 17, 14, lambda v: v <= 9), ("n", 13, 9, None)],
+ 4: [("pull", 17, 17, None), ("block", 16, 16, None), ("iff", 15, 15, None)],
+ 5: [("dst", 17, 15, None), ("src", 14, 12, None), ("mop", 11, 10, lambda v: v != 3)],
+ 6: [("dst", 17, 15, lambda v: v != 7), ("imm", 14, 0, None)],
+ 7: [("d", 17, 16, None), ("a", 15, 14, None), ("aop", 13, 11, lambda v: v != 7), ("bi", 10, 10, None), ("b", 9, 0, None)],
+ 8: [("act", 17, 16, lambda v: v != 3), ("n", 15, 13, None)],
+ 9: [("st", 17, 17, None), ("r", 16, 15, None), ("ar", 14, 13, None), ("off", 12, 6, None), ("size", 5, 4, lambda v: v != 3)],
+ 10: [("rd", 17, 17, None), ("r", 16, 15, None), ("spr", 14, 10, None)],
+}
+out = []
+def say(*a): out.append(" ".join(str(x) for x in a))
+fails = 0
+def check(ok, msg):
+    global fails
+    if not ok: fails += 1; say("FAIL:", msg)
+
+# 1. field geometry
+for op, fl in LAYOUT.items():
+    used = 0
+    for name, hi, lo, _ in RIDERS + fl:
+        m = ((1 << (hi - lo + 1)) - 1) << lo
+        check(used & m == 0, f"{OPNAME[op]} field {name} overlaps"); used |= m
+    check(used < (1 << 28), f"{OPNAME[op]} fields exceed [27:0]")
+    LAYOUT[op] = (fl, (~used) & 0x3FFFF)
+say("1. geometry: fields of every opcode disjoint, inside [27:0]; riders fixed at [27:18] for all 11 opcodes")
+say("   reserved operand bits per opcode:", {OPNAME[o]: f"{LAYOUT[o][1]:#07x}" for o in LAYOUT})
+
+def legal_fields(op, rnd):
+    fl, _ = LAYOUT[op]
+    while True:
+        f = {n: rnd.randrange(1 << (hi - lo + 1)) for n, hi, lo, _ in fl}
+        if all(ok is None or ok(f[n]) for n, hi, lo, ok in fl):
+            if op == 7 and not f["bi"]: f["b"] &= 3
+            if op == 10 and f["spr"] not in (SPR_R if f["rd"] else SPR_W): continue
+            return f
+def build(op, f, E, side, delay):
+    w = (op << 28) | (E << 27) | ((side if E else 0) << 22) | (delay << 18)
+    for n, hi, lo, _ in LAYOUT[op][0]: w |= f[n] << lo
+    return w
+
+# 2. random round trip
+rnd = random.Random(7); N = 0
+for op in LAYOUT:
+    for _ in range(6000):
+        f = legal_fields(op, rnd); E = rnd.randrange(2); side = rnd.randrange(32); dl = rnd.randrange(16)
+        w = build(op, f, E, side, dl); d = decode(w); N += 1
+        for n, v in f.items():
+            key = {"n": "n"}.get(n, n)
+            got = d[key]
+            if n == "n" and op in (2, 3): got = got & 31
+            check(got == v, f"{OPNAME[op]} {n}: {v} -> {got} (w={w:#010x})")
+        check(d["E"] == E and d["delay"] == dl and d["side"] == (side if E else 0), f"riders {w:#x}")
+say(f"2. round trip: {N} random legal words encode -> decode -> identical fields")
+
+# 3. reserved encodings must halt (Illegal)
+R = 0
+for op in LAYOUT:
+    fl, rmask = LAYOUT[op]
+    bits = [b for b in range(18) if rmask >> b & 1]
+    for _ in range(500):
+        w = build(op, legal_fields(op, rnd), 0, 0, 0)
+        if bits:
+            b = rnd.choice(bits); R += 1
+            try: decode(w | (1 << b)); check(False, f"{OPNAME[op]} reserved bit {b} accepted")
+            except Illegal: pass
+        R += 1
+        try: decode(w | (3 << 22)); check(False, "side bits with E=0 accepted")
+        except Illegal: pass
+bad_values = [(0, "cond", 3), (1, "cond", 3), (1, "cond", 8), (1, "cond", 11), (3, "dst", 10), (3, "dst", 15), (5, "mop", 3),
+              (6, "dst", 7), (7, "aop", 7), (8, "act", 3), (9, "size", 3)]
+for op, fld, v in bad_values:
+    f = legal_fields(op, rnd); f[fld] = v; R += 1
+    try: decode(build(op, f, 0, 0, 0)); check(False, f"{OPNAME[op]} {fld}={v} accepted")
+    except Illegal: pass
+for spr in range(32):
+    for rd in (0, 1):
+        f = dict(rd=rd, r=0, spr=spr); w = build(10, f, 0, 0, 0); R += 1
+        ok = spr in (SPR_R if rd else SPR_W)
+        try: decode(w); check(ok, f"CFG {'rd' if rd else 'wr'} {spr} accepted")
+        except Illegal: check(not ok, f"CFG {'rd' if rd else 'wr'} {spr} rejected")
+for op in range(11, 16):
+    R += 1
+    try: decode(op << 28); check(False, f"opcode {op} accepted")
+    except Illegal: pass
+say(f"3. reserved: {R} reserved-bit / reserved-value / opcode 11-15 / CFG-access probes all halt (Illegal)")
+
+# 4. every program: assemble, decode, re-encode, histogram
+P = os.path.join(HERE, "..", "programs")
+PROGS = {"uart_fd.s": dict(N=4, W0=4, NB=8), "spi_ctrl.s": dict(D=1), "i2c_ctrl.s": dict(QL=4, QH=6, T=4000),
+         "i2c_target.s": dict(ADDR=0x50), "ws2812.s": dict(T1=3, T2=4, T3=3), "onewire.s": {}, "hdq.s": {},
+         "rcmm.s": dict(T0=100), "unio.s": dict(H=10, HDR=5, SB=600), "usb_ls_tx.s": {}, "table_4b5b.s": {},
+         "table_hist.s": {}, "flag_sync.s": {}, "slip_enc.s": {}, "tpi_tx.s": dict(D=7), "crc_tx.s": {}, "timestamp.s": {},
+         "can_tx.s": dict(TS=88, TR=26, BT=120, IDLE=1320), "eth10_tx.s": dict(NLP=200, IFG=60), "eth10_rx.s": dict(T=8),
+         "can_rx.s": dict(BT=120, TS=88, HS=5, RS=5, IDLE=1260), "spi_tgt.s": {}, "sd_host.s": dict(D=4), "sd_card.s": {},
+         "ws2812_rx.s": dict(SAMPLE=33, RESET=2400), "onewire_dev.s": dict(U=10), "jtag_host.s": dict(D=2),
+         "jtag_tap.s": dict(IDM=0x2E200A5D), "swd_host.s": dict(D=3), "swd_tgt.s": dict(DPIDR=0x2BA01477),
+         "ps2_dev.s": dict(CL=40, CH=40), "ps2_host.s": {}, "nec_tx.s": dict(GAP=4560), "nec_rx.s": {}, "pps_gen.s": {},
+         "pps_rx.s": {}, "i3c_ctrl.s": dict(Q=4, QO=9), "i3c_tgt.s": dict(DA=11), "m1553_tx.s": dict(H=27, RESP=240),
+         "m1553_rx.s": dict(T1=96, BT=57, RTA=5)}
+H = collections.Counter(); sizes = {}; total = 0
+for fn, prm in PROGS.items():
+    words, labels, listing = assemble(open(os.path.join(P, fn)).read(), prm)
+    code = [(a, w) for a, w, line in listing if not line.startswith(".word")]
+    sizes[fn] = (len(code), len(words) - len(code))
+    for a, w in code:
+        d = decode(w); total += 1
+        op = OPNAME[d["op"]]; H["op:" + op] += 1
+        if d["E"]: H["rider:side-set"] += 1
+        if d["delay"]: H["rider:delay"] += 1
+        if d["op"] in (0, 1):
+            H[f"cond:{d['cond']:#04x}{'~' if d['inv'] else ''}"] += 1
+            if d["op"] == 1 and d["esc"]: H[f"wait:esc{d['esc']}"] += 1
+            if d["consume"]: H["consume"] += 1
+        if d["op"] == 2: H[f"in:src{d['src']}"] += 1
+        if d["op"] == 3: H[f"out:dst{d['dst']}"] += 1
+        if d["op"] == 4: H[f"pp:{'pull' if d['pull'] else 'push'}{'' if d['block'] else '-noblock'}{'-if' if d['iff'] else ''}"] += 1
+        if d["op"] == 5: H[f"mov:{d['dst']}<-{d['src']}{['', '~', '::'][d['mop']]}"] += 1
+        if d["op"] == 6: H[f"set:dst{d['dst']}"] += 1
+        if d["op"] == 7: H[f"alu:{'+-&|^<>'[d['aop']]}{'i' if d['bi'] else 'r'}"] += 1
+        if d["op"] == 8: H[f"flag:{['set', 'clr', 'irq'][d['act']]}"] += 1
+        if d["op"] == 9: H[f"ldst:{'store' if d['st'] else 'load'}"] += 1
+        if d["op"] == 10: H[f"cfg:{'rd' if d['rd'] else 'wr'}{d['spr']}"] += 1
+        f = {n: d[n] & (31 if n == "n" else -1) for n, _, _, _ in LAYOUT[d["op"]][0]}
+        check(build(d["op"], f, d["E"], d["side"], d["delay"]) == w, f"{fn}@{a} re-encode")
+say(f"4. {len(PROGS)} programs, {total} instructions: every word decodes and re-encodes bit-exactly")
+say("   sizes (code words, table words):", sizes)
+say("   static usage:", dict(sorted(H.items())))
+say(f"   riders: side-set on {H['rider:side-set']}/{total} = {100*H['rider:side-set']/total:.0f}%, delay on {H['rider:delay']}/{total} = {100*H['rider:delay']/total:.0f}% of instructions")
+unused_ops = [n for n in OPNAME.values() if H["op:" + n] == 0]
+say("   opcodes never used:", unused_ops or "none")
+say(f"RESULT: {'PASS' if fails == 0 else 'FAIL'} ({fails} failures)")
+open(os.path.join(HERE, "audit.out"), "w").write("\n".join(out) + "\n")
+print("\n".join(out))
+=== FILE checks/synth/helpers.v ===
+// Helper blocks that no tier-1 program uses (v1.0 spec s2.1), synthesised to price them.
+// Same style as ptv_blocks.v: registers with synchronous load, reset.
+module capcmp (input clk, input rst, input [47:0] tb, input [3:0] cap_trig, input [1:0] cmp_we,
+               input [1:0] cmp_half, input [31:0] wdata, input [1:0] rsel, output [31:0] rdata, output [1:0] cmp_hit);
+  reg [47:0] cap [0:3]; reg [47:0] cmp [0:1];
+  integer i;
+  always @(posedge clk) if (rst) begin for (i = 0; i < 4; i = i + 1) cap[i] <= 0; cmp[0] <= 0; cmp[1] <= 0; end
+    else begin
+      for (i = 0; i < 4; i = i + 1) if (cap_trig[i]) cap[i] <= tb;
+      for (i = 0; i < 2; i = i + 1) if (cmp_we[i]) begin if (cmp_half[i]) cmp[i][47:32] <= wdata[15:0]; else cmp[i][31:0] <= wdata; end
+    end
+  assign rdata = cap[rsel][31:0];
+  assign cmp_hit[0] = (tb == cmp[0]); assign cmp_hit[1] = (tb == cmp[1]);
+endmodule
+module matchers (input clk, input rst, input [1:0] pat_we, input [1:0] mask_we, input [31:0] wdata,
+                 input [31:0] isr0, input [31:0] isr1, output [1:0] hit);
+  reg [31:0] pat [0:1]; reg [31:0] mask [0:1];
+  always @(posedge clk) if (rst) begin pat[0] <= 0; pat[1] <= 0; mask[0] <= 0; mask[1] <= 0; end
+    else begin if (pat_we[0]) pat[0] <= wdata; if (pat_we[1]) pat[1] <= wdata; if (mask_we[0]) mask[0] <= wdata; if (mask_we[1]) mask[1] <= wdata; end
+  assign hit[0] = ((isr0 & mask[0]) == pat[0]); assign hit[1] = ((isr1 & mask[1]) == pat[1]);
+endmodule
+// Minimal line coder: NRZI encode/decode, bit-stuff insert/remove after N equal bits, Manchester half-bit
+// sequencing, mode/status registers and the shift-suppress handshake to the attached engine.
+module coder (input clk, input rst, input ctl_we, input [7:0] wdata, input bit_in, input bit_valid,
+              output reg line, output reg suppress, output reg [7:0] status);
+  reg [7:0] mode; reg nrzi; reg [2:0] run; reg half; reg prev;
+  wire stuff_now = mode[1] && (run == mode[4:2]);
+  always @(posedge clk) if (rst) begin mode <= 0; nrzi <= 1; run <= 0; half <= 0; prev <= 0; line <= 1; suppress <= 0; status <= 0; end
+    else begin
+      if (ctl_we) mode <= wdata;
+      if (bit_valid) begin
+        suppress <= stuff_now;
+        if (stuff_now) begin run <= 0; nrzi <= ~nrzi; status[0] <= status[0] | (mode[5] & (bit_in == prev)); end
+        else begin
+          run <= (bit_in == prev) ? run + 1 : 0; prev <= bit_in;
+          if (mode[0]) nrzi <= bit_in ? nrzi : ~nrzi;
+        end
+        half <= mode[6] ? ~half : 0;
+        line <= mode[6] ? (bit_in ^ half) : nrzi;
+        status[7:1] <= {status[6:1], stuff_now};
+      end
+    end
+endmodule
+=== FILE mkbundle.py ===
+import sys, os
+name, files = sys.argv[1], sys.argv[2:]
+hdr = ("# PTV-32 v1.1 bundle (20 Dec 2026). Unpack from isa_final/: python3 -c \"import re,sys;s=open(sys.argv[1]).read();"
+       "[open(n,'w').write(b) for n,b in re.findall(r'^=== FILE (\\S+) ===\\n(.*?)(?=^=== FILE |\\Z)',s,re.S|re.M)]\" " + os.path.basename(name) + "\n")
+out = hdr + "".join(f"=== FILE {f} ===\n" + open(f).read() for f in files)
+open(name, "w").write(out)
+import re
+back = re.findall(r'^=== FILE (\S+) ===\n(.*?)(?=^=== FILE |\Z)', out, re.S | re.M)
+assert [n for n, _ in back] == files and all(open(n).read() == b for n, b in back)
+print(name, len(out), "bytes,", len(files), "files, round-trip OK")
