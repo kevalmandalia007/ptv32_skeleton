@@ -22,6 +22,9 @@
   "//": "v4 (21 Dec): run 0 was routing-limited (Metal3 = the only horizontal signal layer, demand 133% of",
   "//": "capacity) while setup slack was +4.2 ns. Trade slack for area: 30.4k cells instead of 40.4k (DELAY 4).",
   "SYNTH_STRATEGY": "AREA 0",
+  "//": "Real RTL: clock-gate cells instead of hold multiplexers (-10 % area) and the hand-mapped prefix adder (D62, D64). The linter checks the plain version.",
+  "VERILOG_DEFINES": ["PTV_ICG", "PTV_CELLS"],
+  "LINTER_DEFINES": ["PTV_LINT"],
 
   "//": "Timing repair in ALL corners. The default repairs only the typical corner, so the slow corner (125 C, 1.08 V) ended at",
   "//": "-4.1 ns (25 Dec). OpenROAD.STAMidPNR is removed above because this report step stops with STA-0103 when there are several",

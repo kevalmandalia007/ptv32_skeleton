@@ -1,0 +1,543 @@
+=== irig_tx
+; IRIG-A/B/G, WWVB: one 10-unit cell per symbol, high for 2 (zero), 5 (one) or 8 units (marker). U = ticks per unit.
+; Two bits per symbol from the TX FIFO; W = 10 U.
+ out y, 2
+ load x, [y + tab]
+ wait timer
+ cfg TIMER, x side 1
+ alu y, w - x
+ wait timer
+ cfg TIMER, y side 0
+tab: .word 2*U
+ .word 5*U
+ .word 8*U
+=== irig_rx
+; Pulse-width classes 0, 1, marker (2). The timer is preset to 6.5 units: expired = marker, otherwise the rest decides.
+ wait rise0
+ set timer, 13*U/2
+ set y, 2
+ wait !pin0, timeout -> put
+ cfg x, TIMER
+ set y, 1
+ alu x, x - 3*U
+ jmp x<0, put
+ set y, 0
+put: in y, 2
+=== sent_rx
+; SENT: the 56-tick calibration pulse is measured in clocks, a quarter of a tick (M / 224) becomes the divider, and every
+; nibble pulse (12 + n ticks) is then read in quarter ticks. DIV = 256 M / 224 - 256 = M (1 + 1/8 + 1/64 + 1/512) - 256.
+ set y, 32767
+ set z, 1023
+ wait fall0
+ set timer, 32767
+ wait fall0
+ cfg x, TIMER
+ alu x, y - x
+ alu y, x >> 3
+ alu x, x + y
+ alu y, y >> 3
+ alu x, x + y
+ alu y, y >> 3
+ alu x, x + y
+ alu x, x - 256
+ cfg DIV, x
+msg: set w, 7                        ; status, six data nibbles, CRC
+ set timer, 1023
+nib: wait fall0
+ cfg x, TIMER
+ set timer, 1023
+ alu x, z - x
+ alu x, x - 45                       ; 12 ticks, less half a tick and the tick the reload took
+ alu x, x >> 2
+ in x, 4
+ jmp w--, nib
+ wait fall0                          ; next calibration pulse
+ jmp msg
+=== cec_tx
+; HDMI-CEC initiator. Line = side 0 (open drain) = IN pin0, T = ticks per 0.1 ms. One FIFO word per block: 8 bits + EOM.
+; Every bit sent as 1 is read back at 1.05 ms: a low line means the arbitration is lost. The ACK of each block goes to the host.
+start: pull block
+ set timer, 37*T side 0
+ wait timer
+ set timer, 8*T side 1
+byte: set y, 8
+bit: wait timer
+ set timer, 6*T side 0
+ out x, 1
+ wait timer
+ jmp x, one
+ set timer, 9*T
+ wait timer
+ set timer, 9*T side 1
+ jmp y--, bit
+ jmp ack
+one: set timer, 9*T/2 side 1
+ wait timer
+ set timer, 27*T/2
+ jmp !pin0, lost
+ jmp y--, bit
+ack: wait timer
+ set timer, 6*T side 0
+ wait timer
+ set timer, 9*T/2 side 1
+ wait timer
+ in pins, 1
+ set timer, 27*T/2
+ push block
+ jmp x, start
+ pull block
+ jmp byte
+lost: flag irq 2
+h: jmp h
+=== cec_rx
+; HDMI-CEC follower: finds the start bit, takes the message if the header names ADDR, acknowledges every block.
+idle: wait fall0
+ set timer, 35*T
+ wait pin0, timeout -> sync
+ jmp idle
+sync: set w, 1
+ wait fall0
+byte: set y, 8
+bit: set timer, 21*T/2
+ wait timer
+ in pins, 1
+ wait fall0
+ jmp y--, bit
+ jmp !w, drive
+ set w, 0
+ mov x, isr
+ alu x, x >> 1
+ alu x, x & 15
+ alu x, x ^ ADDR
+ jmp x, skip
+drive: set timer, 15*T side 0
+ wait timer
+ mov x, isr side 1
+ push block
+ alu x, x & 1
+ jmp x, idle
+ wait fall0
+ jmp byte
+skip: mov isr, null
+ jmp idle
+=== lcd44780
+; HD44780, 8-bit bus: E = side 0, bus direction = side 1 (role 2), SET pins = R/W, RS; D0-7 = OUT window, D7 = IN pin0.
+; TX word: [7:0] data, [8] RS. The busy flag is polled before every write. Times at 60 MHz: E high 467 ns, cycle over 1 us.
+cmd: pull block side 0
+ set pins, 1 [4]
+busy: nop side 1 [15]
+ nop side 1 [11]
+ jmp !pin0, free side 1
+ nop side 0 [15]
+ nop side 0 [15]
+ jmp busy
+free: nop side 0 [15]
+ mov x, osr [15]
+ alu x, x & 256
+ jmp x, data
+ set pins, 0
+ jmp write
+data: set pins, 2
+write: out pins, 8 side 2 [5]
+ nop side 3 [15]
+ nop side 3 [11]
+ nop side 2 [15]
+ jmp cmd side 0 [10]
+=== i8080_wr
+; 8080 display bus: D0-7 and D/C as one 9-bit group, WR = side 0. 4 clocks per byte: 15 Mbyte/s.
+ out pins, 9 side 0 [1]
+ nop side 1 [1]
+=== spp_tx
+; IEEE 1284 compatibility mode: data, nStrobe = side 0, Busy = IN pin0, nAck = pin1 (falling edge latched in event A).
+ out pins, 8 [15]
+ nop [15]
+ wait !pin0
+ nop side 0 [15]
+ nop side 0 [15]
+ nop side 1 [15]
+ nop [15]
+ wait evA consume
+=== arinc_tx
+; ARINC 429: a one is a pulse on line A (SET pin 0), a zero on line B; H = ticks per half bit; 4 bit times between words.
+word: set z, 31
+bit: out x, 1
+ set y, 2
+ alu x, y - x
+ wait timer
+ mov pins, x
+ set timer, H-1
+ wait timer
+ set pins, 0
+ set timer, H-2
+ jmp z--, bit
+ wait timer
+ set timer, 8*H-4
+=== pair_rx
+; Two-wire pulse codes, ARINC 429 (IDLE = 0) and Wiegand (IDLE = 1): the line that leaves its idle level carries the bit.
+; Event A = any change in the IN window. GAP ticks without a pulse end the word. LINE1 = pin that means a one.
+ set w, 1
+ wait evA
+bit: wait evA, timeout -> gap consume
+ set timer, GAP
+ in pins, 2
+ mov x, isr
+ alu x, x ^ 3*IDLE
+ alu x, x & 3
+ jmp !x, bit                         ; back to idle
+ alu y, y << 1
+ alu x, x >> LINE1
+ alu x, x & 1
+ alu y, y | x
+ jmp bit
+gap: mov isr, y
+ push block
+ set y, 0
+ wait evA
+=== stepdir
+; Step / direction: every word is one step, [0] direction, [31:1] ticks to the next step. The pulse is 16 ticks long.
+ out pins, 1
+ out y, 31
+ wait timer
+ cfg TIMER, y side 1 [15]
+ nop side 0
+=== servo
+; Hobby servo: pulse width in ticks from the FIFO, the last one is repeated. W = frame length in ticks.
+ pull noblock
+ mov x, osr
+ alu y, w - x
+ wait timer
+ cfg TIMER, x side 1
+ wait timer
+ cfg TIMER, y side 0
+=== dshot600
+; DShot600: 100 clocks per bit, high for 37 (zero) or 75 (one). 16-bit frames, MSB first.
+ pull block
+ set y, 15
+bit: out x, 1 side 1 [15]
+ nop [15]
+ nop [4]
+ mov pins, x [15]
+ nop [15]
+ nop [5]
+ nop side 0 [9]
+ jmp y--, bit [14]
+ nop [15]
+=== dht
+; DHT11 / DHT22, tick = 1 us: start pulse, presence, then 40 bits that are told apart 40 us after their rising edge.
+ pull block
+ set timer, 1100 side 0
+ wait timer
+ set timer, 100 side 1
+ wait !pin0, timeout -> err
+ set timer, 100
+ wait pin0, timeout -> err
+ set timer, 100
+ wait !pin0, timeout -> err
+ set y, 39
+bit: set timer, 100
+ wait pin0, timeout -> err
+ set timer, 40
+ wait timer
+ in pins, 1
+ set timer, 100
+ wait !pin0, timeout -> err
+ jmp y--, bit
+ push block
+err: flag irq 3
+h: jmp h
+=== dali_tx
+; DALI forward frame: start bit and 16 bits, Manchester, one = low then high. H = ticks per half bit.
+ pull block
+ set x, 16
+bit: mov pins, ~osr [H-1]
+ out pins, 1 [H-2]
+ jmp x--, bit
+ set pins, 1
+ set timer, 4*H
+ wait timer
+=== dali_rx
+; Backward frame, 8 bits: from the middle of a bit 1.5 half bits on is the first half of the next one, that is its inverse.
+ set w, 1
+idle: wait !pin0
+ wait pin0
+ set x, 7
+bit: set timer, 3*H/2
+ wait timer
+ in pins, 1
+ cfg STATUS, w
+ wait evA consume
+ jmp x--, bit
+ mov isr, ~isr
+ push block
+ set timer, 4*H
+ wait timer
+ jmp idle
+=== joybus
+; N64 / GameCube controller side: answers command 1 with 32 preloaded bits. Line = side 0 = OUT pin (open drain), U = clocks per us.
+idle: pull block                     ; the reply must be there before the console asks
+again: set y, 7
+rx: wait fall0
+ set timer, 2*U-6
+ wait timer
+ in pins, 1
+ jmp y--, rx
+ wait fall0
+ wait rise0
+ mov x, isr
+ alu x, x & 255
+ alu x, x ^ 1
+ jmp x, again
+ set timer, 2*U
+ set y, 31
+tx: wait timer
+ set timer, U-2 side 0
+ wait timer
+ out pins, 1
+ set timer, 2*U-4
+ wait timer
+ set timer, U-3 side 1
+ jmp y--, tx
+ wait timer
+ set timer, 2*U side 0
+ wait timer
+ jmp idle side 1
+=== pdm
+; Stereo PDM microphones: clock = side 0, 2.5 MHz; each phase is sampled at its end.
+ in pins, 1 side 1 [11]
+ in pins, 1 side 0 [11]
+=== dcc
+; NMRA DCC: bit 1 = two half periods of 58 us, bit 0 = 100 us, on two complementary pins. The track must never go quiet, so an
+; empty FIFO sends ones: PULL copies X (all ones). Two table words with the half periods in ticks.
+ pull noblock ifempty
+ out y, 1
+ load y, [y + tab]
+ wait timer
+ cfg TIMER, y side 1
+ wait timer
+ cfg TIMER, y side 2
+tab: .word H0
+ .word H1
+=== mii_tx
+; MII transmit at 10 Mbit/s (TX_CLK 2.5 MHz from the PHY, pin0): X = nibbles of preamble and SFD - 1, Y = nibbles of data - 1,
+; then the CRC-32 is appended. TXD = OUT window, TX_EN = SET pin 0.
+ pull block
+ out x, 8
+ out y, 24
+ set z, 3
+ wait fall0
+ set pins, 1
+pre: out pins, 4
+ wait fall0
+ jmp x--, pre
+ cfg CRC_CTL, z
+dat: out pins, 4
+ wait fall0
+ jmp y--, dat
+ set w, 0
+ cfg CRC_CTL, w
+ cfg x, CRC_VAL
+ mov osr, ~x
+ set y, 7
+fcs: out pins, 4
+ wait fall0
+ jmp y--, fcs
+ set pins, 0
+h: jmp h
+=== mii_rx
+; MII receive at 10 Mbit/s: RXD = IN pin0-3, RX_CLK = pin4, RX_DV = pin5. Finds the SFD, delivers the frame, then the CRC register.
+; A good frame leaves the fixed CRC-32 remainder.
+idle: wait pin5
+sfd: wait rise4
+ in pins, 4
+ mov x, isr
+ alu x, x & 15
+ alu x, x ^ 13
+ jmp x, sfd
+ mov isr, null
+ set z, 3
+ cfg CRC_CTL, z
+ cfg MODE, w                         ; W = set-up with autopush on
+nib: wait rise4
+ jmp !pin5, end
+ in pins, 4
+ jmp nib
+end: set z, 2
+ cfg x, CRC_VAL
+ push block
+ mov isr, x
+ push block
+h: jmp h
+=== endat
+; EnDat 2.2, 2 MHz: CLK = side 0 (idle high), DE = side 1, data direction = side 2 (role 1). Two clocks, six mode bits out,
+; turnaround, then clock until the start bit appears and read X+1 bits LSB first; the cable delay is covered by the search.
+ pull block side 1
+ out x, 8
+ set y, 5
+ nop side 0 [14]
+ nop side 1 [14]
+ nop side 0 [14]
+ nop side 7 [14]
+mode: out pins, 1 side 6 [14]
+ jmp y--, mode side 7 [14]
+ nop side 6 [14]
+ set y, 2 side 1 [14]
+blind: nop side 0 [14]                ; nobody drives the line until the encoder has seen the turnaround
+ jmp y--, blind side 1 [14]
+find: nop side 0 [14]
+ nop side 1 [12]
+ jmp !pin0, find [1]                 ; same place in the bit as the sample below
+rd: nop side 0 [14]
+ nop side 1 [12]
+ in pins, 1
+ jmp x--, rd
+ push block
+h: jmp h
+=== canfd_node
+; CAN FD receiver, base format with bit-rate switch: header at the nominal rate (BN, sample SN), from the sample point of BRS on
+; at the data rate (BD, SD), CRC-17 checked on the chip, acknowledge. RX = IN pin0, TX = side 0. 1 engine, two SRAMs.
+; To the host: raw bits up to the end of the data (autopush 32, rest at the end), then stuff count and CRC as received, then IRQ 1.
+; X real bits to go, Y equal bits before a stuff bit is due, W last bit, Z real bits received. The OSR holds what comes next.
+idle: set timer, 10*BN
+ wait !pin0, timeout -> ready
+ wait pin0
+ jmp idle
+ready: set z, dlc
+ mov osr, z
+ mov isr, null
+ set w, 1
+ cfg CRC_CTL, w
+ cfg CRC_VAL, w                      ; the CRC-17 starts from 1 on the wire side
+ cfg STATUS, w
+ set y, 4
+ set x, 16
+ wait evA consume
+ set timer, SN-4
+ wait timer
+nsmp: set timer, BN-2
+ in pins, 1
+ jmp pin0, nhi
+ jmp !w, neq
+ set w, 0
+ jmp nne
+nhi: jmp w, neq
+ set w, 1
+nne: jmp !y, nstf
+ set y, 4
+nreal: alu z, z << 1
+ alu z, z | w
+ jmp x--, nnext
+ alu x, z & 7                        ; FDF res BRS = 1 0 1, otherwise not our format
+ alu x, x ^ 5
+ jmp x, idle
+ set timer, BD-17                    ; data rate from the sample point of BRS, 15 clocks ago on this path
+ set x, 4
+ jmp free
+nstf: set y, 4
+ jmp nnext
+neq: jmp !y, idle                    ; six equal bits: error frame
+ alu y, y - 1
+ jmp nreal
+nnext: wait evA, timeout -> nsmp consume
+ set timer, SN-5
+ wait timer
+ jmp nsmp
+free: wait timer                     ; the work took longer than the next edge may take: no resynchronisation for this one bit
+ jmp evA, smp consume
+smp: set timer, BD-2
+ in pins, 1
+ jmp pin0, hi
+ jmp !w, eq
+ set w, 0
+ jmp ne
+hi: jmp w, eq
+ set w, 1
+ne: jmp !y, stf
+ set y, 4
+real: alu z, z << 1
+ alu z, z | w
+ jmp x--, next
+ out pc, 7
+stf: set y, 4
+ jmp next
+eq: jmp !y, idle
+ alu y, y - 1
+ jmp real
+next: wait evA, timeout -> smp consume
+ set timer, SD-7
+ wait timer
+ jmp smp
+dlc: alu z, z & 15                   ; ESI and DLC are in: bits of data - 1 from the table
+ load x, [z + tab]
+ set z, tail
+ mov osr, z
+ jmp x<0, tail
+ jmp free
+tail: push block                     ; now every group of 4 bits has a fixed stuff bit in front: stuff count, then the CRC-17
+ set z, 0
+ set y, 4
+grp: wait timer
+ set timer, BD-2
+ set x, 3
+crc: wait timer
+ set timer, BD-2
+ in pins, 1
+ jmp x--, crc
+ cfg CRC_CTL, z                      ; the received CRC itself is not part of the sum
+ jmp y--, grp
+ wait timer
+ set timer, BD-2
+ wait timer
+ set timer, BD-2
+ in pins, 1
+ mov z, ::isr
+ alu z, z >> 15
+ cfg x, CRC_VAL
+ alu z, z ^ x
+ wait timer                          ; sample point of the CRC delimiter: nominal rate again
+ set timer, BN-SN-1
+ jmp z, wrong
+ wait timer
+ set timer, BN-2 side 0              ; acknowledge
+ wait timer
+ push block side 1
+ flag irq 1
+ jmp idle
+wrong: flag irq 2
+ jmp idle
+tab: .word 0xFFFFFFFF
+ .word 7
+ .word 15
+ .word 23
+ .word 31
+ .word 39
+ .word 47
+ .word 55
+ .word 63
+ .word 95
+ .word 127
+ .word 159
+ .word 191
+ .word 255
+ .word 383
+ .word 511
+=== canfd_tx
+; CAN FD transmitter for a frame that the host has stuffed and closed with its CRC: X+1 bits up to and with BRS at the nominal
+; rate, Y+1 bits up to and with the CRC delimiter at the data rate, then Z+1 nominal ones. The rate changes at the sample points.
+ pull block
+ out x, 8
+ out y, 12
+ out z, 12
+hdr: wait timer
+ out pins, 1
+ set timer, BN-3
+ jmp x--, hdr
+ set timer, SN+BD-SD-4
+dat: wait timer
+ out pins, 1
+ set timer, BD-3
+ jmp y--, dat
+ set timer, SD+BN-SN-4
+end: wait timer
+ out pins, 1
+ set timer, BN-3
+ jmp z--, end

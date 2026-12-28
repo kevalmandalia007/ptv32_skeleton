@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "PTV-32 protocol emulator (skeleton hardening run)"      # Project title
+  title:        "PTV-32 protocol emulator"      # Project title
   author:       "Keval Mandalia and team"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Skeleton of a 4-engine programmable protocol emulator: 8 IHP SRAM macros, placeholder logic of the real size"      # One line description of what your project does
+  description:  "Four small programmable engines that speak any protocol you load into them: UART, SPI, I2C, CAN, JTAG, SWD, USB low speed, 10BASE-T and many more, several at once"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
 
@@ -11,52 +11,65 @@ project:
   tiles: "8x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_ptv32_skeleton"
+  top_module:  "tt_um_kevalmandalia007_ptv32"
 
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.
   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
     - "project.v"
-    - "ptv_engine_skel.v"
-    - "ptv_dp.v"
-    - "ptv_comb.v"
-    - "ptv_filler.v"
+    - "ptv_core.v"
+    - "ptv_host.v"
+    - "ptv_hlink.v"
+    - "ptv_bus.v"
     - "ptv_link.v"
+    - "ptv_mempair.v"
+    - "ptv_pads.v"
+    - "ptv_engine.v"
+    - "ptv_decode.v"
+    - "ptv_cond.v"
+    - "ptv_datapath.v"
+    - "ptv_add32.v"
+    - "ptv_tick.v"
+    - "ptv_txq.v"
+    - "ptv_rxq.v"
+    - "ptv_crc.v"
+    - "ptv_pins.v"
+    - "ptv_reg.v"
     - "sram_bb.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "P0 protocol in"
-  ui[1]: "P1 protocol in"
-  ui[2]: "P2 protocol in"
-  ui[3]: "P3 protocol in"
-  ui[4]: "P4 protocol in"
-  ui[5]: "host CS (P20)"
-  ui[6]: "host SCK (P21)"
-  ui[7]: "host MOSI (P22)"
+  ui[0]: "P0 protocol input"
+  ui[1]: "P1 protocol input"
+  ui[2]: "P2 protocol input"
+  ui[3]: "P3 protocol input"
+  ui[4]: "P4 protocol input"
+  ui[5]: "host MOSI"
+  ui[6]: "host SCK"
+  ui[7]: "host CS (active low)"
 
   # Outputs
-  uo[0]: "P13 protocol out"
-  uo[1]: "P14 protocol out"
-  uo[2]: "P15 protocol out"
-  uo[3]: "P16 protocol out"
-  uo[4]: "P17 protocol out"
-  uo[5]: "P18 protocol out"
-  uo[6]: "P19 protocol out"
-  uo[7]: "host MISO / IRQ (P23)"
+  uo[0]: "P13 protocol output"
+  uo[1]: "P14 protocol output"
+  uo[2]: "P15 protocol output"
+  uo[3]: "P16 protocol output"
+  uo[4]: "P17 protocol output"
+  uo[5]: "P18 protocol output"
+  uo[6]: "P19 protocol output"
+  uo[7]: "host MISO / READY, interrupt while CS is high"
 
   # Bidirectional pins
-  uio[0]: "P5 protocol in/out"
-  uio[1]: "P6 protocol in/out"
-  uio[2]: "P7 protocol in/out"
-  uio[3]: "P8 protocol in/out"
-  uio[4]: "P9 protocol in/out"
-  uio[5]: "P10 protocol in/out"
-  uio[6]: "P11 protocol in/out"
-  uio[7]: "P12 protocol in/out"
+  uio[0]: "P5 protocol I/O, spike filter, open drain"
+  uio[1]: "P6 protocol I/O, spike filter, open drain"
+  uio[2]: "P7 protocol I/O, spike filter, open drain"
+  uio[3]: "P8 protocol I/O, spike filter, open drain"
+  uio[4]: "P9 protocol I/O, spike filter, open drain"
+  uio[5]: "P10 protocol I/O, spike filter, open drain"
+  uio[6]: "P11 protocol I/O, spike filter, open drain"
+  uio[7]: "P12 protocol I/O, spike filter, open drain"
 
 # Do not change!
 yaml_version: 6

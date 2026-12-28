@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+concurrency:                      # a build takes about 3 hours: a newer push replaces it
+  group: gds-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gds:
     runs-on: ubuntu-26.04
@@ -31,6 +35,23 @@ jobs:
       - name: Run Tiny Tapeout Precheck
         uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
 
-  # gl_test removed: the skeleton is not functional (no cocotb test). Restore it with the real RTL.
+  gl_test:
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
-  # viewer job removed: it needs GitHub Pages enabled on the repository. Copy it back from ttihp-verilog-template when wanted.
+      - name: GL test
+        uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
+
+  viewer:                         # needs GitHub Pages: repository Settings > Pages > Source: GitHub Actions
+    needs: gds
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to verify the deployment originates from an appropriate source
+    steps:
+      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a

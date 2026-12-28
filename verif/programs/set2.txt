@@ -1,0 +1,908 @@
+=== spi_tgt
+start: out pins, 1
+ set x, 7
+ mov isr, null
+sel: wait !pin2
+bit: wait rise1, evA -> desel side 1
+ in pins, 1
+ wait fall1, evA -> desel
+ out pins, 1
+ jmp x--, bit
+ set x, 7
+desel: set pindirs, 0
+ jmp evA, d2 consume
+d2: set y, 7
+ jmp x==y, sel
+ out null, 32
+ jmp start
+=== sd_host
+idle: out pc, 7
+clocks: out x, 25
+ set pins, 3
+ckb: nop side 1 [D]
+ jmp x--, ckb side 0 [D]
+ jmp idle
+speed: out x, 25
+ cfg DIV, x
+ jmp idle
+cmd: out z, 25
+ set pins, 1
+ set x, 47
+cbit: out pins, 1
+ nop side 1 [D]
+ jmp x--, cbit side 0 [D-1]
+ out null, 16
+ set pins, 1
+ set y, 7
+hunt: mov isr, null
+ set x, 7
+hb: nop side 1 [D]
+ in pins, 1 side 0 [D]
+ jmp x--, hb
+ mov w, isr
+ alu w, w & 128
+ jmp !w, r1
+ jmp y--, hunt
+r1: push block
+ jmp !z, idle
+ set y, 0
+ set z, 0
+ jmp dw
+rblock: out y, 25
+th: mov isr, null
+ set x, 7
+tb: nop side 1 [D]
+ in pins, 1 side 0 [D]
+ jmp x--, tb
+ mov w, isr
+ alu w, w ^ 254
+ jmp !w, data
+ jmp y--, th
+ push block
+ jmp idle
+data: set z, 3
+ cfg CRC_CTL, z
+ set y, NW-1
+dw: set x, 31
+db: nop side 1 [D]
+ in pins, 1 side 0 [D]
+ jmp x--, db
+ push block
+ jmp y--, dw
+ jmp !z, idle
+ set x, 15
+crb: nop side 1 [D]
+ in pins, 1 side 0 [D]
+ jmp x--, crb
+ cfg y, CRC_VAL
+ mov isr, y
+ push block
+ jmp idle
+=== sd_card
+start: mov x, ~null
+ pull noblock
+ out pins, 1
+ mov isr, null
+sel: wait !pin2
+byte: set y, 6
+b: wait rise1, evA -> desel side 1
+ in pins, 1
+ wait fall1, evA -> desel
+ out pins, 1
+ jmp y--, b
+ wait rise1, evA -> desel
+ in pins, 1
+ pull noblock
+ wait fall1, evA -> desel
+ out pins, 1
+ jmp byte
+desel: set pindirs, 0
+ jmp evA, start consume
+=== ws2812_rx
+start: wait rise0
+bit: set timer, SAMPLE
+ wait timer
+ in pins, 1
+ wait !pin0
+ set timer, RESET
+ wait rise0, timeout -> latch
+ jmp bit
+latch: mov isr, null
+ flag irq 1
+ jmp start
+=== onewire_dev
+init: set z, 1
+rst0: wait evA consume
+ set timer, 300*U
+ wait pin0, timeout -> rsth
+ jmp rst0
+rsth: wait pin0
+ set timer, 30*U
+ wait timer
+ set pins, 0
+ set timer, 120*U
+ wait timer
+ set pins, 1
+ mov isr, null
+ set w, 1
+ cfg STATUS, w
+ jmp !z, resume
+word: jmp !txne, rst0
+ pull block
+ out y, 1
+ out x, 5
+resume: set z, 0
+ jmp y, tx
+rx: wait evA consume
+ set timer, 28*U-3
+ wait timer
+ in pins, 1
+ set timer, 400*U
+ wait pin0, timeout -> rsth
+ set z, 1
+ jmp x--, rx
+ push block
+ jmp word
+tx: wait evA consume
+ jmp osrbit, t1
+ set pins, 0
+ set timer, 30*U-4
+ wait timer
+ set pins, 1
+t1: set timer, 400*U
+ wait pin0, timeout -> rsth
+ set z, 1
+ out null, 1
+ jmp x--, tx
+ jmp word
+=== can_tx
+start: pull block
+ out x, 32
+ set z, 3
+ cfg CRC_CTL, z
+ mov isr, null
+ set w, 1
+idl: set timer, IDLE
+ wait !pin0, timeout -> next
+ jmp idl
+cell: mov pins, w
+ set timer, TS
+ wait timer
+ set timer, TR
+ jmp !w, decide
+ jmp !pin0, lost
+decide: jmp !y, stuff
+ jmp !x, fend
+next: alu x, x - 1
+ out z, 1
+ alu z, z ^ w
+ jmp !z, same
+ alu w, w ^ 1
+ set y, 4
+ jmp wend
+same: alu y, y - 1
+wend: wait timer
+ jmp cell
+stuff: alu w, w ^ 1
+ set y, 4
+ jmp wend
+fend: jmp isrbit, tail
+ mov isr, ~null
+ cfg z, CRC_VAL
+ alu z, z << 16
+ mov osr, z
+ out null, 16
+ set x, 15
+ jmp next
+tail: wait timer
+ nop
+ set pins, 1
+ set timer, BT-3
+ wait timer
+ set timer, TS
+ wait timer
+ nop
+ jmp pin0, noack
+ mov isr, null
+ push block
+ jmp start
+noack: flag irq 4
+ jmp start
+lost: flag irq 5
+ jmp isrbit, start
+fl: jmp x--, fo
+ jmp start
+fo: out null, 1
+ jmp fl
+=== can_rx
+idle: set timer, IDLE
+ wait !pin0, timeout -> ready
+ jmp idle
+ready: set w, 1
+ cfg STATUS, w
+ wait evA consume
+ set timer, TS-HS
+ set z, 3
+ cfg CRC_CTL, z
+ set z, 2
+ mov isr, null
+ set x, 18
+ set y, 5
+ wait timer
+samp: set timer, BT-2
+ jmp !y, stuff
+ jmp pin0, s1
+ jmp !w, eq
+ set w, 0
+ jmp ne
+s1: jmp w, eq
+ set w, 1
+ne: set y, 4
+ jmp dat
+eq: alu y, y - 1
+dat: in pins, 1
+ jmp x--, next
+ jmp !z, crcd
+ alu z, z - 1
+ jmp !z, crcf
+ alu z, z - 1
+ jmp z, dlc
+ mov x, isr
+ alu x, x & 32
+ jmp !x, dlc
+ set z, 3
+ set x, 19
+ jmp next
+dlc: set z, 1
+ mov x, isr
+ alu x, x & 64
+ jmp x, crcf
+ mov x, isr
+ alu x, x & 8
+ jmp x, eight
+ mov x, isr
+ alu x, x & 7
+ jmp !x, crcf
+ alu x, x << 3
+ alu x, x - 1
+ jmp free
+eight: set x, 63
+ jmp free
+crcf: set z, 0
+ set x, 14
+free: wait timer
+ jmp evA, samp consume
+ jmp samp
+stuff: jmp pin0, st1
+ jmp !w, serr
+ jmp sok
+st1: jmp w, serr
+sok: alu w, w ^ 1
+ set y, 4
+next: wait evA, timeout -> samp consume
+ set timer, TS-RS
+ wait timer
+ jmp samp
+crcd: push noblock
+ cfg x, CRC_VAL
+ mov isr, x
+ push noblock
+ jmp y, dl
+ wait timer
+ set timer, BT-2
+dl: wait timer
+ jmp !pin0, ferr
+ set timer, BT-TS-2
+ wait timer
+ jmp x, idle
+ set pins, 0
+ set timer, BT-2
+ wait timer
+ set pins, 1
+ jmp idle
+serr: flag irq 6
+ jmp idle
+ferr: flag irq 7
+ jmp idle
+=== jtag_host
+start: pull block
+ out x, 32
+ out pins, 2
+loop: jmp x--, cont side 1 [D]
+ in pins, 1 side 0 [D]
+ push block
+ jmp start
+cont: in pins, 1 side 0
+ out pins, 2 [D-1]
+=== jtag_tap
+cyc: wait evA consume
+ load y, [x + TBL]
+ mov osr, y
+ jmp !pin2, n0
+ alu y, y >> 4
+n0: alu y, y & 15
+ out null, 8
+ out pc, 7
+nx: mov x, y
+ wait evB consume
+ load y, [x + TBL]
+ mov osr, y
+ out null, 15
+ out pc, 7
+capdr: load z, [x + IRA-3]
+ alu w, z ^ 8
+ jmp !w, cid
+ alu w, z ^ 1
+ jmp !w, cus
+ mov isr, null
+ set w, 0
+ jmp nx
+cid: load z, [x + IDA-3]
+ mov isr, z
+ set w, 31
+ jmp nx
+cus: load z, [x + USA-3]
+ mov isr, z
+ set w, 7
+ jmp nx
+capir: set z, 8
+ mov isr, z
+ set w, 3
+ jmp nx
+shift: in pins, 1
+ jmp nx
+tdo: mov z, isr
+ alu z, z >> w
+ mov pins, z
+ jmp cyc
+upddr: load z, [x + IRA-8]
+ alu z, z ^ 1
+ jmp z, cyc
+ mov z, isr
+ alu z, z & 255
+ store z, [x + USA-8]
+ jmp cyc
+updir: mov z, isr
+ alu z, z & 15
+ store z, [x + IRA-15]
+ jmp cyc
+tlr: set z, 8
+ store z, [x + IRA]
+ jmp cyc
+TBL: .word 1 | 0 << 4 | nx << 8 | tlr << 15
+ .word 1 | 2 << 4 | nx << 8 | cyc << 15
+ .word 3 | 9 << 4 | nx << 8 | cyc << 15
+ .word 4 | 5 << 4 | capdr << 8 | cyc << 15
+ .word 4 | 5 << 4 | shift << 8 | tdo << 15
+ .word 6 | 8 << 4 | nx << 8 | cyc << 15
+ .word 6 | 7 << 4 | nx << 8 | cyc << 15
+ .word 4 | 8 << 4 | nx << 8 | cyc << 15
+ .word 1 | 2 << 4 | nx << 8 | upddr << 15
+ .word 10 | 0 << 4 | nx << 8 | cyc << 15
+ .word 11 | 12 << 4 | capir << 8 | cyc << 15
+ .word 11 | 12 << 4 | shift << 8 | tdo << 15
+ .word 13 | 15 << 4 | nx << 8 | cyc << 15
+ .word 13 | 14 << 4 | nx << 8 | cyc << 15
+ .word 11 | 15 << 4 | nx << 8 | cyc << 15
+ .word 1 | 2 << 4 | nx << 8 | updir << 15
+IRA: .word 8
+IDA: .word IDM
+USA: .word 0
+=== swd_host
+start: pull block side 2
+ jmp !osrbit, lreset
+ mov z, osr
+ set x, 7
+req: out pins, 1 side 2 [D]
+ jmp x--, req side 3 [D]
+ nop side 0 [D]
+ nop side 1 [D]
+ mov isr, null
+ set x, 2
+ack: nop side 0 [D]
+ in pins, 1 side 1
+ jmp x--, ack side 1 [D-1]
+ mov y, isr
+ push block
+ alu y, y ^ 4
+ alu z, z & 4
+ jmp y, bad
+ jmp z, read
+ nop side 0 [D]
+ nop side 1 [D]
+ pull block
+ set x, 32
+wd: out pins, 1 side 2 [D]
+ jmp x--, wd side 3 [D]
+ jmp idle
+read: set x, 31
+rd: nop side 0 [D]
+ in pins, 1 side 1
+ jmp x--, rd side 1 [D-1]
+ push block
+ nop side 0 [D]
+ in pins, 1 side 1 [D]
+ push block
+tat: nop side 0 [D]
+ nop side 1 [D]
+idle: set pins, 0 side 2 [D]
+ nop side 3 [D]
+ nop side 2 [D]
+ jmp start side 3 [D]
+bad: jmp !z, wflush
+ jmp tat
+wflush: pull block
+ pull block
+ jmp tat
+lreset: set pins, 1
+ set x, 55
+lr: nop side 2 [D]
+ jmp x--, lr side 3 [D]
+ jmp idle
+=== swd_tgt
+scan: wait evA consume
+ jmp !pin0, scan
+ mov isr, null
+ set x, 6
+rq: wait evA consume
+ in pins, 1
+ jmp x--, rq
+ mov y, isr
+ alu z, y & 3
+ alu z, z ^ 1
+ jmp z, resync
+ alu y, y >> 2
+ alu z, y >> 1
+ alu z, z ^ y
+ alu w, z >> 2
+ alu w, w ^ z
+ alu z, z >> 4
+ alu z, z ^ w
+ alu z, z & 1
+ jmp z, resync
+ alu z, y & 16
+ set w, 2
+ jmp z, answer
+ set w, 1
+answer: mov osr, w
+ wait evA consume
+ out pins, 1 side 1
+ wait evA consume
+ out pins, 1
+ wait evA consume
+ out pins, 1
+ alu w, w ^ 1
+ jmp w, rel
+ alu z, y & 6
+ alu w, y & 8
+ jmp w, rdat
+ wait evA consume
+ set pindirs, 0
+ wait evA consume
+ mov isr, null
+ set x, 31
+wb: wait evA consume
+ in pins, 1
+ jmp x--, wb
+ mov y, ::isr
+ wait evA consume
+ mov isr, null
+ in pins, 1
+ mov w, y
+ alu x, w >> 16
+ alu w, w ^ x
+ alu x, w >> 8
+ alu w, w ^ x
+ alu x, w >> 4
+ alu w, w ^ x
+ alu x, w >> 2
+ alu w, w ^ x
+ alu x, w >> 1
+ alu w, w ^ x
+ alu w, w & 1
+ mov x, isr
+ alu w, w ^ x
+ jmp w, wderr
+ mov isr, y
+ push noblock
+ jmp !z, scan
+ store y, [z + REGS]
+ jmp scan
+wderr: set x, 0
+ load w, [x + REGS+4]
+ alu w, w | 128
+ store w, [x + REGS+4]
+ jmp scan
+rdat: load y, [z + REGS]
+ set w, 3
+ cfg CRC_CTL, w
+ mov osr, y
+ set x, 31
+rb: wait evA consume
+ out pins, 1
+ jmp x--, rb
+ cfg w, CRC_VAL
+ mov osr, w
+ wait evA consume
+ out pins, 1
+rel: wait evA consume
+ set pindirs, 0
+ wait evA consume
+ jmp scan
+resync: wait evA consume
+ jmp pin0, resync
+ jmp scan
+REGS: .word DPIDR
+ .word 0
+ .word 0
+ .word 0
+ .word 0
+ .word 0
+ .word 0
+=== ps2_dev
+idle: jmp !pin1, host
+ jmp !txne, idle
+ set timer, 50
+ wait !pin1, timeout -> go
+ jmp idle
+go: pull block
+ set w, 3
+ cfg CRC_CTL, w
+ out y, 8
+ cfg z, CRC_VAL
+ alu z, z << 9
+ alu y, y << 1
+ alu y, y | z
+ set z, 1024
+ alu y, y | z
+ mov osr, y
+ set x, 10
+bit: out pins, 1
+ set timer, 5
+ wait timer
+ set timer, CL side 0
+ wait timer
+ set timer, CH-6 side 1
+ wait timer
+ jmp !x, idle
+ alu x, x - 1
+ jmp pin1, bit
+abort: set pins, 1
+ flag irq 3
+ jmp idle
+host: wait pin1
+ jmp pin0, idle
+ mov isr, null
+ set x, 9
+rxb: set timer, CL side 0
+ wait timer
+ set timer, CH/2 side 1
+ wait timer
+ in pins, 1
+ set timer, CH/2
+ wait timer
+ jmp x--, rxb
+ set pins, 0
+ set timer, 5
+ wait timer
+ set timer, CL side 0
+ wait timer
+ set timer, CH side 1
+ wait timer
+ set pins, 1
+ push noblock
+ jmp idle
+=== ps2_host
+idle: jmp txne, send
+ jmp !evA, idle
+ mov isr, null
+ set x, 10
+rb: wait evA consume
+ in pins, 1
+ jmp x--, rb
+ push block
+ jmp idle
+send: pull block
+ set timer, 110 side 0
+ wait timer
+ set pins, 0
+ set timer, 5
+ wait timer
+ set x, 1 side 1
+ cfg STATUS, x
+ set x, 9
+tb: wait evA consume
+ out pins, 1
+ jmp x--, tb
+ wait evA consume
+ mov isr, ~null
+ in pins, 1
+ push block
+ wait pin1
+ wait pin0
+ jmp idle
+=== nec_tx
+start: pull block
+ out y, 32
+ set x, 341
+hm: nop side 1
+ nop side 0
+ jmp x--, hm side 0
+ jmp y, rep
+ set timer, 511
+ wait timer
+ pull block
+ set z, 32
+ jmp mk
+rep: set timer, 255
+ wait timer
+ set z, 0
+mk: set x, 20
+bm: nop side 1
+ nop side 0
+ jmp x--, bm side 0
+ jmp !z, gap
+ alu z, z - 1
+ set timer, 63
+ jmp !osrbit, sp
+ set timer, 191
+sp: out null, 1
+ wait timer
+ jmp mk
+gap: set timer, GAP
+ wait timer
+ jmp start
+=== nec_rx
+start: set w, 1
+idle: wait !pin0
+ set timer, 700
+ wait pin0, timeout -> hdr
+ jmp idle
+hdr: wait pin0
+ set timer, 300
+ wait !pin0, timeout -> frame
+ flag irq 2
+ jmp idle
+frame: wait !pin0
+ mov isr, null
+ set x, 31
+fb: wait pin0
+ set timer, 112
+ wait !pin0, timeout -> one
+ in null, 1
+ jmp nxt
+one: in w, 1
+ wait !pin0
+nxt: jmp x--, fb
+ push block
+ wait pin0
+ jmp idle
+=== pps_gen
+loop: set pins, 1
+ cfg TIMER, y
+ wait timer
+ set pins, 0
+ pull noblock
+ mov x, osr
+ cfg TIMER, x
+ wait timer
+ jmp loop
+=== pps_rx
+loop: wait rise0
+ cfg x, TB_LO
+ cfg y, TB_HI
+ in x, 32
+ in y, 32
+ jmp loop
+=== i3c_ctrl
+idle: pull block
+ out pc, 7
+start: set w, 1
+ cfg PINMODE, w
+ set pins, 1 side 1 [QO]
+ set pins, 0 side 1 [QO]
+ nop side 0 [QO]
+ jmp idle
+sr: set w, 1
+ cfg PINMODE, w
+ set pins, 1 side 0 [QO]
+ nop side 1 [QO]
+ set pins, 0 side 1 [QO]
+ nop side 0 [QO]
+ jmp idle
+stop: set w, 1
+ cfg PINMODE, w
+ set pins, 0 side 0 [QO]
+ nop side 1 [QO]
+ set pins, 1 side 1 [QO]
+ jmp idle
+addr: set w, 1
+ cfg PINMODE, w
+ set x, 7
+ab: out pins, 1 side 0 [QO]
+ jmp x--, ab side 1 [QO]
+ set pins, 1 side 0 [QO]
+ mov isr, null
+ in pins, 1 side 1 [QO]
+ push block
+ nop side 0
+ jmp idle
+wbyte: set w, 0
+ cfg PINMODE, w
+ set pindirs, 1
+ set x, 8
+wb: out pins, 1 side 0 [Q]
+ jmp x--, wb side 1 [Q]
+ nop side 0
+ jmp idle
+rbyte: set w, 1
+ cfg PINMODE, w
+ set pins, 1
+ mov isr, null
+ set x, 8
+ nop side 0 [Q]
+rb: nop side 1 [Q]
+ in pins, 1 side 0 [Q-1]
+ jmp x--, rb
+ push block
+ jmp idle
+=== i3c_tgt
+idle: wait evA consume
+rst: set w, 1
+ cfg PINMODE, w
+ set pins, 1
+ mov isr, null
+ set x, 7
+ab: wait rise1, evA -> rst2
+ in pins, 1
+ jmp x--, ab
+ set w, 2
+ cfg STATUS, w
+ mov y, isr
+ set x, 0
+ alu z, y ^ 252
+ jmp !z, ack
+ alu z, y >> 1
+ alu z, z ^ DA
+ jmp z, idle
+ alu z, y & 1
+ set x, 1
+ack: wait evB, evA -> rst2 consume
+ set pins, 0
+ wait rise1, evA -> rst2
+ set w, 2
+ cfg STATUS, w
+ jmp !x, hdr
+ jmp z, rd
+ wait evB, evA -> rst2 consume
+ set pins, 1
+ mov isr, null
+wr: set w, 3
+ cfg CRC_CTL, w
+ set x, 8
+wrb: wait rise1, evA -> rst2
+ in pins, 1
+ jmp x--, wrb
+ cfg w, CRC_VAL
+ in w, 1
+ jmp wr
+hdr: wait evB, evA -> rst2 consume
+ set pins, 1
+ jmp idle
+rd: pull noblock
+ set w, 0
+ cfg PINMODE, w
+ set pindirs, 1
+ set x, 7
+rdb: wait evB, evA -> rst2 consume
+ out pins, 1
+ jmp x--, rdb
+ wait evB, evA -> rst2 consume
+ jmp !osrbit, last
+ out pins, 1
+ jmp rd
+last: out pins, 1
+ wait evB, evA -> rst2 consume
+ set w, 1
+ cfg PINMODE, w
+ set pins, 1
+ jmp idle
+rst2: jmp evA, rst consume
+=== m1553_tx
+start: pull block
+ out y, 1
+ jmp !y, nxt
+ wait flag0 consume
+ flag set 1
+ set timer, RESP
+ wait timer
+nxt: out w, 1
+ out y, 1
+ set z, 3
+ cfg CRC_CTL, z
+ set z, 1
+ jmp y, s1
+ set z, 2
+s1: set x, 2
+sa: wait timer
+ mov pins, z
+ set timer, H
+ jmp x--, sa
+ alu z, z ^ 3
+ out y, 16
+ cfg x, CRC_VAL
+ alu x, x << 16
+ alu y, y | x
+ mov osr, y
+ set x, 2
+sb: wait timer
+ mov pins, z
+ set timer, H
+ jmp x--, sb
+ set x, 16
+bit: out y, 1
+ set z, 2
+ alu z, z - y
+ wait timer
+ mov pins, z
+ set timer, H
+ alu z, z ^ 3
+ wait timer
+ mov pins, z
+ set timer, H
+ jmp x--, bit
+ jmp w, end
+ pull block
+ out null, 1
+ jmp nxt
+end: wait timer
+ mov pins, null
+ flag clr 1
+ jmp start
+=== m1553_rx
+hunt: jmp pin0, cs
+ jmp pin1, ds
+ jmp hunt
+cs: set w, 1
+ wait !pin0
+ jmp go
+ds: set w, 0
+ wait !pin1
+go: set timer, T1
+ set y, 3
+ cfg CRC_CTL, y
+ mov isr, null
+ set x, 16
+ wait timer
+rb: set timer, BT
+ in pins, 1
+ wait timer
+ jmp x--, rb
+ cfg y, CRC_VAL
+ in w, 1
+ in y, 1
+ mov y, isr
+ push noblock
+ jmp flag1, hunt
+ alu z, y & 1
+ jmp z, hunt
+ jmp !w, dword
+ alu y, y >> 3
+ alu z, y >> 11
+ alu z, z ^ RTA
+ jmp z, hunt
+ alu z, y >> 10
+ alu z, z & 1
+ jmp z, resp
+ alu z, y & 31
+ jmp z, wc
+ set z, 32
+wc: mov osr, z
+ jmp hunt
+dword: mov z, osr
+ jmp !z, hunt
+ alu z, z - 1
+ mov osr, z
+ jmp z, hunt
+resp: flag set 0
+ jmp hunt

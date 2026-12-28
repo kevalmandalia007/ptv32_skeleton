@@ -1,0 +1,362 @@
+=== spdif_rx
+; S/PDIF and AES3 receiver, div 1. Event A = any edge of IN pin0. Half cell T = 14.65 clocks at 32 kHz.
+; RX word (autopush 30): [29:28] preamble 0 B, 1 W, 2 M; then the 28 bits of the subframe, first one in [27].
+ set w, 1
+hunt: set timer, 33                  ; no edge for 2.4 T: a preamble has begun
+ wait evA, timeout -> pre consume
+ jmp hunt
+pre: wait evA consume                ; end of the first 3T
+ set timer, 20
+ wait evA, timeout -> p2 consume     ; 1T: B = 3 1 1 3
+ wait evA consume
+ set y, 0
+ jmp last
+p2: set timer, 13
+ wait evA, timeout -> p3 consume     ; 2T: W = 3 2 1 2
+ wait evA consume
+ set y, 1
+ jmp last
+p3: wait evA consume                 ; 3T: M = 3 3 1 1
+ wait evA consume
+ set y, 2
+last: wait evA consume               ; start of the first cell
+ set timer, 18
+ in y, 2
+ set x, 27
+ jmp cell
+bit: set timer, 19                   ; 3/4 of the cell: has there been a second edge?
+cell: wait timer
+ jmp evA, one consume
+ in null, 1
+ jmp next
+one: in w, 1
+next: wait evA consume               ; next cell starts
+ jmp x--, bit
+ jmp hunt
+=== canfd_rx
+; CAN FD data phase, 2 Mbit/s (30 clocks per bit): bits as on the wire into the CRC-17 (it covers stuff bits) and the RX FIFO,
+; stuffing tracked so that X counts real bits only. Event A = falling edge of IN pin0: resynchronisation.
+ pull block
+ mov x, osr
+ set w, 1
+ set y, 4
+ set z, 1
+ cfg CRC_VAL, z
+ cfg STATUS, z
+ wait evA consume
+ set timer, TS-4
+ wait timer
+samp: set timer, BT-2
+ in pins, 1
+ jmp pin0, hi
+ jmp !w, eq
+ set w, 0
+ jmp ne
+hi: jmp w, eq
+ set w, 1
+ne: jmp !y, stf
+ set y, 4
+ jmp x--, next
+ jmp end
+stf: set y, 4
+ jmp next
+eq: jmp !y, bad
+ alu y, y - 1
+ jmp !x, end
+ alu x, x - 1
+next: wait evA, timeout -> samp consume
+ set timer, TS-5
+ wait timer
+ jmp samp
+end: push block
+ cfg z, CRC_VAL
+ mov isr, z
+ push block
+h: jmp h
+bad: flag irq 6
+ jmp h
+=== rmii_rx
+; RMII at 10 Mbit/s: a di-bit lasts 10 REF_CLK = 12 clocks. RXD = IN pin0-1, CRS_DV = pin2. Event A = any edge of RXD0.
+ set w, 1
+idle: wait pin2
+ wait pin1                           ; last di-bit of the SFD
+ cfg STATUS, w
+ set timer, 13
+nxt: wait evA, timeout -> smp consume
+ set timer, 3
+ wait timer
+smp: set timer, 10
+ in pins, 2
+ jmp pin2, nxt
+ push noblock
+ flag irq 1
+ jmp idle
+=== sd4_rd
+; SD native and eMMC read, N = 4 or 8 data lines: SCK = side 0, DAT = IN pin0... Waits for the start bit, then X+1 groups (4 clocks each: 15 MHz).
+; Late sampling as in spi_ctrl: a group is taken one SCK period after the edge that launched it.
+ pull block
+ out x, 32
+st: nop side 1 [1]
+ nop side 0
+ jmp pin0, st
+ nop side 1 [1]
+ nop side 0 [1]
+nib: nop side 1 [1]
+ in pins, N side 0
+ jmp x--, nib
+ flag irq 1
+h: jmp h
+=== quad
+; x4 quadrature counter: A = IN pin0, B = pin1, event A / B = any edge of them. ISR[3:0] = old and new state, table gives the step.
+ in pins, 2
+loop: wait evB, evA -> a consume
+ jmp step
+a: jmp evA, step consume
+step: in pins, 2
+ mov y, isr
+ alu y, y & 15
+ load y, [y + tab]
+ alu x, x + y
+ jmp txne, rep
+ jmp loop
+rep: pull block
+ mov isr, x
+ push block
+ in pins, 2
+ jmp loop
+tab: .word 0
+ .word 1
+ .word 0xFFFFFFFF
+ .word 0
+ .word 0xFFFFFFFF
+ .word 0
+ .word 0
+ .word 1
+ .word 1
+ .word 0
+ .word 0
+ .word 0xFFFFFFFF
+ .word 0
+ .word 0xFFFFFFFF
+ .word 1
+ .word 0
+=== tdm_slave
+; TDM / I2S slave, both directions: SD in = pin0, SCK = pin1, FS = pin2; first bit one clock after FS. The next output bit leaves
+; 5 clocks after the rising edge, that is around the falling edge, because edge -> pad takes 5 clocks.
+ wait rise2
+ wait rise1
+ out pins, 1
+bit: wait rise1
+ in pins, 1
+ out pins, 1
+=== biss
+; BiSS-C point to point: MA = side 0 (idle high), SLO = IN pin0, 5 MHz. CRC-6 on the IN path.
+ pull block side 1
+ out y, 32
+ set z, 3
+ cfg CRC_CTL, z
+ack: nop side 0 [5]
+ nop side 1 [4]
+ jmp pin0, ack
+st: nop side 0 [5]
+ nop side 1 [4]
+ jmp !pin0, st
+ nop side 0 [5]
+ nop side 1 [5]
+rd: nop side 0 [5]
+ nop side 1 [3]
+ in pins, 1
+ jmp y--, rd
+ push block
+ cfg z, CRC_VAL
+ mov isr, z
+ push block
+h: jmp h
+=== e1_rx
+; E1 receive behind a LIU: data = pin0, clock = pin1. Finds the frame alignment word 0011011, checks bit 2 of the next frame
+; and the word again one frame later, then delivers whole double frames (autopush 32).
+hunt: wait rise1
+ in pins, 1
+ mov y, isr
+ alu y, y & 127
+ alu y, y ^ 27
+ jmp y, hunt
+ set x, 249
+s1: wait rise1
+ jmp x--, s1
+ jmp !pin0, hunt
+ set x, 254
+s2: wait rise1
+ jmp x--, s2
+ set x, 6
+s3: wait rise1
+ in pins, 1
+ jmp x--, s3
+ mov y, isr
+ alu y, y & 127
+ alu y, y ^ 27
+ jmp y, hunt
+ mov isr, null
+ cfg MODE, w                         ; W = set-up with autopush on
+lock: wait rise1
+ in pins, 1
+ jmp lock
+=== dvp
+; 8-bit camera port: D = pin0-7, PCLK = pin8, HREF = pin9.
+ wait rise8
+ jmp !pin9, 0
+ in pins, 8
+=== hub75
+; HUB75 row: 11 pins per pixel (6 colours, 5 address lines), CLK = side 0, SET window = LAT, OE. 8 clocks per pixel.
+row: set x, 63
+px: out pins, 11 side 0 [3]
+ jmp x--, px side 1 [3]
+ set pins, 2 side 0 [1]
+ set pins, 3 [3]
+ set pins, 0
+ jmp row
+=== vga
+; 640 x 480 timing from one engine, 80 pixels per line: tick = 9.533 clocks, line = 200 ticks on every path.
+; side 0 = HSYNC, 1 = VSYNC. Y = lines left in the field. The last tick of a line is its jump; when the field ends the
+; instruction behind the jump is already the first tick of the next line.
+ set y, VA-1 side 2
+ jmp a1 side 2
+al: nop side 2 [1]
+a1: nop side 2 [13]
+ set x, 79 side 2 [7]
+ nop side 3 [11]
+px: out pins, 3
+ jmp x--, px
+ set pins, 0 [2]
+ jmp y--, al
+ set y, VF-1 side 2
+ jmp f1 side 2
+fl: nop side 2 [1]
+f1: nop side 2 [13]
+ set x, 9 side 2 [7]
+f2: nop side 3 [14]
+ jmp x--, f2 [1]
+ nop [4]
+ jmp y--, fl
+ set y, 1 side 0
+ jmp s1 side 0
+sl: nop side 0 [1]
+s1: nop side 0 [13]
+ set x, 9 side 0 [7]
+s2: nop side 1 [14]
+ jmp x--, s2 [1]
+ nop [4]
+ jmp y--, sl
+ set y, VB-1 side 2
+ jmp b1 side 2
+bl: nop side 2 [1]
+b1: nop side 2 [13]
+ set x, 9 side 2 [7]
+b2: nop side 3 [14]
+ jmp x--, b2 [1]
+ nop [4]
+ jmp y--, bl
+ set y, VA-1 side 2
+ jmp a1 side 2
+=== la_sample
+; Logic analyser, 8 channels at 60 MS/s: one sample per clock, a word every 4 clocks to the storing engine (autopush 32, route).
+ wait rise0
+s: in pins, 8
+=== la_store
+; ... which writes it to memory: 4 clocks per word
+ set x, 63
+s: out y, 32
+ store y, [x + 64]
+ jmp x--, s
+ flag irq 1
+d: set x, 63
+r: load y, [x + 64]
+ mov isr, y
+ push block
+ jmp x--, r
+h: jmp h
+=== pg_read
+; Pattern generator: memory to the player, 4 clocks per word (autopush 32, route) ...
+ set x, 63
+r: load y, [x + 64]
+ in y, 32
+ jmp x--, r
+h: jmp h
+=== pg_play
+; ... which puts 8 bits per clock on the pins
+ wait txne [7]
+p: out pins, 8
+=== usb_ls_rx
+; USB low speed receive: D+ = pin0, D- = pin1, event A = any edge of D+. NRZI, bit unstuffing, SE0 = end of packet.
+ set z, 1
+idle: wait rise0
+ set timer, 16
+ cfg STATUS, z
+ set w, 0
+ set y, 6
+ mov isr, null
+ wait timer
+samp: set timer, 38
+ jmp pin0, hi
+ jmp !pin1, eop
+ jmp !w, same
+ set w, 0
+ jmp diff
+hi: jmp w, same
+ set w, 1
+diff: jmp !y, stf
+ in null, 1
+stf: set y, 6
+ jmp next
+same: in z, 1
+ alu y, y - 1
+next: wait evA, timeout -> samp consume
+ set timer, 16
+ wait timer
+ jmp samp
+eop: push block
+ flag irq 1
+ wait pin1
+ jmp idle
+=== i2c_tgt_hs
+; I2C target for High-speed mode (3.4 MHz). As i2c_target, but the falling edge after the address is latched in event B, since the
+; address compare takes longer than SCL stays high. W = 2 (mask of event B in STATUS).
+ set w, 2
+idle: wait evA consume
+rst: mov isr, null
+ set x, 7
+ab: wait rise1, evA -> rs
+ in pins, 1
+ jmp x--, ab
+ cfg STATUS, w
+ mov y, isr
+ alu z, y & 1
+ alu y, y >> 1
+ set x, ADDR
+ jmp x!=y, idle
+ set x, 7
+ wait evB consume
+ set pins, 0
+ jmp z, tx
+rack: mov isr, null
+ wait fall1
+ set pins, 1
+rb: wait rise1, evA -> rs
+ in pins, 1
+ jmp x--, rb
+ push noblock
+ set x, 7
+ wait fall1
+ set pins, 0
+ jmp rack
+tx: pull noblock
+tb: wait fall1
+ out pins, 1
+ jmp x--, tb
+ wait fall1
+ set pins, 1
+ wait rise1
+ jmp pin0, idle
+ set x, 7
+ jmp tx
+rs: jmp evA, rst consume
