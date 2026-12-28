@@ -14,3 +14,6 @@ for g in sorted(glob.glob("runs/wokwi/*/*.log")):
     for l in re.findall(r"^(?:Metal3|Total) .*%.*$", open(g, errors="ignore").read(), re.M): ov += " | " + " ".join(l.split()) if "labcheck" in g else ""
 print("LABRESULT", sys.argv[1], "cells", m.get("design__instance__count__stdcell"), "setup", num(part("setup", "hold")), "hold", num(part("hold", "slew")), "slew", len(slew), "sram", sum("sram" in x[0] for x in slew), "cap", cap, "hold_buf", m.get("design__instance__count__hold_buffer"), "setup_buf", m.get("design__instance__count__setup_buffer"), "wl", m.get("route__wirelength__estimated"), ov)
 print("\n".join(" ".join(x) for x in slew[:12]))
+for g in glob.glob("runs/wokwi/*dumprcvalues/*after.rpt"): print(g.split("/")[-1]); print(open(g).read()[:1800])
+for g in sorted(glob.glob("runs/wokwi/*resizertimingpostcts/*.log")):
+    q = [l for l in open(g, errors="ignore") if re.match(r"^ +(0|final)\*? \|", l) or "RSZ-009" in l or "RSZ-004" in l or "RSZ-006" in l]; print("".join(q)[:2500])
