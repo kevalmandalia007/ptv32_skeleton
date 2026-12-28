@@ -1,0 +1,243 @@
+{
+  "PL_TARGET_DENSITY_PCT": 60,
+  "CLOCK_PERIOD": 16.667,
+  "SYNTH_STRATEGY": "AREA 0",
+  "VERILOG_DEFINES": [
+    "PTV_ICG",
+    "PTV_CELLS"
+  ],
+  "LINTER_DEFINES": [
+    "PTV_LINT"
+  ],
+  "PNR_CORNERS": [
+    "nom_slow_1p08V_125C",
+    "nom_typ_1p20V_25C",
+    "nom_fast_1p32V_m40C"
+  ],
+  "PL_TIMING_DRIVEN": true,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 5.0,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 50,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 50,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "RUN_LINTER": 1,
+  "LINTER_INCLUDE_PDK_MODELS": 1,
+  "CLOCK_PORT": "clk",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": {
+      "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
+      "OpenROAD.STAMidPNR*": null
+    }
+  },
+  "MACROS": {
+    "RM_IHPSG13_1P_64x16_c2": {
+      "instances": {
+        "sram_e0_lo": {
+          "location": [
+            273.12,
+            3.78
+          ],
+          "orientation": "FS"
+        },
+        "sram_e0_hi": {
+          "location": [
+            273.12,
+            638.82
+          ],
+          "orientation": "N"
+        },
+        "sram_e1_lo": {
+          "location": [
+            677.76,
+            3.78
+          ],
+          "orientation": "FS"
+        },
+        "sram_e1_hi": {
+          "location": [
+            677.76,
+            638.82
+          ],
+          "orientation": "N"
+        },
+        "sram_e2_lo": {
+          "location": [
+            1082.4,
+            3.78
+          ],
+          "orientation": "FS"
+        },
+        "sram_e2_hi": {
+          "location": [
+            1082.4,
+            638.82
+          ],
+          "orientation": "N"
+        },
+        "sram_e3_lo": {
+          "location": [
+            1352.16,
+            3.78
+          ],
+          "orientation": "FS"
+        },
+        "sram_e3_hi": {
+          "location": [
+            1352.16,
+            638.82
+          ],
+          "orientation": "N"
+        }
+      },
+      "gds": [
+        "pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"
+      ],
+      "lef": [
+        "dir::lef/RM_IHPSG13_1P_64x16_c2.lef"
+      ],
+      "lib": {
+        "*_typ_*": [
+          "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"
+        ],
+        "*_fast_*": [
+          "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"
+        ],
+        "*_slow_*": [
+          "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_slow_1p08V_125C.lib"
+        ]
+      }
+    }
+  },
+  "PDN_MACRO_CONNECTIONS": [
+    "sram_e0_lo VPWR VGND VDD! VSS!",
+    "sram_e0_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e0_hi VPWR VGND VDD! VSS!",
+    "sram_e0_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e1_lo VPWR VGND VDD! VSS!",
+    "sram_e1_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e1_hi VPWR VGND VDD! VSS!",
+    "sram_e1_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e2_lo VPWR VGND VDD! VSS!",
+    "sram_e2_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e2_hi VPWR VGND VDD! VSS!",
+    "sram_e2_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e3_lo VPWR VGND VDD! VSS!",
+    "sram_e3_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e3_hi VPWR VGND VDD! VSS!",
+    "sram_e3_hi VPWR VGND VDDARRAY! VSS!"
+  ],
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+  "RUN_MAGIC_DRC": 0,
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+  "ROUTING_OBSTRUCTIONS": [
+    [
+      "Metal4",
+      273.12,
+      3.78,
+      509.92,
+      68.14
+    ],
+    [
+      "Metal4",
+      273.12,
+      638.82,
+      509.92,
+      703.18
+    ],
+    [
+      "Metal4",
+      677.76,
+      3.78,
+      914.56,
+      68.14
+    ],
+    [
+      "Metal4",
+      677.76,
+      638.82,
+      914.56,
+      703.18
+    ],
+    [
+      "Metal4",
+      1082.4,
+      3.78,
+      1319.2,
+      68.14
+    ],
+    [
+      "Metal4",
+      1082.4,
+      638.82,
+      1319.2,
+      703.18
+    ],
+    [
+      "Metal4",
+      1352.16,
+      3.78,
+      1588.96,
+      68.14
+    ],
+    [
+      "Metal4",
+      1352.16,
+      638.82,
+      1588.96,
+      703.18
+    ]
+  ],
+  "GRT_ANTENNA_REPAIR_DIODE_ONLY": true,
+  "DRT_ANTENNA_REPAIR_DIODE_ONLY": true,
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
+  "RUN_KLAYOUT_XOR": 0,
+  "RUN_KLAYOUT_DRC": 0,
+  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
+  "TOP_MARGIN_MULT": 1,
+  "BOTTOM_MARGIN_MULT": 1,
+  "LEFT_MARGIN_MULT": 6,
+  "RIGHT_MARGIN_MULT": 6,
+  "FP_SIZING": "absolute",
+  "GRT_ALLOW_CONGESTION": 1,
+  "GRT_ADJUSTMENT": 0.05,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+  "PDN_VPITCH": 44.96,
+  "PDN_VWIDTH": 2.1,
+  "RUN_CTS": 1,
+  "PDN_MULTILAYER": 0,
+  "MAGIC_DEF_LABELS": 0,
+  "MAGIC_WRITE_LEF_PINONLY": 1,
+  "DESIGN_NAME": "tt_um_kevalmandalia007_ptv32",
+  "VERILOG_FILES": [
+    "dir::project.v",
+    "dir::ptv_core.v",
+    "dir::ptv_host.v",
+    "dir::ptv_hlink.v",
+    "dir::ptv_bus.v",
+    "dir::ptv_link.v",
+    "dir::ptv_mempair.v",
+    "dir::ptv_pads.v",
+    "dir::ptv_engine.v",
+    "dir::ptv_decode.v",
+    "dir::ptv_cond.v",
+    "dir::ptv_datapath.v",
+    "dir::ptv_add32.v",
+    "dir::ptv_tick.v",
+    "dir::ptv_txq.v",
+    "dir::ptv_rxq.v",
+    "dir::ptv_crc.v",
+    "dir::ptv_pins.v",
+    "dir::ptv_reg.v",
+    "dir::sram_bb.v"
+  ],
+  "DIE_AREA": "0 0 1724.16 710.64",
+  "FP_DEF_TEMPLATE": "dir::../tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def",
+  "VDD_PIN": "VPWR",
+  "GND_PIN": "VGND",
+  "RT_MAX_LAYER": "Metal4"
+}

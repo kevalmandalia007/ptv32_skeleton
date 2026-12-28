@@ -1,0 +1,30 @@
+{
+  "DESIGN_NAME": "tt_um_kevalmandalia007_ptv32",
+  "VERILOG_FILES": [
+    "dir::project.v",
+    "dir::ptv_core.v",
+    "dir::ptv_host.v",
+    "dir::ptv_hlink.v",
+    "dir::ptv_bus.v",
+    "dir::ptv_link.v",
+    "dir::ptv_mempair.v",
+    "dir::ptv_pads.v",
+    "dir::ptv_engine.v",
+    "dir::ptv_decode.v",
+    "dir::ptv_cond.v",
+    "dir::ptv_datapath.v",
+    "dir::ptv_add32.v",
+    "dir::ptv_tick.v",
+    "dir::ptv_txq.v",
+    "dir::ptv_rxq.v",
+    "dir::ptv_crc.v",
+    "dir::ptv_pins.v",
+    "dir::ptv_reg.v",
+    "dir::sram_bb.v"
+  ],
+  "DIE_AREA": "0 0 1724.16 710.64",
+  "FP_DEF_TEMPLATE": "dir::../tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def",
+  "VDD_PIN": "VPWR",
+  "GND_PIN": "VGND",
+  "RT_MAX_LAYER": "Metal4"
+}
