@@ -1,0 +1,46 @@
+name: lab
+# Trial runs of about 20 minutes: place, repair, plan the routes, measure, stop. No GDS. Results: line LABRESULT of each job.
+on:
+  push:
+    branches: [ptv32-lab]
+concurrency: {group: lab, cancel-in-progress: false}
+jobs:
+  trial:
+    name: ${{ matrix.v.id }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        v:
+          - {id: base, a: ''}
+          - {id: dr, a: 'RUN_POST_GRT_DESIGN_REPAIR=true'}
+          - {id: pp, a: 'PP=1'}
+          - {id: dr-h20, a: 'RUN_POST_GRT_DESIGN_REPAIR=true PL_RESIZER_HOLD_SLACK_MARGIN=0.2'}
+          - {id: dr-h20-s4, a: 'RUN_POST_GRT_DESIGN_REPAIR=true PL_RESIZER_HOLD_SLACK_MARGIN=0.2 PL_RESIZER_SETUP_SLACK_MARGIN=4'}
+          - {id: dr-h15-s4, a: 'RUN_POST_GRT_DESIGN_REPAIR=true PL_RESIZER_HOLD_SLACK_MARGIN=0.15 PL_RESIZER_SETUP_SLACK_MARGIN=4'}
+          - {id: dr-h20-s3, a: 'RUN_POST_GRT_DESIGN_REPAIR=true PL_RESIZER_HOLD_SLACK_MARGIN=0.2 PL_RESIZER_SETUP_SLACK_MARGIN=3'}
+          - {id: pp-h20-s4, a: 'PP=1 PL_RESIZER_HOLD_SLACK_MARGIN=0.2 PL_RESIZER_SETUP_SLACK_MARGIN=4'}
+          - {id: pp-h15-s4, a: 'PP=1 PL_RESIZER_HOLD_SLACK_MARGIN=0.15 PL_RESIZER_SETUP_SLACK_MARGIN=4'}
+          - {id: dr-rt15-s4, a: 'RUN_POST_GRT_DESIGN_REPAIR=true RUN_POST_GRT_RESIZER_TIMING=true GRT_RESIZER_HOLD_SLACK_MARGIN=0.15 GRT_RESIZER_SETUP_SLACK_MARGIN=2 PL_RESIZER_SETUP_SLACK_MARGIN=4'}
+          - {id: dr-rt20-h05-s4, a: 'RUN_POST_GRT_DESIGN_REPAIR=true RUN_POST_GRT_RESIZER_TIMING=true GRT_RESIZER_HOLD_SLACK_MARGIN=0.2 GRT_RESIZER_SETUP_SLACK_MARGIN=2 PL_RESIZER_SETUP_SLACK_MARGIN=4 PL_RESIZER_HOLD_SLACK_MARGIN=0.05'}
+    env:
+      PDK: ihp-sg13cmos5l
+      PDK_ROOT: /home/runner/pdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: pip install -r tt/requirements.txt librelane==3.1.0
+      - run: python3 scripts/lab_variant.py ${{ matrix.v.a }}
+      - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
+      - name: Stop before detailed routing
+        run: |
+          sed -i -E 's#(--force-run-dir runs/wokwi)( \{arg_progress\})#\1 --to Project.LabCheck\2#' tt/project.py
+          grep -n "to Project.LabCheck" tt/project.py
+      - run: ./tt/tt_tool.py --harden --pdk $PDK || true
+      - name: Result
+        if: always()
+        run: python3 scripts/lab_report.py ${{ matrix.v.id }}
