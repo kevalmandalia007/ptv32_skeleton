@@ -1,0 +1,31 @@
+
+4. Printing statistics.
+
+=== tt_um_kevalmandalia007_ptv32 ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    24254 wires
+    48747 wire bits
+     4122 public wires
+    27731 public wire bits
+        8 ports
+       43 port bits
+    28484 cells
+     1083   $_ANDNOT_
+     6463   $_AND_
+     2623   $_DFFE_PN0P_
+       96   $_DFFE_PN1P_
+      282   $_DFF_PN0_
+      104   $_DFF_PN1_
+     5038   $_MUX_
+     5536   $_NAND_
+     1270   $_NOR_
+      543   $_NOT_
+      706   $_ORNOT_
+     2613   $_OR_
+      680   $_XNOR_
+      827   $_XOR_
+      612   $scopeinfo
+        8   RM_IHPSG13_1P_64x16_c2
+

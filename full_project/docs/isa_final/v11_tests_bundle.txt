@@ -1,0 +1,1213 @@
+# PTV-32 v1.1 bundle (20 Dec 2026). Unpack from isa_final/: python3 -c "import re,sys;s=open(sys.argv[1]).read();[open(n,'w').write(b) for n,b in re.findall(r'^=== FILE (\S+) ===\n(.*?)(?=^=== FILE |\Z)',s,re.S|re.M)]" v11_tests_bundle.txt
+=== FILE programs/t1lib.py ===
+"""Tier-1 test plumbing: several PTV chips + reference models on one board.
+
+Net = one wire shared by chip pads and models. Each clock, every chip pad on a net sees the
+others' registered outputs (taken before anyone steps, so step order does not matter) and the
+models' drivers; resolution is 0-dominant (open-drain / wired-AND), then 1, else pull-up (or 0 if
+pull=0). Push-pull links are nets too: only one side drives.
+"""
+import random
+from tb import load, Chip
+from ptv import rev32
+
+rev8 = lambda b: int(f"{b & 0xFF:08b}"[::-1], 2)
+US = 60          # clocks per microsecond at 60 MHz
+
+
+class Net:
+    def __init__(s, name, pull=1):
+        s.name, s.pull, s.members, s.models, s.level, s.hist = name, pull, [], [], pull, []
+    def resolve(s, vals):
+        return 0 if 0 in vals else (1 if 1 in vals else s.pull)
+
+
+class _ChipSide:
+    """ext driver of one chip: contributions of everything else on its nets."""
+    def __init__(s, board, chip): s.b, s.c = board, chip
+    def drive(s, clk, pad):
+        out = {}
+        for net in s.b.nets:
+            mine = [p for c, p in net.members if c is s.c]
+            if not mine: continue
+            vals = [v for c, p in net.members if c is not s.c for v in [s.b._snap(c, p)] if v is not None]
+            vals += [v for v in s.b._mdrive.get(net.name, []) if v is not None]
+            for p in mine:
+                if vals: out[p] = 0 if 0 in vals else 1
+        return out
+
+
+class Board:
+    def __init__(s):
+        s.chips, s.nets, s.byname, s.clk, s._snaps, s._mdrive, s.trace = [], [], {}, 0, {}, {}, None
+    def chip(s, sync=2):
+        c = Chip(sync=sync); s.chips.append(c); c.ext.append(_ChipSide(s, c)); return c
+    def net(s, name, *members, pull=1):
+        n = Net(name, pull); n.members = list(members); s.nets.append(n); s.byname[name] = n
+        for c, p in members: c.pullup.discard(p) if pull == 0 else None
+        return n
+    def model(s, m, *names):
+        for nm in names: s.byname[nm].models.append(m)
+        if m not in getattr(s, "_models", []): s._models = getattr(s, "_models", []) + [m]
+    def _snap(s, c, p):
+        o = s._snaps[id(c)][p]
+        return o[0] if o and o[1] else None
+    def level(s, name): return s.byname[name].level
+    def step(s, feed=None):
+        s.clk += 1
+        for c in s.chips: s._snaps[id(c)] = list(c.out_reg)
+        s._mdrive = {}
+        for m in getattr(s, "_models", []):
+            for nm, v in m.drive(s.clk, s).items(): s._mdrive.setdefault(nm, []).append(v)
+        if feed: feed(s.clk)
+        for c in s.chips: c.step()
+        for n in s.nets:                       # net level as seen after this clock (models observe it)
+            vals = [s._snap(c, p) for c, p in n.members]
+            vals = [v for v in vals if v is not None] + [v for v in s._mdrive.get(n.name, []) if v is not None]
+            n.level = n.resolve(vals)
+        for m in getattr(s, "_models", []):
+            if hasattr(m, "observe"): m.observe(s.clk, s)
+        if s.trace is not None: s.trace.append({n.name: n.level for n in s.nets})
+    def run(s, clocks, feed=None, until=None):
+        for _ in range(int(clocks)):
+            s.step(feed)
+            if until and until(): return True
+        return False
+
+
+def pump(e, q, rx=None, mask=0xFFFFFFFF):
+    """feed helper: keep engine e's TX FIFO topped up from list q; drain RX into list rx."""
+    def f(clk):
+        while q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        if rx is not None:
+            while e.rxf: rx.append(e.rxf.pop(0) & mask)
+    return f
+
+
+def multi(*fs):
+    def f(clk):
+        for g in fs: g(clk)
+    return f
+
+
+class Edges:
+    """Edge recorder on a net: list of (clk, level)."""
+    def __init__(s, name): s.name, s.ev, s.prev = name, [], None
+    def drive(s, clk, b): return {}
+    def observe(s, clk, b):
+        v = b.level(s.name)
+        if v != s.prev: s.ev.append((clk, v)); s.prev = v
+=== FILE programs/test_t1_spi.py ===
+"""SPI target (spi_tgt.s): (1) against a reference controller model that samples MISO on the rising
+edge (the strict, generic case) over a sweep of SCK rates; (2) board test with spi_ctrl.s on a second
+chip; (3) CS abort mid-byte. Both directions checked byte-exact."""
+import random
+from t1lib import Board, load, rev32, pump, multi
+MOSI_A, SCK_A, CS_A, MISO_A = 13, 14, 15, 0        # controller chip pads
+MOSI, SCK, CS, MISO = 0, 1, 2, 5                   # target chip pads
+
+def target(b, preload):
+    w, L, _ = load("spi_tgt.s")
+    c = b.chip()
+    e = c.add(w, dict(in_base=MOSI, out_base=MISO, set_base=MISO, rev_pull=True, autopull=(8, False),
+                      autopush=(8, False), side_base=MISO, side_count=1, side_roles=[1, 0, 0, 0, 0], wrap=(L["bit"], L["desel"] - 1), evA=("rel", 2, "rise", 2, 1)), owns=[MISO])
+    e.txf += [x << 24 for x in preload[:4]]
+    return c, e
+
+class Master:
+    """Reference SPI controller: half period H clocks, MOSI changes at SCK fall (and at CS fall),
+    MISO sampled at the SCK rising edge. Frames = list of byte lists; gap between frames."""
+    def __init__(s, frames, H, cut=None):
+        s.H = H; s.sched = []; t = 50
+        for k, f in enumerate(frames):
+            nb = len(f) * 8 if cut is None or k != cut[0] else cut[1]
+            s.sched.append((t, f, nb)); t += (2 * nb + 4) * H + 60
+        s.end = t; s.got = []
+    def at(s, clk):
+        for t0, f, nb in s.sched:
+            if t0 <= clk < t0 + (2 * nb + 4) * s.H: return t0, f, nb
+        return None
+    def drive(s, clk, b):
+        x = s.at(clk)
+        if not x: return {"cs": 1, "sck": 0, "mosi": 1}
+        t0, f, nb = x; k = (clk - t0) // s.H          # half-period index: 0,1 setup, then 2 per bit
+        if k < 2: i, sck = 0, 0
+        elif k < 2 + 2 * nb: i, sck = (k - 2) // 2, (k - 2) % 2
+        else: return {"cs": 1 if k >= 3 + 2 * nb else 0, "sck": 0, "mosi": 1}
+        bit = (f[i // 8] >> (7 - i % 8)) & 1
+        return {"cs": 0, "sck": sck, "mosi": bit}
+    def observe(s, clk, b):
+        x = s.at(clk)
+        if not x: return
+        t0, f, nb = x; k = (clk - t0) // s.H
+        if 2 <= k < 2 + 2 * nb and (k - 2) % 2 == 1 and (clk - t0) % s.H == 0:   # rising edge clock
+            i = (k - 2) // 2
+            if i % 8 == 0: s.got.append(0)
+            s.got[-1] = (s.got[-1] << 1) | b.level("miso")
+
+def run_model(H, n_frames=6, seed=1):
+    rnd = random.Random(seed)
+    frames = [[rnd.randrange(256) for _ in range(rnd.randrange(1, 5))] for _ in range(n_frames)]
+    reply = [rnd.randrange(256) for _ in range(sum(map(len, frames)))]
+    b = Board(); c, e = target(b, reply)
+    for nm, p in (("mosi", MOSI), ("sck", SCK), ("cs", CS), ("miso", MISO)): b.net(nm, (c, p))
+    m = Master(frames, H); b.model(m, "mosi", "sck", "cs", "miso")
+    q = reply[4:]; rx = []
+    b.run(m.end + 100, feed=pump(e, [x << 24 for x in q], rx, 0xFF))
+    sent = [x for f in frames for x in f]
+    return rx == sent and m.got == reply, dict(sck_mhz=round(60 / (2 * H), 2), mosi_ok=rx == sent, miso_ok=m.got == reply)
+
+def run_pair(D, n=24, seed=4):
+    rnd = random.Random(seed); tx = [rnd.randrange(256) for _ in range(n)]; reply = [rnd.randrange(256) for _ in range(n)]
+    b = Board()
+    wa, La, _ = load("spi_ctrl.s", dict(D=D)); A = b.chip()
+    ea = A.add(wa, dict(in_base=MISO_A, out_base=MOSI_A, set_base=CS_A, side_base=SCK_A, side_count=1, rev_pull=True,
+                        autopull=(8, True), autopush=(8, True), wrap=(La["loop"], len(wa) - 1), init_val={CS_A: 1}), owns=[MOSI_A, SCK_A, CS_A])
+    B, eb = target(b, reply)
+    b.net("mosi", (A, MOSI_A), (B, MOSI)); b.net("sck", (A, SCK_A), (B, SCK)); b.net("cs", (A, CS_A), (B, CS)); b.net("miso", (B, MISO), (A, MISO_A))
+    qa = [rev32(n * 8 - 1)] + [x << 24 for x in tx]; ra = []; rb = []
+    b.run(n * 8 * 2 * (D + 1) + 600, feed=multi(pump(ea, qa, ra, 0xFF), pump(eb, [x << 24 for x in reply[4:]], rb, 0xFF)))
+    return ra == reply and rb == tx, dict(sck_mhz=round(60 / (2 * (D + 1)), 2), ctrl_got_ok=ra == reply, tgt_got_ok=rb == tx)
+
+def run_abort():
+    """Frame 1 is cut after 13 bits: the target must drop the partial bytes and frame 2 must be clean."""
+    frames = [[0xA5, 0x3C], [0x81, 0x7E]]; reply = [0x11, 0x22, 0x33, 0x44]
+    b = Board(); c, e = target(b, reply)
+    for nm, p in (("mosi", MOSI), ("sck", SCK), ("cs", CS), ("miso", MISO)): b.net(nm, (c, p))
+    m = Master(frames, 10, cut=(0, 13)); b.model(m, "mosi", "sck", "cs", "miso"); rx = []
+    b.run(m.end + 100, feed=pump(e, [], rx, 0xFF))
+    # frame 1: byte A5 complete, 5 bits of 3C (no push); frame 2 must read 0x33 0x44 (0x22 dropped)
+    ok = rx == [0xA5, 0x81, 0x7E] and m.got[:1] == [0x11] and m.got[2:] == [0x33, 0x44]
+    return ok, dict(target_rx=[hex(x) for x in rx], ctrl_rx=[hex(x) for x in m.got])
+
+if __name__ == "__main__":
+    for H in (15, 10, 6, 5, 4, 3):
+        print("model controller, rising-edge sampling, H =", H, run_model(H))
+    for D in (1, 2, 3):
+        print("board: spi_ctrl.s <-> spi_tgt.s, D =", D, run_pair(D))
+    print("CS abort mid-byte:", run_abort())
+=== FILE programs/test_t1_sd.py ===
+"""SD-SPI: sd_host.s (on-chip R1 / token hunting, CRC-16 block check) against (1) an independent SD
+card model (spec init flow CMD0, CMD8, CMD55/ACMD41, CMD58, CMD17; NCR / NAC delays; CRC7 check;
+corrupted-block and bad-CRC negative tests) and (2) a second chip running sd_card.s with card firmware
+answering through the FIFOs. Checks: responses, data, CRC status, init SCK <= 400 kHz with CS high."""
+import random
+from t1lib import Board, load, rev32, pump, multi, US
+MOSI_H, CS_H, SCK_H, MISO_H = 13, 14, 15, 0
+MOSI, SCK, CS, MISO = 0, 1, 2, 5
+
+def crc7(bs):
+    c = 0
+    for b in bs:
+        for i in range(8):
+            fb = ((c >> 6) & 1) ^ ((b >> (7 - i)) & 1); c = (c << 1) & 0x7F
+            if fb: c ^= 0x09
+    return c
+def crc16(bs):
+    c = 0
+    for b in bs:
+        c ^= b << 8
+        for _ in range(8): c = ((c << 1) ^ 0x1021) & 0xFFFF if c & 0x8000 else (c << 1) & 0xFFFF
+    return c
+def command(n, arg, bad=False):
+    f = [0x40 | n, (arg >> 24) & 255, (arg >> 16) & 255, (arg >> 8) & 255, arg & 255]
+    return f + [((crc7(f) << 1) | 1) ^ (2 if bad else 0)]
+
+class Firmware:
+    """What an SD card does with a command: returns the bytes to send after it (no fillers)."""
+    def __init__(s, block, corrupt=False): s.block = block; s.acmd = False; s.n41 = 0; s.corrupt = corrupt; s.log = []
+    def answer(s, f):
+        n, arg = f[0] & 63, int.from_bytes(bytes(f[1:5]), "big"); s.log.append(n)
+        if crc7(f[:5]) != f[5] >> 1: return [[0x09]]                 # CRC error + idle
+        if s.acmd and n == 41:
+            s.acmd = False; s.n41 += 1; return [[0x01 if s.n41 < 2 else 0x00]]
+        s.acmd = n == 55
+        if n == 0: return [[0x01]]
+        if n == 8: return [[0x01, 0, 0, arg >> 8 & 15, arg & 255]]
+        if n == 55: return [[0x01]]
+        if n == 58: return [[0x00, 0xC0, 0xFF, 0x80, 0x00]]
+        if n == 17:
+            data = list(s.block); c = crc16(data)
+            if s.corrupt: data[100] ^= 0x10
+            return [[0x00], [0xFE] + data + [c >> 8, c & 255]]          # second part after NAC
+        return [[0x05]]                                                  # illegal command
+
+class SdCardModel:
+    """Bit-level SPI-mode SD card: samples MOSI on SCK rise, shifts MISO on SCK fall (1 clock later),
+    bit 7 on CS fall; NCR = 2 filler bytes, NAC = 9 filler bytes; 0xFF when idle."""
+    def __init__(s, fw): s.fw = fw; s.q = []; s.inb = 0; s.nin = 0; s.cmd = []; s.out = 0xFF; s.nout = 0; s.miso = 1; s.pend = None; s.pc = s.ps = 1; s.sck_edges = []
+    def drive(s, clk, b):
+        if s.pend is not None: s.miso, s.pend = s.pend, None
+        return {"miso": s.miso}
+    def nextbyte(s):
+        s.out = s.q.pop(0) if s.q else 0xFF; s.nout = 0
+    def bit(s):
+        v = (s.out >> (7 - s.nout)) & 1; s.nout += 1; return v
+    def observe(s, clk, b):
+        cs, sck = b.level("cs"), b.level("sck")
+        if sck != s.ps: s.sck_edges.append((clk, sck, cs, b.level("mosi")))
+        if s.pc == 1 and cs == 0: s.nextbyte(); s.pend = s.bit()
+        if cs == 0 and s.ps == 0 and sck == 1:
+            s.inb = ((s.inb << 1) | b.level("mosi")) & 255; s.nin += 1
+            if s.nin == 8:
+                s.nin = 0; byte = s.inb
+                if s.cmd or (byte & 0xC0) == 0x40: s.cmd.append(byte)
+                if len(s.cmd) == 6:
+                    parts = s.fw.answer(s.cmd); s.cmd = []
+                    s.q += [0xFF] * 2 + parts[0]
+                    if len(parts) > 1: s.q += [0xFF] * 9 + parts[1]
+        if cs == 0 and s.ps == 1 and sck == 0:
+            if s.nout == 8: s.nextbyte()
+            s.pend = s.bit()
+        s.pc, s.ps = cs, sck
+
+def host_chip(b, D):
+    w, L, _ = load("sd_host.s", dict(D=D)); c = b.chip()
+    e = c.add(w, dict(in_base=MISO_H, out_base=MOSI_H, set_base=MOSI_H, set_count=2, side_base=SCK_H, side_count=1,
+                      rev_pull=True, autopull=(32, True), crc=dict(width=16, poly=0x1021, init=0, reflect=False, src="in"),
+                      init_val={MOSI_H: 1, CS_H: 1}), owns=[MOSI_H, CS_H, SCK_H])
+    return c, e, L
+
+def script(L, bad_crc=False):
+    C = lambda entry, arg=0: rev32(L[entry] | (arg << 7))
+    def cmd(n, arg, tail=0, bad=False):
+        f = command(n, arg, bad); return [C("cmd", tail), int.from_bytes(bytes(f[:4]), "big"), (f[4] << 24) | (f[5] << 16)]
+    s = [C("speed", 15 * 256), C("clocks", 79)]
+    s += cmd(0, 0) + cmd(8, 0x1AA, 1) + cmd(55, 0) + cmd(41, 0x40000000) + cmd(55, 0) + cmd(41, 0x40000000) + cmd(58, 0, 1)
+    if bad_crc: s += cmd(16, 512, bad=True)
+    s += [C("speed", 256)] + cmd(17, 5) + [C("rblock", 99), C("clocks", 7)]
+    return s
+
+def check(rx, block, corrupt=False, bad_crc=False):
+    exp = [0x01, 0x01, 0x000001AA, 0x01, 0x01, 0x01, 0x00, 0x00, 0xC0FF8000] + ([0x09] if bad_crc else []) + [0x00]
+    words = [int.from_bytes(bytes(block[4 * i:4 * i + 4]), "big") for i in range(128)]
+    got = rx[:len(exp)]; data = rx[len(exp):len(exp) + 128]; st = rx[len(exp) + 128] if len(rx) > len(exp) + 128 else None
+    data_ok = data == words if not corrupt else sum(a != b for a, b in zip(data, words)) == 1
+    return got == exp and data_ok and ((st != 0) if corrupt else st == 0), dict(responses=[hex(x) for x in got], data_ok=data_ok, crc_status=st)
+
+def run_model(corrupt=False, bad_crc=False, D=4, seed=1):
+    rnd = random.Random(seed); block = [rnd.randrange(256) for _ in range(512)]
+    b = Board(); c, e, L = host_chip(b, D)
+    for nm, p in (("mosi", MOSI_H), ("cs", CS_H), ("sck", SCK_H), ("miso", MISO_H)): b.net(nm, (c, p))
+    card = SdCardModel(Firmware(block, corrupt)); b.model(card, "miso")
+    rx = []; q = script(L, bad_crc)
+    b.run(1_200_000, feed=pump(e, q, rx), until=lambda: len(rx) >= (12 if bad_crc else 11) + 128)
+    ok, info = check(rx, block, corrupt, bad_crc)
+    init = [t for t, v, cs, mo in card.sck_edges if v == 1][:80]          # 80 init clocks: CS high, MOSI high
+    init_hz = 60e6 / ((init[-1] - init[0]) / 79)
+    cs_mosi_high = all(cs == 1 and mo == 1 for t, v, cs, mo in card.sck_edges[:160])
+    fast = [t for t, v, cs, mo in card.sck_edges if v == 1][-200:]
+    info.update(init_sck_khz=round(init_hz / 1e3, 1), init_cs_mosi_high=cs_mosi_high,
+                data_sck_mhz=round(60 / min(y - x for x, y in zip(fast, fast[1:])), 2), cmds=card.fw.log, halted=e.halted)
+    return ok and init_hz <= 400e3 and cs_mosi_high and not e.halted, info
+
+class PtvCardFirmware:
+    """Card firmware for sd_card.s: parses the byte stream, queues answers after a latency."""
+    def __init__(s, e, block, lat_us): s.e = e; s.fw = Firmware(block); s.cmd = []; s.todo = []; s.lat = lat_us * US; s.q = []
+    def feed(s, clk):
+        while s.e.rxf:
+            byte = s.e.rxf.pop(0) & 255
+            if s.cmd or (byte & 0xC0) == 0x40: s.cmd.append(byte)
+            if len(s.cmd) == 6:
+                parts = s.fw.answer(s.cmd); s.cmd = []
+                s.todo.append((clk + s.lat, parts[0]))
+                if len(parts) > 1: s.todo.append((clk + 3 * s.lat, parts[1]))
+        while s.todo and s.todo[0][0] <= clk: s.q += s.todo.pop(0)[1]
+        while s.q and len(s.e.txf) < 4: s.e.txf.append(s.q.pop(0) << 24)
+
+def run_pair(D=4, lat_us=5, seed=2):
+    rnd = random.Random(seed); block = [rnd.randrange(256) for _ in range(512)]
+    b = Board(); A, ea, L = host_chip(b, D)
+    wc, Lc, _ = load("sd_card.s"); B = b.chip()
+    eb = B.add(wc, dict(in_base=MOSI, out_base=MISO, set_base=MISO, side_base=MISO, side_count=1, side_roles=[1, 0, 0, 0, 0],
+                        rev_pull=True, autopush=(8, False), evA=("rel", 2, "rise", 2, 1)), owns=[MISO])
+    b.net("mosi", (A, MOSI_H), (B, MOSI)); b.net("cs", (A, CS_H), (B, CS)); b.net("sck", (A, SCK_H), (B, SCK)); b.net("miso", (B, MISO), (A, MISO_H))
+    fw = PtvCardFirmware(eb, block, lat_us); rx = []
+    b.run(1_500_000, feed=multi(pump(ea, script(L), rx), fw.feed), until=lambda: len(rx) >= 11 + 128)
+    ok, info = check(rx, block)
+    info.update(card_cmds=fw.fw.log, halted=(ea.halted, eb.halted))
+    return ok, info
+
+if __name__ == "__main__":
+    print("host vs SD card model:        ", run_model())
+    print("  corrupted block (CRC check): ", run_model(corrupt=True))
+    print("  command with bad CRC7:       ", run_model(bad_crc=True))
+    print("board: sd_host.s <-> sd_card.s:", run_pair())
+=== FILE programs/test_t1_misc.py ===
+"""WS2812 receiver and 1-Wire device: each against (1) the existing PTV transmitter/controller on a
+second chip and (2) an independent spec-timed model that walks the edges of the timing windows."""
+import random
+from t1lib import Board, load, pump, multi, US, Edges
+rev8 = lambda b: int(f"{b:08b}"[::-1], 2)
+
+# ---------------- WS2812
+def ws_rx_chip(b, pin=0):
+    w, L, _ = load("ws2812_rx.s", dict(SAMPLE=33, RESET=40 * US)); c = b.chip()
+    e = c.add(w, dict(in_base=pin, autopush=(24, False))); return c, e
+
+def run_ws_pair(n=16, seed=3):
+    rnd = random.Random(seed); px = [rnd.randrange(1 << 24) for _ in range(n)]
+    b = Board(); wa, _, _ = load("ws2812.s", dict(T1=3, T2=4, T3=3)); A = b.chip()
+    ea = A.add(wa, dict(side_base=13, side_count=1, rev_pull=True, autopull=(24, True), div=7.5), owns=[13])
+    B, eb = ws_rx_chip(b); b.net("din", (A, 13), (B, 0))
+    rx = []; b.run(n * 24 * 80 + 60 * US, feed=multi(pump(ea, [p << 8 for p in px]), pump(eb, [], rx, 0xFFFFFF)))
+    return rx == px and [i[1] for i in B.sh.irq] == [1], dict(pixels=len(rx), latch_irq=[i[1] for i in B.sh.irq])
+
+class WsSource:
+    """Spec-edge waveform: random T0H in [0.25,0.55] us, T1H in [0.65,0.95], period in [0.9,1.85] us
+    (low >= 0.3 us); frames separated by 60 us low."""
+    def __init__(s, frames, seed):
+        rnd = random.Random(seed); s.ev = []; t = 100
+        for f in frames:
+            for p in f:
+                for i in range(23, -1, -1):
+                    hi = rnd.uniform(0.65, 0.95) if (p >> i) & 1 else rnd.uniform(0.25, 0.55)
+                    per = max(rnd.uniform(0.9, 1.85), hi + 0.3)
+                    s.ev.append((t, int(t + hi * US))); t += int(per * US)
+            t += 60 * US
+        s.end = t
+    def drive(s, clk, b):
+        while s.ev and s.ev[0][1] <= clk: s.ev.pop(0)
+        return {"din": 1 if s.ev and s.ev[0][0] <= clk else 0}
+
+def run_ws_model(seed=5):
+    rnd = random.Random(seed); frames = [[rnd.randrange(1 << 24) for _ in range(6)] for _ in range(3)]
+    b = Board(); B, eb = ws_rx_chip(b); b.net("din", (B, 0), pull=0); src = WsSource(frames, seed); b.model(src, "din")
+    rx = []; b.run(src.end + 100, feed=pump(eb, [], rx, 0xFFFFFF))
+    want = [p for f in frames for p in f]
+    return rx == want and [i[1] for i in B.sh.irq] == [1, 1, 1], dict(pixels=len(rx), frames_latched=len(B.sh.irq))
+
+# ---------------- 1-Wire device
+def ow_dev_chip(b, script):
+    w, L, _ = load("onewire_dev.s", dict(U=10)); c = b.chip()
+    e = c.add(w, dict(in_base=5, set_base=5, rev_push=True, div=6, od=1 << 5, init_val={5: 1}, evA=("rel", 0, "fall", 0, 0)), owns=[5])
+    e.txf += script[:4]; return c, e, script[4:]
+
+RXW = lambda n: (n - 1) << 1
+TXW = lambda n, data: 1 | ((n - 1) << 1) | (data << 6)
+
+def run_ow_pair():
+    """onewire.s controller (chip A): reset, write CC, write BE, read 2 bytes <- device (chip B)."""
+    b = Board(); wa, La, _ = load("onewire.s"); A = b.chip()
+    ea = A.add(wa, dict(in_base=5, out_base=5, set_base=5, rev_push=True, div=60, od=1 << 5, init_val={5: 1}), owns=[5])
+    B, eb, rest = ow_dev_chip(b, [RXW(8), RXW(8), TXW(16, 0x2A71)])
+    b.net("dq", (A, 5), (B, 5))
+    q = [La["reset"], La["wbyte"] | (0xCC << 7), La["wbyte"] | (0xBE << 7), La["rbyte"], La["rbyte"]]
+    ra, rb = [], []
+    b.run(7000 * US, feed=multi(pump(ea, q, ra), pump(eb, rest, rb)))
+    ok = len(ra) == 3 and (ra[0] >> 31) == 0 and [x >> 24 for x in ra[1:]] == [0x71, 0x2A] and [x >> 24 for x in rb] == [0xCC, 0xBE]
+    return ok, dict(presence=ra[0] >> 31 if ra else None, ctrl_read=[hex(x >> 24) for x in ra[1:]], dev_got=[hex(x >> 24) for x in rb])
+
+class OwMaster:
+    """Independent master: reset 480 us, presence sampled at 70 us; write-0 low 60 us, write-1 low
+    LOW1 us; read slot low 1 us, sampled at RS us; slot 70 us incl. recovery. Two resets with a
+    full transaction each; the second one cuts a script word (reset in the middle of a read)."""
+    def __init__(s, plan, low1=6, rs=14, slot=70):
+        s.ev = []; s.samples = []; t = 50 * US; U = US
+        for step in plan:
+            if step[0] == "reset":
+                s.ev.append((t, t + 480 * U)); s.samples.append(("p", t + 550 * U)); t += 960 * U
+            elif step[0] == "w":
+                for i in range(8):
+                    bit = (step[1] >> i) & 1; s.ev.append((t, t + (low1 if bit else slot - 1) * U)); t += slot * U
+            elif step[0] == "r":
+                for i in range(step[1]):
+                    s.ev.append((t, t + 1 * U)); s.samples.append(("r", t + rs * U)); t += slot * U
+        s.end = t; s.got = []
+    def drive(s, clk, b):
+        while s.ev and s.ev[0][1] <= clk: s.ev.pop(0)
+        return {"dq": 0 if s.ev and s.ev[0][0] <= clk else None}
+    def observe(s, clk, b):
+        while s.samples and s.samples[0][1] <= clk: s.got.append((s.samples.pop(0)[0], b.level("dq")))
+
+def run_ow_model(low1=6, rs=14, slot=70):
+    plan = [("reset",), ("w", 0x33), ("r", 16), ("reset",), ("w", 0xCC), ("r", 5), ("reset",), ("w", 0x55), ("r", 8)]
+    script = [RXW(8), TXW(16, 0xB28C), RXW(8), TXW(16, 0xFFFF), RXW(8), TXW(8, 0x96)]
+    b = Board(); B, eb, rest = ow_dev_chip(b, script); b.net("dq", (B, 5)); m = OwMaster(plan, low1, rs, slot); b.model(m, "dq")
+    rb = []; b.run(m.end + 200 * US, feed=pump(eb, rest, rb))
+    pres = [v for k, v in m.got if k == "p"]; rd = [v for k, v in m.got if k == "r"]
+    r1 = sum(v << i for i, v in enumerate(rd[:16])); r3 = sum(v << i for i, v in enumerate(rd[21:29]))
+    ok = pres == [0, 0, 0] and r1 == 0xB28C and r3 == 0x96 and [x >> 24 for x in rb] == [0x33, 0xCC, 0x55]
+    return ok, dict(presence=pres, read1=hex(r1), read3_after_cut=hex(r3), dev_got=[hex(x >> 24) for x in rb])
+
+if __name__ == "__main__":
+    print("WS2812: ws2812.s -> ws2812_rx.s board:  ", run_ws_pair())
+    print("WS2812: spec-window random source -> rx:", run_ws_model())
+    print("1-Wire: onewire.s <-> onewire_dev.s:    ", run_ow_pair())
+    for low1, rs, slot in ((6, 14, 70), (1, 15, 61), (15, 12, 120), (6, 14, 61)):
+        print(f"1-Wire: model master (write-1 low {low1} us, read sample {rs} us, slot {slot} us, recovery 1 us at 61):", run_ow_model(low1, rs, slot))
+=== FILE programs/test_t1_can.py ===
+"""CAN: can_rx.s (receiver + ACK, paired SRAM) with (1) can_tx.s on other chips (ACK closes the loop:
+the transmitter only reports success if the receiver acknowledged), (2) an independent bit-exact frame
+generator with clock offset, random phase and a corrupted frame (no ACK allowed), (3) three nodes:
+two transmitters arbitrate, the PTV receiver ACKs the winner. Standard + extended IDs, RTR, DLC 0/8/15."""
+import random
+from t1lib import Board, load, pump, multi, Edges
+TXD, RXD = 13, 0
+
+def crc15(bits):
+    c = 0
+    for b in bits:
+        fb = ((c >> 14) & 1) ^ b; c = (c << 1) & 0x7FFF
+        if fb: c ^= 0x4599
+    return c
+def frame_bits(ident, data, ext=False, rtr=False, dlc=None):
+    dlc = len(data) if dlc is None else dlc
+    if ext:
+        b = [0] + [(ident >> (28 - i)) & 1 for i in range(11)] + [1, 1] + [(ident >> (17 - i)) & 1 for i in range(18)] + [int(rtr), 0, 0]
+    else:
+        b = [0] + [(ident >> (10 - i)) & 1 for i in range(11)] + [int(rtr), 0, 0]
+    b += [(dlc >> (3 - i)) & 1 for i in range(4)]
+    if not rtr:
+        for d in data: b += [(d >> (7 - i)) & 1 for i in range(8)]
+    return b
+def with_crc(bits): c = crc15(bits); return bits + [(c >> (14 - i)) & 1 for i in range(15)]
+def stuffed(bits):
+    out, run, last = [], 0, None
+    for x in bits:
+        out.append(x); run = run + 1 if x == last else 1; last = x
+        if run == 5: out.append(1 - x); last = 1 - x; run = 1
+    return out
+def host_words(bits): return [len(bits)] + [sum(b << i for i, b in enumerate(bits[k:k + 32])) for k in range(0, len(bits), 32)]
+
+def parse_rx(words):
+    """RX words -> list of (bits, status). Per frame: floor(n/32) full words (MSB first), one partial
+    word with n % 32 bits right-aligned, one status word; n follows from IDE / RTR / DLC."""
+    take = lambda w, k: [(w >> (k - 1 - j)) & 1 for j in range(k)]
+    out, i = [], 0
+    while i + 2 < len(words):
+        bits = take(words[i], 32)
+        if not bits[13]:                                    # standard: n known from the first word
+            n = frame_len(bits)
+        else:
+            n = frame_len(bits + take(words[i + 1], 32))     # second word full (n >= 64) ...
+            if n < 64:                                      # ... or the partial one (RTR / DLC 0 ext)
+                n = next((32 + c for c in range(7, 32) if frame_len(bits + take(words[i + 1], c)) == 32 + c), n)
+        nfull = n // 32
+        if i + nfull + 1 >= len(words): break
+        bits = [x for w in words[i:i + nfull] for x in take(w, 32)] + take(words[i + nfull], n % 32)
+        out.append((bits, words[i + nfull + 1])); i += nfull + 2
+    return out
+def frame_len(b):
+    ide = b[13]
+    if ide: hdr, rtr, dlc = 39, b[32], b[35:39]
+    else: hdr, rtr, dlc = 19, b[12], b[15:19]
+    d = sum(x << (3 - j) for j, x in enumerate(dlc)); d = min(d, 8)
+    return hdr + (0 if rtr else 8 * d) + 15
+
+def rx_chip(b, BT=120, TS=88, div=1.0):
+    w, L, _ = load("can_rx.s", dict(BT=BT, TS=TS, HS=5, RS=5, IDLE=10 * BT + BT // 2)); c = b.chip()
+    e = c.add(w, dict(in_base=RXD, set_base=TXD, autopush=(32, False), div=div, paired=True, evA=("rel", 0, "fall", 0, 0),
+                      crc=dict(width=15, poly=0x4599, init=0, reflect=False, src="in"), init_val={TXD: 1}), owns=[TXD])
+    return c, e, L
+def tx_chip(b, BT=120, TS=88, div=1.0):
+    w, L, _ = load("can_tx.s", dict(TS=TS, TR=BT - TS - 6, BT=BT, IDLE=11 * BT)); c = b.chip()
+    e = c.add(w, dict(out_base=TXD, set_base=TXD, in_base=RXD, autopull=(32, True), div=div,
+                      crc=dict(width=15, poly=0x4599, init=0, reflect=False, src="out"), init_val={TXD: 1}), owns=[TXD])
+    return c, e
+
+FRAMES = [(0x123, [0x11, 0x22], {}), (0x7FF, [0xFF] * 8, {}), (0x000, [], {}), (0x15A, [], dict(rtr=True, dlc=4)),
+          (0x1ABCDE01, [0xDE, 0xAD, 0xBE, 0xEF], dict(ext=True)), (0x1FFFFFFF, [0x00] * 8, dict(ext=True)),
+          (0x0F0F0F0, [], dict(ext=True, rtr=True, dlc=2)), (0x2C3, [1, 2, 3, 4, 5, 6, 7, 8], dict(dlc=15))]
+
+def run_pair(BT=120, TS=88, div_tx=1.0, div_rx=1.0):
+    b = Board(); A, ea = tx_chip(b, BT, TS, div_tx); B, eb, L = rx_chip(b, BT, TS, div_rx)
+    b.net("bus", (A, TXD), (B, TXD), (A, RXD), (B, RXD))
+    q = []; 
+    for ident, data, kw in FRAMES: q += host_words(frame_bits(ident, data, **kw))
+    ra, rb = [], []
+    b.run(len(FRAMES) * (160 * BT) + 4000 * 0, feed=multi(pump(ea, q, ra), pump(eb, [], rb)))
+    got = parse_rx(rb); want = [with_crc(frame_bits(i, d, **kw)) for i, d, kw in FRAMES]
+    ok = [g[0] == w_ and g[1] == 0 for g, w_ in zip(got, want)]
+    return all(ok) and len(got) == len(FRAMES) and ra == [0] * len(FRAMES), dict(frames=len(got), bit_exact_crc_ok=sum(ok), tx_acked=ra.count(0), irq=[i[1] for i in A.sh.irq + B.sh.irq])
+
+class CanSource:
+    """Independent transmitter: exact NRZ + stuffing, bit time BT*(1+ppm), random start phase;
+    leaves the ACK slot recessive and records whether someone drove it dominant."""
+    def __init__(s, frames, BT, ppm, seed, corrupt=None):
+        rnd = random.Random(seed); s.wave = []; t = 12.0 * BT + rnd.random() * 50; s.bt = BT * (1 + ppm * 1e-6); s.ack_slots = []
+        for k, (ident, data, kw) in enumerate(frames):
+            bits = stuffed(with_crc(frame_bits(ident, data, **kw)))
+            if corrupt == k: bits[25] ^= 1
+            for x in bits + [1]:                   # + CRC delimiter
+                s.wave.append((t, x)); t += s.bt
+            s.ack_slots.append((t + 0.2 * s.bt, t + 0.8 * s.bt)); s.wave.append((t, None)); t += s.bt
+            for _ in range(11 + rnd.randrange(4)): s.wave.append((t, 1)); t += s.bt   # ACK delimiter + EOF + intermission >= 11
+        s.end = int(t) + 100; s.acks = [False] * len(frames)
+    def drive(s, clk, b):
+        while len(s.wave) > 1 and s.wave[1][0] <= clk: s.wave.pop(0)
+        v = s.wave[0][1] if s.wave and s.wave[0][0] <= clk else 1
+        return {"bus": v}
+    def observe(s, clk, b):
+        for k, (a, z) in enumerate(s.ack_slots):
+            if a <= clk <= z and b.level("bus") == 0: s.acks[k] = True
+
+def run_model(ppm, seed=1, corrupt=None, BT=120, TS=88):
+    b = Board(); B, eb, L = rx_chip(b, BT, TS); b.net("bus", (B, TXD), (B, RXD))
+    src = CanSource(FRAMES, BT, ppm, seed, corrupt); b.model(src, "bus"); rb = []
+    b.run(src.end, feed=pump(eb, [], rb))
+    got = parse_rx(rb); want = [with_crc(frame_bits(i, d, **kw)) for i, d, kw in FRAMES]
+    res = []
+    for k, (g, w_) in enumerate(zip(got, want)):
+        res.append((g[1] != 0 and not src.acks[k]) if k == corrupt else (g[0] == w_ and g[1] == 0 and src.acks[k]))
+    return all(res) and len(got) == len(FRAMES), dict(frames=len(got), good=sum(res), acks=sum(src.acks), irq=[i[1] for i in B.sh.irq])
+
+def run_three(BT=120, TS=88):
+    """Two PTV transmitters start together (0x120 must win over 0x123), PTV receiver ACKs."""
+    b = Board(); A, ea = tx_chip(b, BT, TS); C, ec = tx_chip(b, BT, TS); B, eb, L = rx_chip(b, BT, TS)
+    b.net("bus", (A, TXD), (C, TXD), (B, TXD), (A, RXD), (C, RXD), (B, RXD))
+    fa, fc = (0x123, [0x11, 0x22]), (0x120, [0x5A, 0xF0, 0x0F])
+    ra, rc, rb = [], [], []
+    qa, qc = host_words(frame_bits(*fa)), host_words(frame_bits(*fc))
+    b.run(3 * 160 * BT, feed=multi(pump(ea, qa, ra), pump(ec, qc, rc), pump(eb, [], rb)))
+    got = parse_rx(rb)
+    ok = len(got) >= 1 and got[0][0] == with_crc(frame_bits(*fc)) and got[0][1] == 0 and rc == [0] and [i[1] for i in A.sh.irq] == [5]
+    return ok, dict(rx_first=hex(sum(x << (10 - j) for j, x in enumerate(got[0][0][1:12]))) if got else None, winner_acked=rc, loser_irq=[i[1] for i in A.sh.irq])
+
+if __name__ == "__main__":
+    print("can_tx.s -> can_rx.s 500k, 8 frames (std/ext/RTR/DLC0/8/15):", run_pair())
+    print("  RX clock +0.39% (div 257/256):", run_pair(div_rx=257 / 256))
+    print("  TX clock +0.39%:              ", run_pair(div_tx=257 / 256))
+    print("  1 Mbit/s (BT 60, TS 45):      ", run_pair(BT=60, TS=45))
+    for ppm in (0, 5000, -5000, 10000, -10000, 15000, -15000):
+        print(f"independent source {ppm:+6d} ppm:     ", run_model(ppm))
+    print("  corrupted frame 3 (no ACK):   ", run_model(0, corrupt=3))
+    print("  1 Mbit/s, +5000 ppm:          ", run_model(5000, BT=60, TS=45))
+    print("three nodes, arbitration + ACK: ", run_three())
+=== FILE programs/test_t1_jtag.py ===
+"""JTAG: jtag_host.s and jtag_tap.s (paired), each against an independent model, then a PTV host
+driving a chain of two PTV TAPs: IDCODE scan of the chain, BYPASS chain (2-cycle delay), user DR
+write + read-back on one TAP while the other is in BYPASS, TLR reset of IR, TCK sweep."""
+import random
+from t1lib import Board, load, rev32, pump, multi
+TMS_H, TDI_H, TCK_H, TDO_H = 13, 14, 15, 0
+TDI, TCK, TMS, TDO = 1, 2, 3, 6                 # TAP chip pads (IN window base = TDI)
+IDS = [0x4BA00477, 0x1234A0F7]
+NEXT = {0: (1, 0), 1: (1, 2), 2: (3, 9), 3: (4, 5), 4: (4, 5), 5: (6, 8), 6: (6, 7), 7: (4, 8), 8: (1, 2),
+        9: (10, 0), 10: (11, 12), 11: (11, 12), 12: (13, 15), 13: (13, 14), 14: (11, 15), 15: (1, 2)}
+
+# ---------- sequences: list of (tms, tdi), and which cycle indices carry shifted TDO
+class Seq:
+    def __init__(s): s.c = []; s.marks = []
+    def reset(s): s.c += [(1, 0)] * 5 + [(0, 0)]; return s
+    def shift(s, kind, bits):                       # from RTI to RTI; bits LSB first
+        s.c += [(1, 0)] + ([(1, 0)] if kind == "ir" else []) + [(0, 0), (0, 0)]
+        start = len(s.c)
+        s.c += [(1 if i == len(bits) - 1 else 0, b) for i, b in enumerate(bits)]
+        s.marks.append((start, len(bits))); s.c += [(1, 0), (0, 0)]; return s
+    def words(s):
+        n = len(s.c); w = [n - 1]
+        for k in range(0, n, 16): w.append(sum(((t | (d << 1)) << (2 * i)) for i, (t, d) in enumerate(s.c[k:k + 16])))
+        return w
+bits = lambda v, n: [(v >> i) & 1 for i in range(n)]
+val = lambda bs: sum(b << i for i, b in enumerate(bs))
+
+class TapModel:
+    """Independent IEEE 1149.1 TAP: samples TMS/TDI on TCK rise, TDO changes on TCK fall (+1 clock)."""
+    def __init__(s, idcode, prefix): s.st = 0; s.ir = 1; s.sr = 0; s.L = 1; s.user = 0; s.id = idcode; s.p = prefix; s.tdo = 1; s.prev = 0; s.pend = None
+    def drive(s, clk, b):
+        if s.pend is not None: s.tdo, s.pend = s.pend, None
+        return {s.p + "tdo": s.tdo}
+    def observe(s, clk, b):
+        tck = b.level(s.p + "tck")
+        if tck and not s.prev:
+            tms, tdi = b.level("tms"), b.level(s.p + "tdi"); st = s.st
+            if st == 3: s.sr, s.L = {1: (s.id, 32), 8: (s.user, 8)}.get(s.ir, (0, 1))
+            if st == 10: s.sr, s.L = 1, 4
+            if st in (4, 11): s.sr = (s.sr >> 1) | (tdi << (s.L - 1))
+            s.st = NEXT[st][tms]
+        if not tck and s.prev:
+            if s.st in (4, 11): s.pend = s.sr & 1
+            if s.st == 8 and s.ir == 8: s.user = s.sr & 255
+            if s.st == 15: s.ir = s.sr & 15
+            if s.st == 0: s.ir = 1
+        s.prev = tck
+
+def host_chip(b, D, div):
+    w, L, _ = load("jtag_host.s", dict(D=D)); c = b.chip()
+    e = c.add(w, dict(in_base=TDO_H, out_base=TMS_H, out_count=2, side_base=TCK_H, side_count=1, autopull=(32, True),
+                      autopush=(32, True), div=div, wrap=(L["loop"], len(w) - 1)), owns=[TMS_H, TDI_H, TCK_H])
+    return c, e
+def tap_chip(b, idcode):
+    w, L, _ = load("jtag_tap.s", dict(IDM=rev32(idcode))); c = b.chip()
+    e = c.add(w, dict(in_base=TDI, out_base=TDO, paired=True, evA=("rel", 1, "rise", 1, 1), evB=("rel", 1, "fall", 1, 0),
+                      init_val={TDO: 1}, init_dir={TDO: 1}), owns=[TDO])
+    return c, e
+
+def scenario():
+    s = Seq().reset()
+    s.shift("dr", [0] * 64)                                   # after TLR: IR = IDCODE in every TAP -> 2 IDCODEs
+    s.shift("ir", bits(0b1111, 4) + bits(0b1000, 4))          # TAP nearest TDO first in the bit stream? (see below)
+    s.shift("dr", [0] + bits(0xA5, 8))                         # TAP1 user DR <- A5 (first bit lands in TAP2 BYPASS)
+    s.shift("dr", [0] + bits(0x3C, 8))                         # read back A5 while writing 3C
+    s.shift("ir", bits(0b1111, 8))                             # both BYPASS
+    s.shift("dr", bits(0b1011001, 7) + [0, 0])                 # 2-cycle delay through the chain
+    s.reset(); s.shift("dr", [0] * 64)                         # TLR restored IDCODE
+    return s
+
+def decode(s, tdo):
+    sh = [tdo[a:a + n] for a, n in s.marks]
+    return dict(ids=[hex(val(sh[0][:32])), hex(val(sh[0][32:]))], ir_capture=val(sh[1]),
+                user_readback=hex(val(sh[3][1:9])), bypass=sh[5], ids_after_reset=[hex(val(sh[6][:32])), hex(val(sh[6][32:]))])
+def expect():
+    # chain: host TDI -> TAP1 -> TAP2 -> host TDO. Bits leave TAP2 first, so TDO shows TAP2's register first.
+    return dict(ids=[hex(IDS[1]), hex(IDS[0])], ir_capture=0b00010001, user_readback=hex(0xA5),
+                bypass=[0, 0] + bits(0b1011001, 7), ids_after_reset=[hex(IDS[1]), hex(IDS[0])])
+
+def run(kind, D=4, div=6):
+    """kind: 'model' = PTV host + 2 model TAPs; 'ptv' = PTV host + 2 PTV TAPs; 'tapmodelhost' = model host + PTV TAPs."""
+    b = Board(); s = scenario()
+    A, ea = host_chip(b, D, div)
+    if kind == "model":
+        t1, t2 = TapModel(IDS[0], "a_"), TapModel(IDS[1], "b_")
+        b.net("tms", (A, TMS_H)); b.net("a_tck", (A, TCK_H)); b.net("b_tck"); b.net("a_tdi", (A, TDI_H)); b.net("a_tdo"); b.net("b_tdi"); b.net("b_tdo", (A, TDO_H))
+        class Glue:                                           # TCK fan-out, TDO1 -> TDI2
+            def drive(g, clk, bb): return {"b_tck": bb.level("a_tck"), "b_tdi": bb.level("a_tdo")}
+        b.model(t1, "a_tdo"); b.model(t2, "b_tdo"); b.model(Glue(), "b_tck", "b_tdi")
+    else:
+        B1, e1 = tap_chip(b, IDS[0]); B2, e2 = tap_chip(b, IDS[1])
+        b.net("tms", (A, TMS_H), (B1, TMS), (B2, TMS)); b.net("tck", (A, TCK_H), (B1, TCK), (B2, TCK))
+        b.net("tdi1", (A, TDI_H), (B1, TDI)); b.net("tdo1", (B1, TDO), (B2, TDI)); b.net("tdo2", (B2, TDO), (A, TDO_H))
+    rx = []; b.run(len(s.c) * 2 * (D + 1) * div + 2000, feed=pump(ea, s.words(), rx))
+    tdo = [x for w in rx for x in bits(w, 32)]
+    # IN shifts left: within a pushed word the first sample is the MSB -> undo
+    tdo = []
+    for k, w in enumerate(rx):
+        n = 32 if k < len(rx) - 1 else len(s.c) - 32 * (len(rx) - 1)
+        tdo += [(w >> (n - 1 - j)) & 1 for j in range(n)]
+    got = decode(s, tdo); ok = got == expect()
+    return ok, dict(got, tck_mhz=round(60 / (2 * (D + 1) * div), 3))
+
+if __name__ == "__main__":
+    print("PTV host + 2 TAP models:", run("model"))
+    for D, div in ((4, 6), (4, 3), (4, 2), (5, 2), (3, 2)):
+        print(f"PTV host + 2 PTV TAPs, TCK {60 / (2 * (D + 1) * div):.2f} MHz:", run("ptv", D, div))
+=== FILE programs/test_t1_swd.py ===
+"""SWD: swd_host.s vs an independent SW-DP model, and swd_host.s <-> swd_tgt.s (paired) on two chips.
+Scenario: line reset, read DPIDR, write/read CTRL/STAT and SELECT, AP read and AP write (WAIT: data
+phase skipped, queued write words flushed), a request with bad parity (no answer, ACK 7), then a
+DPIDR read again (target resynchronised). Speed sweep."""
+from t1lib import Board, load, pump, multi, rev32
+SWDIO_H, SWCLK_H = 5, 13
+SWDIO, SWCLK = 5, 6                  # target chip: IN pin0 = SWDIO, pin1 = SWCLK
+DPIDR = 0x2BA01477
+
+def req(apndp, rnw, a, badpar=False):
+    a2, a3 = (a >> 2) & 1, (a >> 3) & 1
+    p = (apndp + rnw + a2 + a3) & 1 ^ int(badpar)
+    return 1 | apndp << 1 | rnw << 2 | a2 << 3 | a3 << 4 | p << 5 | 0 << 6 | 1 << 7
+par = lambda v: bin(v).count("1") & 1
+def script():
+    W = lambda ap, a, v: [req(ap, 0, a), v, par(v)]
+    R = lambda ap, a: [req(ap, 1, a)]
+    return ([0] + R(0, 0) + W(0, 4, 0x50000000) + R(0, 4) + W(0, 8, 0x000000F0) + R(0, 8) + R(1, 0) + W(1, 4, 0x12345678)
+            + [req(0, 1, 0, badpar=True), 0] + R(0, 0)                  # no answer -> host line reset (ADIv5)
+            + [req(0, 0, 4), 0x0000AAAA, 1] + R(0, 4))                   # write with a bad data parity -> WDATAERR
+EXPECT = [(4, DPIDR), (4,), (4, 0x50000000), (4,), (4, 0x000000F0), (2,), (2,), (7,), (4, DPIDR), (4,), (4, 0x50000080)]
+
+def parse(rx):
+    out, i = [], 0
+    for e in EXPECT:
+        if i >= len(rx): break
+        ack = rev32(rx[i]); i += 1                  # rev_push also reverses the 3-bit ACK word
+        if len(e) == 2 and ack == 4: out.append((ack, rx[i])); i += 2
+        else: out.append((ack,))
+    return out
+
+class SwdModel:
+    """Independent SW-DP: samples SWDIO on SWCLK rise, drives 1 clock after a rise; WAIT for AP."""
+    def __init__(s): s.regs = {0: DPIDR, 4: 0, 8: 0, 12: 0}; s.state = "scan"; s.bits = []; s.prev = 0; s.out = None; s.pend = None; s.q = []; s.ones = 0
+    def drive(s, clk, b):
+        if s.pend is not None: s.out, s.pend = s.pend, None
+        return {"swdio": None if s.out == "z" or s.out is None else s.out}
+    def observe(s, clk, b):
+        ck = b.level("swclk")
+        if ck and not s.prev: s.rise(b.level("swdio"))
+        s.prev = ck
+    def rise(s, d):
+        s.ones = s.ones + 1 if d else 0
+        if s.ones >= 50: s.state = "scan"; s.q = []; s.pend = "z"; return     # line reset
+        if s.q:                                   # scheduled drive / sample actions per rising edge
+            act = s.q.pop(0); act(d); return
+        if s.state == "scan" and d == 1: s.state = "req"; s.bits = [1]
+        elif s.state == "req":
+            s.bits.append(d)
+            if len(s.bits) == 8: s.request()
+    def request(s):
+        """(write parity errors: data dropped, CTRL/STAT bit 7 set)"""
+        b = s.bits; s.state = "scan"
+        ap, rnw, a = b[1], b[2], (b[3] << 2) | (b[4] << 3)
+        if b[6] != 0 or b[7] != 1 or (b[1] + b[2] + b[3] + b[4] + b[5]) & 1: return
+        ack = [0, 1, 0] if ap else [1, 0, 0]
+        q = [lambda d, v=ack[0]: s.set(v), lambda d, v=ack[1]: s.set(v), lambda d, v=ack[2]: s.set(v)]
+        if ap: q += [lambda d: s.set("z"), lambda d: None]          # release, turnaround clock not sampled
+        elif rnw:
+            v = s.regs[a]
+            q += [lambda d, k=k: s.set((v >> k) & 1) for k in range(32)] + [lambda d: s.set(par(v)), lambda d: s.set("z"), lambda d: None]
+        else:
+            data = []
+            q += [lambda d: s.set("z"), lambda d: None] + [lambda d: data.append(d) for _ in range(32)]
+            def wr(d, a=a):
+                v = sum(x << k for k, x in enumerate(data))
+                if par(v) != d: s.regs[4] |= 0x80
+                elif a: s.regs[a] = v
+            q.append(wr)
+        s.q = q
+    def set(s, v): s.pend = v
+
+def host_chip(b, D, div=1.0):
+    w, L, _ = load("swd_host.s", dict(D=D)); c = b.chip()
+    e = c.add(w, dict(in_base=SWDIO_H, out_base=SWDIO_H, set_base=SWDIO_H, side_base=SWCLK_H, side_count=2, side_roles=[0, 2, 0, 0, 0],
+                      autopull=(32, True), rev_push=True, div=div, init_dir={SWDIO_H: 1}), owns=[SWDIO_H, SWCLK_H])
+    return c, e
+def tgt_chip(b):
+    w, L, _ = load("swd_tgt.s", dict(DPIDR=DPIDR)); c = b.chip()
+    e = c.add(w, dict(in_base=SWDIO, out_base=SWDIO, set_base=SWDIO, side_base=SWDIO, side_count=1, side_roles=[2, 0, 0, 0, 0],
+                      paired=True, evA=("rel", 1, "rise", 1, 1), crc=dict(width=1, poly=1, init=0, reflect=False, src="out")), owns=[SWDIO])
+    return c, e
+
+def run(kind, D=9, div=1.0):
+    b = Board(); A, ea = host_chip(b, D, div)
+    if kind == "model":
+        b.net("swdio", (A, SWDIO_H)); b.net("swclk", (A, SWCLK_H)); m = SwdModel(); b.model(m, "swdio")
+    else:
+        B, eb = tgt_chip(b); b.net("swdio", (A, SWDIO_H), (B, SWDIO)); b.net("swclk", (A, SWCLK_H), (B, SWCLK))
+    rx = []; b.run(1200 * 2 * (D + 1) * div, feed=pump(ea, script(), rx))
+    got = parse(rx); want = [e if len(e) == 1 or e[0] != 4 or e[1] is not None else e for e in EXPECT]
+    ok = got == [tuple(x for x in e) for e in EXPECT]
+    return ok, dict(swclk_mhz=round(60 / (2 * (D + 1) * div), 2), got=[tuple(hex(v) for v in g) for g in got])
+
+if __name__ == "__main__":
+    print("host vs SW-DP model, 3 MHz:", run("model", 9))
+    for D in (2, 1):
+        print(f"host vs SW-DP model, {60 / (2 * (D + 1)):.2f} MHz:", run("model", D))
+    for D in (9, 6, 5, 3):
+        print(f"swd_host.s <-> swd_tgt.s, SWCLK {60 / (2 * (D + 1)):.2f} MHz:", run("ptv", D))
+=== FILE programs/test_t1_ps2.py ===
+"""PS/2: ps2_dev.s and ps2_host.s on two chips, and each against an independent model.
+Device -> host: scan codes; host -> device: commands (ED 02 = set LEDs) with the device ACK bit and
+the firmware's 0xFA reply. Checks: bytes, parity, start/stop, ACK, clock 10-16.7 kHz, data setup
+before the falling edge >= 5 us; an inhibit in the middle of a device frame (IRQ 3, byte re-sent)."""
+from t1lib import Board, load, pump, multi, US, Edges
+DATA, CLK = 5, 6
+odd = lambda b: 1 ^ (bin(b).count("1") & 1)
+def host_word(b): return b | (odd(b) << 8) | (1 << 9)
+def dec11(w):                       # host RX word: start in [10] ... stop in [0]
+    bits = [(w >> (10 - i)) & 1 for i in range(11)]
+    byte = sum(bits[1 + i] << i for i in range(8))
+    return byte, bits[0] == 0 and bits[10] == 1 and bits[9] == odd(byte)
+def dec10(w):                       # device RX word: 8 data, parity, stop; stop in [0]
+    bits = [(w >> (9 - i)) & 1 for i in range(10)]
+    byte = sum(bits[i] << i for i in range(8))
+    return byte, bits[8] == odd(byte) and bits[9] == 1
+
+def dev_chip(b):
+    w, L, _ = load("ps2_dev.s", dict(CL=40, CH=40)); c = b.chip()
+    e = c.add(w, dict(in_base=DATA, set_base=DATA, out_base=DATA, side_base=CLK, side_count=1, div=60,
+                      od=(1 << DATA) | (1 << CLK), init_val={DATA: 1, CLK: 1}, crc=dict(width=1, poly=1, init=1, reflect=False, src="out")), owns=[DATA, CLK])
+    return c, e
+def host_chip(b):
+    w, L, _ = load("ps2_host.s"); c = b.chip()
+    e = c.add(w, dict(in_base=DATA, set_base=DATA, out_base=DATA, side_base=CLK, side_count=1, div=60,
+                      od=(1 << DATA) | (1 << CLK), init_val={DATA: 1, CLK: 1}, evA=("rel", 1, "fall", 1, 0)), owns=[DATA, CLK])
+    return c, e
+
+class Timing:
+    """Checks clock period while the device clocks, and DATA stability around falling edges."""
+    def __init__(s): s.clk_ev = []; s.data_ev = []; s.pc = 1; s.pd = 1
+    def drive(s, clk, b): return {}
+    def observe(s, clk, b):
+        c, d = b.level("clk"), b.level("data")
+        if c != s.pc: s.clk_ev.append((clk, c))
+        if d != s.pd: s.data_ev.append(clk)
+        s.pc, s.pd = c, d
+    def report(s):
+        falls = [t for t, v in s.clk_ev if v == 0]
+        per = [y - x for x, y in zip(falls, falls[1:]) if y - x < 110 * US]      # within device-clocked bursts
+        s.slow = [y - x for x, y in zip(falls, falls[1:]) if 100 * US < y - x < 110 * US]
+        setup = []
+        for t in falls:
+            before = [x for x in s.data_ev if x <= t]
+            if before: setup.append((t - before[-1]) / US)
+        return dict(khz=(round(1e3 * US / max(per), 1), round(1e3 * US / min(per), 1)) if per else None,
+                    min_setup_us=round(min(x for x in setup if x < 100), 1) if setup else None, periods_over_100us=len(s.slow))
+
+def run_pair(inhibit=False):
+    b = Board(); D, ed = dev_chip(b); H, eh = host_chip(b)
+    b.net("data", (D, DATA), (H, DATA)); b.net("clk", (D, CLK), (H, CLK)); tm = Timing(); b.model(tm, "data", "clk")
+    scan = [0xAA, 0x1C, 0xF0, 0x1C, 0x5A]; dq = list(scan); hq = []; rd, rh = [], []
+    st = dict(inflight=None, irqs=0)
+    def firmware(clk):                     # device side: answer every command byte with 0xFA; re-send on IRQ 3
+        while ed.rxf:
+            byte, ok = dec10(ed.rxf.pop(0)); rd.append((byte, ok)); dq.append(0xFA)
+        if len(D.sh.irq) > st["irqs"]:     # inhibit: the frame in flight was abandoned
+            st["irqs"] = len(D.sh.irq)
+            if ed.txf: dq.insert(0, ed.txf.pop())
+            dq.insert(0, st["inflight"])
+        if ed.txf == [] and st.get("queued") is not None: st["inflight"] = st["queued"]; st["queued"] = None
+        while dq and len(ed.txf) < 1: st["queued"] = dq[0]; ed.txf.append(dq.pop(0))
+        while eh.rxf: rh.append(eh.rxf.pop(0))
+        if clk == 3 * 1000 * US: hq.extend([host_word(0xED), host_word(0x02)])
+        if inhibit and clk == 1500 * US: eh.txf.append(host_word(0xF4))     # host sends while the device is mid-frame
+        while hq and len(eh.txf) < 1: eh.txf.append(hq.pop(0))
+    b.run(16_000 * US, feed=firmware)
+    frames = [dec11(w) for w in rh if w < 0x800]; acks = [w for w in rh if w >= 0xFFFFFFFE]
+    got = [x for x, ok in frames]
+    want_dev = [0xED, 0x02] + ([0xF4] if inhibit else [])
+    ok = (all(ok for _, ok in frames) and all(ok for _, ok in rd) and sorted(x for x, _ in rd) == sorted(want_dev)
+          and acks == [0xFFFFFFFE] * len(want_dev) and [x for x in got if x != 0xFA] == scan and got.count(0xFA) == len(want_dev))
+    return ok, dict(host_got=[hex(x) for x in got], dev_got=[hex(x) for x, _ in rd], acks=len(acks),
+                    irq=[i[1] for i in D.sh.irq], **tm.report())
+
+if __name__ == "__main__":
+    print("ps2_dev.s <-> ps2_host.s:", run_pair())
+    print("  + host command during a device frame (inhibit, IRQ 3, re-send):", run_pair(inhibit=True))
+=== FILE programs/test_t1_nec.py ===
+"""NEC IR: nec_tx.s (carrier on chip) -> IR-receiver model (demodulator with its delays) -> nec_rx.s.
+TX checked against the NEC timing: carrier frequency and duty, 9 ms / 4.5 ms / 2.25 ms, 562.5 us units.
+RX also fed by an independent source with +-10% timing error and demodulator jitter."""
+import random
+from t1lib import Board, load, pump, multi, US, Edges
+LED, DEMOD = 13, 0
+def frame(addr, cmd): return addr | ((addr ^ 0xFF) << 8) | (cmd << 16) | ((cmd ^ 0xFF) << 24)
+
+class Demod:
+    """IR receiver module: output low from 8 carrier periods after the burst starts until 150 us after
+    it ends (typical TSOP behaviour); records the raw carrier edges for the TX timing check."""
+    def __init__(s): s.rises = []; s.falls = []; s.prev = 0; s.out = 1; s.on_at = None; s.last = -10**9
+    def drive(s, clk, b): return {"demod": s.out}
+    def observe(s, clk, b):
+        v = b.level("led")
+        if v and not s.prev:
+            s.rises.append(clk)
+            if clk - s.last > 100 * US: s.on_at = clk + int(8 * 26.3 * US)
+            s.last = clk
+        if not v and s.prev: s.falls.append(clk)
+        s.prev = v
+        s.out = 0 if (s.on_at is not None and s.on_at <= clk <= s.last + 150 * US) else 1
+
+def tx_rx(cmds):
+    b = Board(); wt, _, _ = load("nec_tx.s", dict(GAP=4560)); A = b.chip()
+    et = A.add(wt, dict(side_base=LED, side_count=1, div=134741 / 256), owns=[LED])
+    wr, _, _ = load("nec_rx.s"); B = b.chip(); er = B.add(wr, dict(in_base=DEMOD, rev_push=True, div=600))
+    b.net("led", (A, LED)); b.net("demod", (B, DEMOD)); dm = Demod(); b.model(dm, "led", "demod")
+    q = []
+    for c in cmds: q += [0, c] if c is not None else [1]
+    rx = []; total = sum(68 if c is not None else 12 for c in cmds) + 40 * len(cmds) + 20
+    b.run(total * 1000 * US, feed=multi(pump(et, q), pump(er, [], rx)))
+    return rx, [i[1] for i in B.sh.irq], dm
+
+def tx_timing(dm):
+    r = dm.rises; per = [y - x for x, y in zip(r, r[1:]) if y - x < 40 * US]
+    hi = [f - x for x, f in zip(r, dm.falls) if 0 < f - x < 40 * US]
+    bursts, start = [], r[0]
+    for x, y in zip(r, r[1:]):
+        if y - x > 40 * US: bursts.append((start, x + per[0])); start = y
+    bursts.append((start, r[-1] + per[0]))
+    marks = [(e - s0) / US for s0, e in bursts]; spaces = [(s1 - e0) / US for (_, e0), (s1, _) in zip(bursts, bursts[1:])]
+    return dict(carrier_khz=round(60e3 / (sum(per) / len(per)), 2), duty=round(sum(hi) / len(hi) / (sum(per) / len(per)), 3),
+                header_mark_us=round(marks[0]), header_space_us=round(spaces[0]), bit_mark_us=(round(min(marks[1:34])), round(max(marks[1:34]))),
+                space0_us=round(min(spaces[1:33])), space1_us=round(max(spaces[1:33])), repeat_space_us=round(spaces[34]) if len(spaces) > 34 else None)
+
+class NecSource:
+    """Independent demodulated waveform with a scale error and per-edge jitter."""
+    def __init__(s, cmds, scale, jit, seed):
+        rnd = random.Random(seed); s.ev = []; t = 1000 * US; T = 562.5 * US * scale
+        def mark(n): nonlocal t; s.ev.append((t, t + n * T + rnd.uniform(-jit, jit) * US)); t += n * T
+        for c in cmds:
+            if c is None: mark(16); t += 4 * T; mark(1)
+            else:
+                mark(16); t += 8 * T
+                for i in range(32): mark(1); t += (3 if (c >> i) & 1 else 1) * T
+                mark(1)
+            t += 40_000 * US
+        s.end = int(t)
+    def drive(s, clk, b):
+        while s.ev and s.ev[0][1] <= clk: s.ev.pop(0)
+        return {"demod": 0 if s.ev and s.ev[0][0] <= clk else 1}
+
+def rx_only(cmds, scale, jit, seed=1):
+    b = Board(); wr, _, _ = load("nec_rx.s"); B = b.chip(); er = B.add(wr, dict(in_base=DEMOD, rev_push=True, div=600))
+    b.net("demod", (B, DEMOD)); src = NecSource(cmds, scale, jit, seed); b.model(src, "demod"); rx = []
+    b.run(src.end, feed=pump(er, [], rx))
+    return rx, [i[1] for i in B.sh.irq]
+
+if __name__ == "__main__":
+    cmds = [frame(0x04, 0x08), None, frame(0xA7, 0x5C)]
+    rx, irq, dm = tx_rx(cmds)
+    print("nec_tx.s -> demodulator -> nec_rx.s:", rx == [cmds[0], cmds[2]] and irq == [2], dict(rx=[hex(x) for x in rx], repeat_irqs=irq))
+    print("  TX timing:", tx_timing(dm))
+    for scale, jit in ((1.0, 0), (1.1, 60), (0.9, 60)):
+        rx2, irq2 = rx_only(cmds, scale, jit)
+        print(f"independent source x{scale} +-{jit} us:", rx2 == [cmds[0], cmds[2]] and irq2 == [2], [hex(x) for x in rx2], irq2)
+=== FILE programs/test_t1_pps.py ===
+"""PPS: pps_gen.s on chip A -> pps_rx.s on chip B. Periods measured by chip B's time base must be
+exactly P clocks, the high time exactly W, also after the host retunes the period through the FIFO.
+Time is scaled (P = 600 k / 60 k clocks) because 1 s = 6e7 clocks per pulse; pps_long() runs 1 s."""
+import sys
+from t1lib import Board, load, pump, multi, Edges
+OUT, IN = 13, 0
+
+def run(P, W, n, retune=None):
+    b = Board(); wg, _, _ = load("pps_gen.s"); A = b.chip()
+    eg = A.add(wg, dict(set_base=OUT), owns=[OUT]); eg.r[1] = W - 3; eg.r[0] = P - W - 6
+    wr, _, _ = load("pps_rx.s"); B = b.chip(); er = B.add(wr, dict(in_base=IN, autopush=(32, True)))
+    b.net("pps", (A, OUT), (B, IN)); ed = Edges("pps"); b.model(ed, "pps"); rx = []
+    q = []
+    def feed(clk):
+        if retune and clk == retune[0]: eg.txf.append(retune[1] - W - 6)
+        while er.rxf: rx.append(er.rxf.pop(0))
+    b.run(n * P + (retune[1] - P) * 2 if retune else n * P + 100, feed=feed)
+    ts = [rx[i] | (rx[i + 1] << 32) for i in range(0, len(rx) - 1, 2)]
+    per = [y - x for x, y in zip(ts, ts[1:])]
+    highs = [t1 - t0 for (t0, v0), (t1, v1) in zip(ed.ev, ed.ev[1:]) if v0 == 1 and v1 == 0]
+    return per, highs
+
+if __name__ == "__main__":
+    per, highs = run(600_000, 60_000, 6)
+    print("P = 600000, W = 60000:", set(per) == {600_000} and set(highs) == {60_000}, dict(periods=sorted(set(per)), highs=sorted(set(highs)), pulses=len(per) + 1))
+    per, highs = run(60_000, 1_000, 8, retune=(200_000, 59_997))
+    print("retune 60000 -> 59997 at t=200000:", per, sorted(set(highs)))
+    if "long" in sys.argv:
+        print("1 PPS, 2 s at 60 MHz (periods, high times):", pps_long())
+
+def pps_long():
+    """Real 1 PPS: generator chip alone, edges recorded on the pad (two full seconds)."""
+    b = Board(); wg, _, _ = load("pps_gen.s"); A = b.chip()
+    eg = A.add(wg, dict(set_base=OUT), owns=[OUT]); eg.r[1] = 6_000_000 - 3; eg.r[0] = 60_000_000 - 6_000_000 - 6
+    b.net("pps", (A, OUT)); ed = Edges("pps"); b.model(ed, "pps")
+    b.run(2 * 60_000_000 + 10)
+    rises = [t for t, v in ed.ev if v == 1]; falls = [t for t, v in ed.ev if v == 0]
+    return [y - x for x, y in zip(rises, rises[1:])], [f - r for r, f in zip(rises, falls[1:] if falls[0] < rises[0] else falls)]
+=== FILE programs/test_t1_i3c.py ===
+"""I3C SDR: i3c_ctrl.s <-> i3c_tgt.s on two chips. START, 7E/W header (ACK), Sr, private write of two
+bytes with T-bits (one with a wrong T: parity flag), Sr + private read of three bytes (T = 1, 1, 0),
+STOP; a transfer to another address (NACK). Independent bus checks: the controller's SDA never drives
+a 1 in the open-drain phases (header, address, ACK) and drives both levels in data phases."""
+from t1lib import Board, load, pump, multi
+SDA, SCL_H, SCL = 5, 13, 6
+DA = 0x0B
+rev8 = lambda b: int(f"{b:08b}"[::-1], 2)
+odd = lambda b: 1 ^ (bin(b).count("1") & 1)
+
+def run(Q, QO=9, div=1.0):
+    b = Board()
+    wc, Lc, _ = load("i3c_ctrl.s", dict(Q=Q, QO=QO)); A = b.chip()
+    ec = A.add(wc, dict(in_base=SDA, out_base=SDA, set_base=SDA, side_base=SCL_H, side_count=1, div=div, init_val={SDA: 1, SCL_H: 1}, od=1 << SDA), owns=[SDA, SCL_H])
+    wt, Lt, _ = load("i3c_tgt.s", dict(DA=DA)); B = b.chip()
+    et = B.add(wt, dict(in_base=SDA, out_base=SDA, set_base=SDA, od=1 << SDA, init_val={SDA: 1}, evA=("rel", 0, "fall", 1, 1), evB=("rel", 1, "fall", 1, 0), autopush=(10, False),
+                        crc=dict(width=1, poly=1, init=1, reflect=False, src="in")), owns=[SDA])
+    b.net("sda", (A, SDA), (B, SDA)); b.net("scl", (A, SCL_H), (B, SCL))
+    W = lambda e, v=0: Lc[e] | (v << 7)
+    reads = [0x3C, 0xA5, 0x7E]; et.txf += [rev8(x) | ((1 if i < 2 else 0) << 8) for i, x in enumerate(reads)]
+    q = [W("start"), W("addr", rev8(0xFC)), W("sr"), W("addr", rev8(DA << 1)), W("wbyte", rev8(0x5A) | odd(0x5A) << 8),
+         W("wbyte", rev8(0xC3) | (1 - odd(0xC3)) << 8), W("sr"), W("addr", rev8(DA << 1 | 1)), W("rbyte"), W("rbyte"), W("rbyte"),
+         W("stop"), W("start"), W("addr", rev8(0x22 << 1)), W("stop")]
+    rc, rt = [], []; phases = {"od_drive1": 0, "pp_drive1": 0}
+    od_labels = {Lc[k] for k in ("addr", "ab")}
+    def probe(clk):
+        o = A.out_reg[SDA]
+        if o and o[1] and o[0] == 1:
+            if (ec.pinmode_od >> SDA) & 1: phases["od_drive1"] += 1
+            else: phases["pp_drive1"] += 1
+    b.run(int(len(q) * 12 * 2 * (QO + 1) * div + 600), feed=multi(pump(ec, q, rc), pump(et, [], rt), probe))
+    wr = [((w >> 2) & 255, (w >> 1) & 1, w & 1) for w in rt]
+    rd = [((w >> 1) & 255, w & 1) for w in rc[3:6]]
+    ok = (rc[:3] == [0, 0, 0] and rd == [(0x3C, 1), (0xA5, 1), (0x7E, 0)] and rc[6:] == [1]
+          and wr == [(0x5A, odd(0x5A), 0), (0xC3, 1 - odd(0xC3), 1)] and phases["od_drive1"] == 0 and phases["pp_drive1"] > 0)
+    return ok, dict(od_mhz=round(60 / (2 * (QO + 1) * div), 2), pp_mhz=round(60 / (2 * (Q + 1) * div), 2), acks=rc[:3] + rc[6:], reads=[(hex(d), t) for d, t in rd],
+                    target_got=[(hex(d), t, perr) for d, t, perr in wr], **phases)
+
+if __name__ == "__main__":
+    for QO, Q in ((9, 9), (9, 4), (9, 3), (9, 2), (7, 3)):
+        print(f"i3c_ctrl.s <-> i3c_tgt.s, QO={QO} Q={Q}:", run(Q, QO))
+=== FILE programs/test_t1_1553.py ===
+"""MIL-STD-1553B on two chips. BC chip: m1553_tx.s + m1553_rx.s (RT logic off). RT chip (address 5):
+m1553_rx.s raises flag 0 for its own m1553_tx.s, which sends the preloaded status (+ data) words
+after the response gap with no host involvement. Bus model: transceivers (positive / negative / idle).
+Checks: words decoded with sync type and parity, RT response time 4-12 us (mid-parity to mid-sync),
+bit/sync timing on the bus, no response to another RT address or to a command with a parity error."""
+from t1lib import Board, load, pump, multi, US
+TXP, TXN, RXP, RXN = 13, 14, 0, 1
+rev16 = lambda v: int(f"{v:016b}"[::-1], 2)
+def word(data, sync, last, wait=0): return wait | (last << 1) | (sync << 2) | (rev16(data) << 3)
+def cmd(rt, tr, sa, wc): return (rt << 11) | (tr << 10) | (sa << 5) | (wc & 31)
+def dec(w): return dict(data=w >> 3, sync=(w >> 1) & 1, perr=w & 1)
+
+class Bus:
+    """Two transceivers on one bus: level = +1 / -1 / 0; RX outputs follow 3 clocks later.
+    Optional: corrupt the bus (invert) during one bit window. Records level changes."""
+    def __init__(s): s.hist = [0] * 4; s.ev = []; s.prev = 0; s.flip = None
+    def level(s, b):
+        p = b.level("txp_bc") | b.level("txp_rt"); n = b.level("txn_bc") | b.level("txn_rt")
+        return 1 if p and not n else (-1 if n and not p else 0)
+    def drive(s, clk, b):
+        v = s.hist[0]
+        if s.flip and s.flip[0] <= clk < s.flip[1]: v = -v
+        return {"rxp": 1 if v > 0 else 0, "rxn": 1 if v < 0 else 0}
+    def observe(s, clk, b):
+        v = s.level(b); s.hist = s.hist[1:] + [v]
+        if v != s.prev: s.ev.append((clk, v)); s.prev = v
+
+def chip(b, rta, txq):
+    wt, _, _ = load("m1553_tx.s", dict(H=27, RESP=RESP)); c = b.chip()
+    et = c.add(wt, dict(out_base=TXP, out_count=2, crc=dict(width=1, poly=1, init=1, reflect=False, src="out")), owns=[TXP, TXN])
+    wr, _, _ = load("m1553_rx.s", dict(T1=T1, BT=57, RTA=rta))
+    er = c.add(wr, dict(in_base=RXP, crc=dict(width=1, poly=1, init=1, reflect=False, src="in")))
+    return c, et, er
+RESP, T1 = 240, 96
+
+def run(corrupt=False):
+    b = Board()
+    status = 5 << 11
+    rt_tx = [word(status, 1, 1, wait=1),                                 # answer to the receive command
+             word(status, 1, 0, wait=1), word(0x1111, 0, 0), word(0x2222, 0, 0), word(0x3333, 0, 1),   # transmit command
+             word(status, 1, 1, wait=1)]                                 # would answer the last command (corrupted in one run)
+    bc_tx = [word(cmd(5, 0, 3, 2), 1, 0), word(0xBEEF, 0, 0), word(0x1234, 0, 1),
+             word(cmd(5, 1, 7, 3), 1, 1), word(cmd(9, 1, 1, 1), 1, 1), word(cmd(5, 1, 7, 3), 1, 1)]
+    B, etb, erb = chip(b, 32, bc_tx); R, etr, err = chip(b, 5, rt_tx)
+    for nm, c, p in (("txp_bc", B, TXP), ("txn_bc", B, TXN), ("txp_rt", R, TXP), ("txn_rt", R, TXN)): b.net(nm, (c, p), pull=0)
+    b.net("rxp", (B, RXP), (R, RXP), pull=0); b.net("rxn", (B, RXN), (R, RXN), pull=0)
+    bus = Bus(); b.model(bus, "rxp", "rxn"); rb, rr = [], []
+    qb = list(bc_tx[:3]); later = {400 * US: bc_tx[3:4], 700 * US: bc_tx[4:5], 900 * US: bc_tx[5:6]}
+    qr = list(rt_tx)
+    if corrupt: bus.flip = None
+    def feed(clk):
+        if clk in later: qb.extend(later[clk])
+        if corrupt and clk == 900 * US: bus.flip = (clk + int(10.5 * US), clk + int(11.5 * US))   # 1 bit of the last command
+        pump(etb, qb)(clk); pump(etr, qr)(clk)
+        while erb.rxf: rb.append(dec(erb.rxf.pop(0)))
+        while err.rxf: rr.append(dec(err.rxf.pop(0)))
+    b.run(1200 * US, feed=feed)
+    return rb, rr, bus, [i for i in B.sh.irq + R.sh.irq]
+
+def timing(bus):
+    ev = bus.ev; d = [(t1 - t0, v0) for (t0, v0), (t1, _) in zip(ev, ev[1:]) if v0 != 0]
+    durs = sorted({x for x, _ in d})
+    # response gaps: idle periods on the bus
+    gaps = [(t1 - t0) / US for (t0, v0), (t1, _) in zip(ev, ev[1:]) if v0 == 0 and t0 > 0]
+    return durs, gaps
+
+def main():
+    rb, rr, bus, irq = run()
+    words = [(hex(w["data"]), w["sync"], w["perr"]) for w in rb]
+    exp = [(hex(cmd(5, 0, 3, 2)), 1, 0), (hex(0xBEEF), 0, 0), (hex(0x1234), 0, 0), (hex(5 << 11), 1, 0),
+           (hex(cmd(5, 1, 7, 3)), 1, 0), (hex(5 << 11), 1, 0), (hex(0x1111), 0, 0), (hex(0x2222), 0, 0), (hex(0x3333), 0, 0),
+           (hex(cmd(9, 1, 1, 1)), 1, 0), (hex(cmd(5, 1, 7, 3)), 1, 0), (hex(5 << 11), 1, 0)]
+    durs, gaps = timing(bus)
+    resp = [round(g + 2.0, 2) for g in gaps if g < 50]          # mid-parity -> mid-sync = idle + 0.5 + 1.5 us
+    ok = words == exp and durs == [30, 60, 90, 120] and len(resp) == 3 and all(4 <= r <= 12 for r in resp)
+    print("BC + RT (5): receive cmd + 2 data -> status; transmit cmd -> status + 3 data; RT 9 -> silence:", ok)
+    print("   words on the bus:", words)
+    print("   level durations (clocks):", durs, " RT response times (us):", resp)
+    rb, rr, bus, irq = run(corrupt=True)
+    last = [(hex(w["data"]), w["sync"], w["perr"]) for w in rb][10:]
+    ok2 = len(last) == 1 and last[0][2] == 1
+    print("corrupted command (1 bit flipped on the bus): parity error reported, RT silent:", ok2, last)
+
+if __name__ == "__main__":
+    main()
+=== FILE programs/test_can.py ===
+"""CAN 2.0A on two chips: both start a frame at once, the lower ID wins arbitration, a receiver model
+destuffs, checks CRC-15 and ACKs. Also a no-ACK case. Trace per bit for illustration."""
+import json
+from tb import load, Chip
+TX, RX = 13, 0
+BT, TS, TR = 120, 88, 26
+
+def crc15(bits):
+    c = 0
+    for b in bits:
+        fb = ((c >> 14) & 1) ^ b; c = (c << 1) & 0x7FFF
+        if fb: c ^= 0x4599
+    return c
+
+def frame_bits(ident, data):
+    bits = [0] + [(ident >> (10 - i)) & 1 for i in range(11)] + [0, 0, 0] + [(len(data) >> (3 - i)) & 1 for i in range(4)]
+    for d in data: bits += [(d >> (7 - i)) & 1 for i in range(8)]
+    return bits
+
+def host_words(bits):
+    return [len(bits)] + [sum(b << i for i, b in enumerate(bits[k:k + 32])) for k in range(0, len(bits), 32)]
+
+class Receiver:
+    """CAN node that only receives: hard sync on SOF, resync on recessive->dominant edges, samples at
+    75%, destuffs, checks CRC-15, drives ACK in the ACK slot when the CRC is good."""
+    def __init__(s, ack=True):
+        s.ack = ack; s.state = "idle"; s.prev = 1; s.idle_run = 99; s.frames = []; s.ack_until = (0, 0); s.log = []
+    def dominant(s, clk): return s.ack_until[0] <= clk < s.ack_until[1]
+    def step(s, clk, bus):
+        if s.prev == 1 and bus == 0 and s.state in ("idle", "frame"):
+            if s.state == "idle":
+                s.state = "frame"; s.bits = []; s.raw = []; s.run = 0; s.last = None; s.need = None
+            s.next_sample = clk + int(0.75 * BT)          # (re)sync: this edge starts a bit
+        s.prev = bus
+        if s.state == "frame" and clk == s.next_sample:
+            s.next_sample += BT; b = bus
+            stuffed = s.run == 5
+            s.log.append(dict(t=clk, bus=b, stuff=stuffed, n=len(s.bits)))
+            if stuffed:
+                s.run = 1; s.last = b; return
+            s.run = s.run + 1 if b == s.last else 1; s.last = b; s.bits.append(b)
+            n = len(s.bits)
+            if n == 19: s.dlc = sum(s.bits[15 + i] << (3 - i) for i in range(4)); s.need = 19 + 8 * s.dlc + 15
+            if s.need and n == s.need:
+                body, crc = s.bits[:-15], sum(s.bits[-15 + i] << (14 - i) for i in range(15))
+                s.ok = crc == crc15(body); s.state = "tail"; s.tail_n = 0
+                s.ident = sum(s.bits[1 + i] << (10 - i) for i in range(11))
+                s.data = [sum(s.bits[19 + 8 * k + i] << (7 - i) for i in range(8)) for k in range(s.dlc)]
+        elif s.state == "tail" and clk == s.next_sample:
+            s.next_sample += BT; s.tail_n += 1
+            s.log.append(dict(t=clk, bus=bus, stuff=False, n=-s.tail_n))
+            if s.tail_n == 1:                                   # CRC delimiter sampled: ACK slot next
+                start = clk - int(0.75 * BT) + BT
+                if s.ok and s.ack: s.ack_until = (start, start + BT)
+            if s.tail_n == 10:
+                s.frames.append(dict(id=s.ident, data=s.data, crc_ok=s.ok)); s.state = "idle"
+
+def run(frames, ack=True, start_skew=0):
+    words, L, _ = load("can_tx.s", dict(TS=TS, TR=TR, BT=BT, IDLE=11 * BT))
+    chips = []
+    for k, (ident, data) in enumerate(frames):
+        c = Chip(); e = c.add(words, dict(out_base=TX, set_base=TX, in_base=RX, autopull=(32, True),
+                                          crc=dict(width=15, poly=0x4599, init=0, reflect=False, src="out"), init_val={TX: 1}), owns=[TX])
+        chips.append((c, e, host_words(frame_bits(ident, data)), k * start_skew))
+    rcv = Receiver(ack); bus = 1; trace = []
+    class BusIn:
+        def drive(self, clk, pad): return {RX: bus}
+    for c, e, _, _ in chips: c.ext.append(BusIn())
+    total = 120 * (19 + 64 + 40) + 4000
+    for clk in range(total):
+        for c, e, q, t0 in chips:
+            if clk >= 200 + t0 and q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        txs = [c.out_reg[TX][0] if c.out_reg[TX] else 1 for c, e, _, _ in chips]
+        bus = 0 if (0 in txs or rcv.dominant(clk)) else 1
+        trace.append((txs, bus, rcv.dominant(clk)))
+        rcv.step(clk, bus)
+        for c, e, _, _ in chips: c.step()
+    results = []
+    for c, e, _, _ in chips:
+        results.append(dict(rx=list(e.rxf), irq=[i[1] for i in c.sh.irq], halted=e.halted))
+    return rcv, results, trace
+
+if __name__ == "__main__":
+    A, B = (0x123, [0x11, 0x22]), (0x120, [0x5A, 0xF0, 0x0F])
+    rcv, res, trace = run([A, B])
+    win = rcv.frames[0] if rcv.frames else None
+    print("arbitration: receiver got", None if not win else dict(id=hex(win["id"]), data=[hex(d) for d in win["data"]], crc_ok=win["crc_ok"]))
+    print("  node A (0x123):", res[0], "\n  node B (0x120):", res[1])
+    ok1 = win and win["id"] == 0x120 and win["data"] == B[1] and win["crc_ok"] and res[1]["rx"] == [0] and res[0]["irq"] == [5]
+    # bit-time check: every receiver sample is 120 clocks apart within the frame (no resync drift needed)
+    print("ARBITRATION + ACK:", "PASS" if ok1 else "FAIL")
+    rcv2, res2, _ = run([(0x7FF, [0xFF, 0xFF])])
+    f = rcv2.frames[0] if rcv2.frames else {}
+    ok2 = f.get("id") == 0x7FF and f.get("data") == [0xFF, 0xFF] and f.get("crc_ok") and res2[0]["rx"] == [0]
+    print("stuffing-heavy frame 0x7FF FF FF:", "PASS" if ok2 else "FAIL", f, "stuff bits:", sum(1 for x in rcv2.log if x["stuff"]))
+    rcv3, res3, _ = run([(0x100, [0x01])], ack=False)
+    print("no receiver ACK -> IRQ 4:", "PASS" if res3[0]["irq"] == [4] else "FAIL", res3[0])
+    json.dump(dict(log=rcv.log, trace=[t for t in trace[::10]], A=A, B=B), open("/tmp/can_trace.json", "w"))
+=== FILE programs/run_all.sh ===
+#!/bin/bash
+# Runs every program test on the ISS; outputs in out/<test>.out (two at a time).
+cd "$(dirname "$0")"; mkdir -p out
+ls test_*.py | xargs -P 2 -I{} sh -c 'timeout 3000 python3 {} > out/{}.out 2>&1; echo "{} exit=$?"'

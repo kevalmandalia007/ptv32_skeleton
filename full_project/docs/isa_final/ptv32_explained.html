@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PTV-32 ISA explained</title>
+<meta name="claude:search" content="An illustrated, interactive guide to the PTV-32 instruction set of a programmable protocol-emulator chip. Readers learn the instruction word, the engine hardware, every instruction, the condition codes and timing rules, then step tick by tick through UART transmit and receive and I2C controller and target programs with live waveforms. It reads like a hardware primer or a PIO tutorial.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#4a5866,#a9b4bf);--line:light-dark(#d9dee3,#2a333c);--pan:light-dark(#f3f5f7,#182028);--y:#ffd84a;--yink:#101418;--sl:light-dark(#2f4a63,#9cc3e6);--warn:light-dark(#fbe7c6,#4a3510);--wink:light-dark(#7a4a00,#ffd9a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0 0 .5em;font-weight:700}h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(26px,4vw,36px)}h3{font-size:20px}
+p{max-width:70ch}code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}code{overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:24px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
+button{font:inherit;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}button:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{background:var(--y);color:var(--yink)}.hero p{font-size:18px}.hero .lead{max-width:62ch}
+.word{display:grid;grid-template-columns:4fr 6fr 4fr 18fr;gap:6px;margin:28px 0 10px}
+.word div{background:#101418;color:#fff;border-radius:8px;padding:14px 10px}.word b{display:block;font-size:18px}.word span{font-size:14px;opacity:.85}
+.word .op{background:#2f4a63}.word .sd{background:#a3262a}.word .dl{background:#1d6b5a}
+.bits{display:flex;justify-content:space-between;font-size:13px}
+</style>
+<header class="band hero"><div class="wrap">
+<h1>PTV-32: the instruction set, explained</h1>
+<p class="lead">Our chip has 4 identical engines. Each one is a tiny robot that reads a to-do list, one line every tick of a 60 MHz clock (16.7 ns). Every line is one 32-bit instruction that does three jobs at once: an action, a pin wiggle, and a rest.</p>
+<div class="word" role="img" aria-label="32-bit instruction: opcode 4 bits, side-set 6 bits, delay 4 bits, operand 18 bits">
+<div class="op"><b>OP</b><span>4 bits: what to do</span></div>
+<div class="sd"><b>Side-set</b><span>6 bits: move pins now</span></div>
+<div class="dl"><b>Delay</b><span>4 bits: rest 0-15 ticks</span></div>
+<div><b>Operand</b><span>18 bits: the details (which pin, which line, how many bits)</span></div>
+</div>
+<div class="bits"><span>bit 31</span><span>bit 0</span></div>
+<p style="margin-top:18px">Version 1.0, frozen 19 Dec 2026. Source of truth: <code>isa_final/05_FINAL_ISA_SPEC.md</code> and the simulator <code>isa/ptv.py</code>.</p>
+</div></header>
+
+<nav class="band" style="padding-block:14px;border-bottom:1px solid var(--line)"><div class="wrap scroll" style="display:flex;gap:18px;white-space:nowrap">
+<a href="#engine">Engine</a><a href="#tick">One tick</a><a href="#rules">Rules</a><a href="#verbs">Instructions</a><a href="#conds">Conditions</a><a href="#uart-tx">UART TX</a><a href="#uart-rx">UART RX</a><a href="#i2c-c">I2C controller</a><a href="#i2c-t">I2C target</a><a href="#roles">Master vs slave</a></div></nav>
+
+<style>.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;align-items:start}.parts ul{padding-left:20px}.parts li{margin:6px 0}</style>
+<section class="band" id="engine"><div class="wrap">
+<h2>The engine is a robot with a list, pockets and hands</h2>
+<div class="parts">
+<svg viewBox="0 0 420 330" role="img" aria-label="Engine block diagram" style="width:100%;height:auto">
+<g font-family="Manrope,sans-serif" font-size="13">
+<rect x="10" y="10" width="140" height="120" rx="8" fill="var(--pan)" stroke="var(--line)"/><text x="80" y="34" text-anchor="middle" fill="var(--ink)" font-weight="700">To-do list</text><text x="80" y="54" text-anchor="middle" fill="var(--mut)">SRAM, 64 lines</text><text x="80" y="72" text-anchor="middle" fill="var(--mut)">(128 if borrowed)</text>
+<rect x="30" y="88" width="100" height="28" rx="6" fill="var(--y)"/><text x="80" y="107" text-anchor="middle" fill="#101418">PC = finger</text>
+<rect x="190" y="10" width="220" height="56" rx="8" fill="var(--pan)" stroke="var(--line)"/><text x="300" y="34" text-anchor="middle" fill="var(--ink)" font-weight="700">Pockets X Y Z W</text><text x="300" y="54" text-anchor="middle" fill="var(--mut)">4 x 32-bit registers</text>
+<rect x="190" y="76" width="105" height="54" rx="8" fill="var(--pan)" stroke="var(--line)"/><text x="242" y="99" text-anchor="middle" fill="var(--ink)" font-weight="700">Outbox</text><text x="242" y="118" text-anchor="middle" fill="var(--mut)">OSR</text>
+<rect x="305" y="76" width="105" height="54" rx="8" fill="var(--pan)" stroke="var(--line)"/><text x="357" y="99" text-anchor="middle" fill="var(--ink)" font-weight="700">Inbox</text><text x="357" y="118" text-anchor="middle" fill="var(--mut)">ISR</text>
+<rect x="10" y="150" width="140" height="56" rx="8" fill="var(--pan)" stroke="var(--line)"/><text x="80" y="174" text-anchor="middle" fill="var(--ink)" font-weight="700">Egg timer</text><text x="80" y="193" text-anchor="middle" fill="var(--mut)">TIMER, 32-bit</text>
+<rect x="190" y="150" width="220" height="56" rx="8" fill="var(--pan)" stroke="var(--line)"/><text x="300" y="174" text-anchor="middle" fill="var(--ink)" font-weight="700">Mailboxes to the host</text><text x="300" y="193" text-anchor="middle" fill="var(--mut)">TX FIFO in, RX FIFO out</text>
+<rect x="10" y="226" width="400" height="56" rx="8" fill="#101418"/><text x="210" y="250" text-anchor="middle" fill="#fff" font-weight="700">Hands: 24 pins</text><text x="210" y="269" text-anchor="middle" fill="#c9d3dc">windows of up to 16 pins, anywhere (wraps P23 to P0)</text>
+<text x="210" y="312" text-anchor="middle" fill="var(--mut)">Shared by all 4 engines: 8 flags, time base, CRC, coder, matchers</text>
+</g></svg>
+<div>
+<ul>
+<li><b>To-do list (SRAM).</b> 64 instructions, or 128 when it borrows a stopped neighbour's memory. It can also hold tables for <code>LOAD</code>/<code>STORE</code>.</li>
+<li><b>Finger (PC).</b> Which line runs next.</li>
+<li><b>Four pockets (X, Y, Z, W).</b> Counters, addresses, numbers.</li>
+<li><b>Outbox (OSR).</b> Bits waiting to leave; <code>OUT</code> takes them from the right end.</li>
+<li><b>Inbox (ISR).</b> Bits that arrived; <code>IN</code> pushes them in from the right, older bits move left.</li>
+<li><b>Egg timer (TIMER).</b> Counts down once per tick; WAIT can give up when it reaches 0.</li>
+<li><b>Mailboxes (FIFOs).</b> 4 words each way between engine and host. <code>PULL</code> fills the outbox, <code>PUSH</code> empties the inbox.</li>
+<li><b>Hands (pins).</b> Side-set and <code>OUT</code>/<code>SET</code>/<code>MOV</code> drive them; <code>IN</code> and conditions feel them. Every engine can read every pin; only the pin's owner drives it.</li>
+<li><b>Clock divider.</b> Slows the tick (1 to 65535.99 clocks per tick) so the same program runs UART at 9600 or 1 Mbaud.</li>
+</ul>
+</div></div></div></section>
+
+<style>.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;counter-reset:s;list-style:none;padding:0}.steps li{background:var(--pan);border-radius:10px;padding:16px}.steps b{display:block;font-size:17px;margin-bottom:4px}</style>
+<section class="band" id="tick" style="background:var(--pan)"><div class="wrap">
+<h2>Every tick, the hardware does five things</h2>
+<ol class="steps" style="--pan:var(--bg)">
+<li><b>Read the line</b>The SRAM gives the instruction about 5 ns after the clock edge.</li>
+<li><b>Move side-set pins</b>Right away, whatever else the line does.</li>
+<li><b>Pick the condition</b>All 64 conditions are already prepared from saved state, so this is a quick select.</li>
+<li><b>Do the verb</b>Shift, copy, add, push, pull, read the timer...</li>
+<li><b>Move the finger</b>Next line, a jump target, or stay put while waiting. Then rest for the delay.</li>
+</ol>
+<p>The whole loop fits in one 16.7 ns clock: the next-line decision needs about 9.4 ns at the slowest silicon corner. Pins are slow on the outside: a pin you drive changes on the next clock, and a pin you read is seen 2 clocks late (synchroniser). A partner that answers within one clock closes the loop in about 4 clocks (67 ns).</p>
+</div></section>
+
+<style>.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}.rules div{border-top:4px solid var(--ink);padding-top:12px;border-radius:0}.rules b{font-size:18px;display:block;margin-bottom:6px}</style>
+<section class="band" id="rules"><div class="wrap">
+<h2>Four rules that explain every program</h2>
+<div class="rules">
+<div><b>Pins act the instant a line starts</b>Side-set drives and IN samples happen when the line issues, even if it then has to wait for a mailbox. Sampling times are fixed by the program.</div>
+<div><b>The rest comes after the action</b>The delay is idle ticks once the line has finished, including after a WAIT wakes.</div>
+<div><b>WAIT checks every clock, not every tick</b>So it wakes on the exact 60 MHz clock of an edge, even when the engine is slowed down. Timestamps after a WAIT have a constant offset (measured: 3 clocks at dividers 1, 7.3 and 37.5).</div>
+<div><b>Outbox leaves right, inbox fills from the right</b>OUT always shifts right (LSB first), IN always shifts left. For MSB-first protocols a config switch reverses the word on its way through the mailbox (rev_pull, rev_push).</div>
+</div></div></section>
+
+<section class="band" id="verbs" style="background:var(--pan)"><div class="wrap">
+<h2>The 11 instructions</h2>
+<p>Every instruction can also carry <code>side &lt;value&gt;</code> (up to 5 pin controls, each set up as a pin's value, a pin's direction or the whole OUT window's direction) and <code>[delay]</code> (0-15 ticks). Registers are X, Y, Z, W. Reserved encodings halt the engine and alert the host.</p>
+<div class="scroll"><table class="stack" id="vt"><thead><tr><th>Verb</th><th>Plain meaning</th><th>Operand fields</th><th>Example</th></tr></thead><tbody></tbody></table></div>
+<h3 style="margin-top:28px">Handy facts</h3>
+<ul>
+<li><code>nop</code> is <code>mov y, y</code>: an empty action, used to carry a side-set or a delay, or to pad two code paths to equal length.</li>
+<li><code>jmp x--, label</code> tests "X is not zero", then always decrements X. One line counts and loops.</li>
+<li>The wrap registers jump from the last line back to the loop start for free (no instruction).</li>
+<li>LOAD/STORE always take 2 ticks, everything else 1 plus its delay, so timing never depends on data.</li>
+<li>No CALL: a register can choose where shared code continues (see <code>hdq.s</code>).</li>
+</ul>
+</div></section>
+
+<section class="band" id="conds"><div class="wrap">
+<h2>64 conditions, one 6-bit field</h2>
+<p>JMP and WAIT pick one condition and an invert bit. All come from saved state, which keeps the next-line logic fast.</p>
+<div class="scroll"><table class="stack" id="ct"><thead><tr><th>Code</th><th>Condition</th><th>Assembler</th></tr></thead><tbody></tbody></table></div>
+<p style="margin-top:20px"><b>Special registers (CFG).</b> Engines read only live values: TIMER, the 48-bit time base (TB_LO, TB_HI), 4 time captures, the CRC value and STATUS. They write the divider, timer, compares, open-drain mode, event setup, CRC/matcher/coder controls and shift thresholds.</p>
+</div></section>
+
+<style>
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px;align-items:start}
+.stp svg{width:100%;height:auto;display:block}.stp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.stp .cap{min-height:4.8em;color:var(--ink);font-size:16px}.stp .st{font-size:13px;padding:4px 10px;border-radius:6px;font-weight:600}
+.stp .info{font-size:14px;color:var(--mut)}
+</style>
+<section class="band" id="uart-tx" style="background:var(--pan)"><div class="wrap">
+<h2>Example 1: UART transmitter sends 'A'</h2>
+<div class="ex"><div>
+<p>'A' is 0x41 = 0100 0001. UART sends a start bit (0), the 8 data bits least significant first (1 0 0 0 0 0 1 0), then a stop bit (1). The host packs the whole frame into one word: <code>(0x41 &lt;&lt; 1) | (1 &lt;&lt; 9)</code> = 0x282.</p>
+<p>Each bit is exactly 8 ticks on every path: OUT (1) + delay (6) + JMP (1). Only the divider sets the speed: 781.25 for 9600 baud, about 65.1 for 115200.</p>
+<pre>idle: pull block
+      set x, 9
+bit:  out pins, 1  [6]
+      jmp x--, bit
+      jmp idle</pre></div>
+<div class="stp" id="s1"></div></div></div></section>
+
+<section class="band" id="uart-rx"><div class="wrap">
+<h2>Example 2: UART receiver catches 'A'</h2>
+<div class="ex"><div>
+<p>The receiver doesn't know when a byte starts, so it waits for the falling start edge and times everything from there. It waits 1.5 bits (12 ticks) to reach the middle of d0, then samples every 8 ticks, always mid-bit.</p>
+<p>Because each new start edge resets the timing, the two chips' clocks can differ by roughly ±5% in theory before a sample lands in the wrong bit. Real UARTs need about ±2-3%.</p>
+<pre>idle: wait !pin0
+      set x, 7     [10]
+bit:  in pins, 1   [6]
+      jmp x--, bit
+      jmp !pin0, ferr
+      push
+      jmp idle
+ferr: flag irq 3</pre></div>
+<div class="stp" id="s2"></div></div></div></section>
+
+<section class="band" id="i2c-c" style="background:var(--pan)"><div class="wrap">
+<h2>Example 3: I2C controller sends address 0xA0</h2>
+<div class="ex"><div>
+<p>I2C wires are open-drain: a chip can pull a wire low or let go, and a resistor pulls it high. So "1" means letting go. SDA may only change while SCL is low; changing it while SCL is high is a signal (falling = START, rising = STOP).</p>
+<p>Side-set moves SCL in the same line as the real work. Every WAIT on SCL handles clock stretching for free, and its timeout jumps to <code>err</code> if the bus is stuck. The real program (<code>i2c_ctrl.s</code>) adds delays that set the speed (100 kHz to 1 MHz) and a host command dispatcher (<code>out pc, 7</code>).</p>
+<p class="info">The stepper shows one instruction per step, not every rest tick. The target stretches the clock once, on bit 4.</p></div>
+<div class="stp" id="s3"></div></div></div></section>
+
+<section class="band" id="i2c-t"><div class="wrap">
+<h2>Example 4: I2C target hears its address and a data byte</h2>
+<div class="ex"><div>
+<p>The target never drives SCL. It waits on the controller's SCL edges and samples SDA on each rise. START is caught by hardware: event A is set when SDA falls while SCL is high, so it is never missed even mid-instruction. Every bit WAIT can escape to <code>rst</code> on a repeated START.</p>
+<p>After 8 bits it checks the address (0x50). If it matches, it pulls SDA low during the 9th clock: ACK. A STOP needs no code: the target just goes back to waiting for the next START.</p>
+<p class="info">Controller traffic here: START, 0xA0 (address 0x50, write), 0x5A, STOP. Tested in the two-chip simulation with <code>i2c_ctrl.s</code> on the other chip.</p></div>
+<div class="stp" id="s4"></div></div></div></section>
+
+<style>.rt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}</style>
+<section class="band" id="roles" style="background:#101418;color:#eef1f4"><div class="wrap">
+<h2>Can every master also be a slave?</h2>
+<div class="rt"><div>
+<p>Usually, but the slave is the harder role: the master sets the pace and the slave must react in time. Our reaction time is fixed: pin changes, seen 2 clocks later, acted on next tick, pin moves 1 clock after that: about 4 clocks, 67 ns.</p>
+<p>A slave role works if its deadline is at least about 70 ns and it has a few spare instructions per bit.</p></div>
+<div class="scroll"><table style="color:inherit"><thead><tr><th>Protocol</th><th>Slave</th><th>Why</th></tr></thead><tbody>
+<tr><td>UART</td><td>Yes</td><td>Each side times itself from the start edge</td></tr>
+<tr><td>I2C</td><td>Yes, tested</td><td>Event A catches START; the target may stretch</td></tr>
+<tr><td>SPI</td><td>Lower top speed</td><td>MISO must change within half an SCK period; about 7 MHz estimated, not yet run</td></tr>
+<tr><td>1-Wire, HDQ</td><td>Expected</td><td>Slots last tens of µs</td></tr>
+<tr><td>10BASE-T</td><td>Yes, tested</td><td>Both ends equal; software TX and RX at 10 Mbit/s</td></tr>
+</tbody></table></div></div>
+<p style="margin-top:24px;color:#a9b4bf">Validated so far on the bit-exact simulator: 21 programs including UART, SPI controller (15 MHz), I2C controller and target, WS2812, 1-Wire, HDQ, RC-MM, UNI/O, SLIP, TPI, USB low-speed TX and 10BASE-T. Still to run: 10 of the 16 tier-1 benchmarks (SPI target, JTAG, SWD, PS/2, CAN, PPS, NEC IR, SD-SPI, I3C, 1553).</p>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const V=[
+["JMP","Go to a line, maybe only if a condition is true","INV, COND (6), TARGET (7), CONSUME","jmp x--, bit"],
+["WAIT","Freeze until a condition is true, or escape on timeout / event A","INV, COND, ESCAPE TARGET, ESC (timer / event A / both), CONSUME","wait pin1, timeout -> err"],
+["IN","Shift N bits from pins, a register, ISR, OSR or zeros into the inbox","SRC (3), N 1-32","in pins, 1"],
+["OUT","Shift N bits out of the outbox to pins, pin directions, a register, the PC, the timer or the inbox","DST (4), N 1-32","out pins, 1"],
+["PUSH / PULL","Hand the inbox to the host / take a host word into the outbox","PULL, BLOCK, IF (only if full / empty)","pull block"],
+["MOV","Copy between pins, registers, ISR and OSR, optionally inverted or bit-reversed","DST, SRC, OP (copy / ~ / ::)","mov pins, ~osr"],
+["SET","Put a 15-bit number in pins, pin directions, a register or the timer","DST, IMM15","set x, 7"],
+["ALU","Add, subtract, and, or, xor, shift left or right","D, A, OP, B (register or 10-bit number)","alu y, y - 1"],
+["FLAG","Set or clear a shared flag, or ring the host with a cause number","ACT (set / clear / irq), N (0-7)","flag irq 1"],
+["LOAD / STORE","Read or write a table word in program memory or the neighbour's","R, AR, OFF (7), SIZE (word / low / high half)","load y, [x + tbl]"],
+["CFG","Read or write a special register: timer, time base, CRC, divider...","RD, R, SPR (5)","cfg x, TIMER"]];
+document.querySelector('#vt tbody').innerHTML=V.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}</code></td></tr>`).join('');
+const C=[["0x00","always",""],["0x01","next outbox bit (OSR[0]) is 1","osrbit"],["0x02","last inbox bit (ISR[0]) is 1","isrbit"],["0x04-07","register is 0 (invert: not 0)","!x / x"],["0x08-0B","register not 0, then decrement (JMP only)","x--"],["0x0C-0F","register is negative","x<0 / x>=0"],["0x10-1F","IN-window pin N is high","pinN / !pinN"],["0x20-2F","pin N rising edge (invert = falling)","riseN / fallN"],["0x30-37","shared flag N is set","flagN"],["0x38","timer is 0","timer"],["0x39","X equals Y","x==y / x!=y"],["0x3A, 0x3B","outbox empty / inbox full","osre / isrf"],["0x3C, 0x3D","TX mailbox has data / RX mailbox full","txne / rxf"],["0x3E, 0x3F","event A / B happened (latched by hardware)","evA / evB"]];
+document.querySelector('#ct tbody').innerHTML=C.map(r=>`<tr><td class="mono">${esc(r[0])}</td><td>${esc(r[1])}</td><td><code>${esc(r[2])}</code></td></tr>`).join('');
+
+function stepper(id,cfg){
+ const el=document.getElementById(id),S=cfg.steps,N=S.length;let i=0,tm=null;
+ let t=0;S.forEach(s=>{s.t=t;t+=s.dur||1});const T=t,X0=46,W=420-X0-8;
+ const sx=v=>X0+v*W/T,nl=cfg.prog.length,win=Math.min(7,nl);
+ const nsig=cfg.sigs.length,top=24+win*28+14,boxY=top+18,wy0=boxY+(cfg.box?60:10),H=wy0+nsig*46+16;
+ el.innerHTML=`<svg viewBox="0 0 420 ${H}" role="img" aria-label="${esc(cfg.label)}"><g class="p"></g><g class="b"></g><g class="w"></g><line class="c" y1="${wy0-6}" y2="${wy0+nsig*46-10}" stroke="var(--sl)" stroke-width="2"/></svg>
+ <div class="bar"><span class="st"></span><span class="info"></span></div><div class="cap" aria-live="polite"></div>
+ <div class="bar"><button class="pv" aria-label="Previous step">Back</button><button class="pl">Play</button><button class="nx" aria-label="Next step">Next</button><button class="rs">Restart</button></div>`;
+ const $=q=>el.querySelector(q),font='font-family="JetBrains Mono,monospace" font-size="12.5"';
+ function draw(){const s=S[i];const lo=Math.max(0,Math.min(s.pc-3,nl-win));let g="";
+  for(let k=lo;k<lo+win;k++){const on=k===s.pc,y=10+(k-lo)*28;g+=`<rect x="4" y="${y}" width="412" height="24" rx="5" fill="${on?'var(--y)':'none'}" stroke="var(--line)"/><text x="12" y="${y+16}" ${font} fill="${on?'#101418':'var(--ink)'}">${String(k).padStart(2,' ')}  ${esc(cfg.prog[k])}</text>`}
+  $('.p').innerHTML=g;let b="";
+  if(cfg.box){const bits=s.box||[];b+=`<text x="4" y="${boxY-4}" font-size="13" fill="var(--mut)">${esc(cfg.box)}</text>`;for(let k=0;k<cfg.boxN;k++){const idx=k-(cfg.boxN-bits.length),bx=4+k*30;b+=`<rect x="${bx}" y="${boxY}" width="26" height="26" rx="5" fill="${idx>=0?'var(--pan)':'none'}" stroke="var(--line)"/>`+(idx>=0?`<text x="${bx+13}" y="${boxY+18}" text-anchor="middle" font-size="14" fill="var(--ink)">${bits[idx]}</text>`:"")}
+   b+=`<text x="${4+cfg.boxN*30+10}" y="${boxY+18}" font-size="14" fill="var(--ink)">${esc(s.reg||'')}</text>`}
+  $('.b').innerHTML=b;let w="";
+  cfg.sigs.forEach((sg,j)=>{const y=wy0+j*46,hi=y,lo2=y+22;w+=`<text x="4" y="${y+15}" font-size="13" fill="var(--mut)">${esc(sg)}</text>`;
+   let p="";const upto=cfg.full?N-1:i;for(let k=0;k<=upto;k++){const v=S[k].sig[j],yy=v?hi:lo2,x0=sx(S[k].t),x1=sx(S[k].t+(S[k].dur||1));p+=(k===0?`M ${x0} ${yy}`:` L ${x0} ${yy}`)+` L ${x1} ${yy}`}
+   w+=`<path d="${p}" fill="none" stroke="${cfg.full?'var(--mut)':'var(--ink)'}" stroke-width="2"/>`;
+   (s.dots||[]).forEach(d=>{if(d.j===j)w+=`<circle cx="${sx(d.t)}" cy="${d.v?hi:lo2}" r="5" fill="var(--sl)"/>`})});
+  $('.w').innerHTML=w;const cx=sx(s.t+(s.dur||1)/2),c=$('.c');c.setAttribute('x1',cx);c.setAttribute('x2',cx);
+  const st=$('.st'),m={doing:['var(--y)','#101418'],resting:['var(--pan)','var(--mut)'],waiting:['var(--warn)','var(--wink)']}[s.ph];st.textContent=s.ph;st.style.background=m[0];st.style.color=m[1];
+  $('.info').textContent=`step ${i+1} of ${N}`+(s.info?` · ${s.info}`:'');$('.cap').textContent=s.cap}
+ const stop=()=>{clearInterval(tm);tm=null;$('.pl').textContent='Play'},nx=()=>{if(i<N-1){i++;draw()}else stop()};
+ $('.nx').onclick=()=>{stop();nx()};$('.pv').onclick=()=>{stop();if(i>0){i--;draw()}};$('.rs').onclick=()=>{stop();i=0;draw()};
+ $('.pl').onclick=()=>{if(tm){stop();return}if(i===N-1){i=0;draw()}tm=setInterval(nx,900);$('.pl').textContent='Pause'};
+ draw()}
+
+/* UART TX */
+{const F=[0,1,0,0,0,0,0,1,0,1],NM=["start","d0","d1","d2","d3","d4","d5","d6","d7","stop"],S=[];let osr=[],x="-",tx=1;
+ const add=(pc,ph,dur,cap)=>S.push({pc,ph,dur,cap,sig:[tx],box:osr.slice(),reg:`X = ${x}`});
+ add(0,"waiting",3,"PULL waits for the host. The TX line idles high: UART's 'nothing happening' level.");
+ osr=F.slice().reverse();add(0,"doing",1,"Word 0x282 arrives in the outbox: start 0, the 8 bits of 'A', stop 1. The right-end box leaves first.");
+ x=9;add(1,"doing",1,"Put 9 in X: count 10 bits.");
+ for(let k=0;k<10;k++){tx=osr[osr.length-1];osr=osr.slice(0,-1);
+  add(2,"doing",1,`OUT sends the right-end bit: ${NM[k]} = ${tx}.`+(k===0?" The line drops: the receiver knows a byte started.":k===9?" The stop bit returns the line to 1.":""));
+  add(2,"resting",6,"Delay [6]: hold the pin for 6 more ticks.");
+  const j=x!==0;add(3,"doing",1,j?`JMP x--: X was ${x}, so loop; X becomes ${x-1}. This tick is part of the 8-tick bit.`:"JMP x--: X is 0, no jump. All 10 bits sent.");x=j?x-1:0}
+ add(4,"doing",1,"Back to idle for the next letter.");add(0,"waiting",4,"PULL waits; the line stays high.");
+ S.forEach(s=>s.info=`TX = ${s.sig[0]}`);
+ stepper('s1',{label:'UART transmitter stepper',prog:["idle: pull block","      set x, 9","bit:  out pins, 1  [6]","      jmp x--, bit","      jmp idle"],sigs:["TX"],box:"Outbox (OSR), right end leaves first",boxN:10,steps:S})}
+
+/* UART RX */
+{const F=[0,1,0,0,0,0,0,1,0,1],PRE=6,BT=8,line=t=>{const r=t-PRE;if(r<0)return 1;const k=Math.floor(r/BT);return k<10?F[k]:1};
+ const S=[];let isr=[],x="-",dots=[];let t=0;
+ const add=(pc,ph,dur,cap)=>{S.push({pc,ph,dur,cap,sig:[line(t)],box:isr.slice(),reg:`X = ${x}`,dots:dots.slice()});t+=dur};
+ add(0,"waiting",3,"WAIT !pin0: watch RX every clock. It idles high.");add(0,"waiting",3,"Still waiting; no instructions burned.");
+ add(0,"doing",1,"The line falls: start bit. WAIT wakes on that exact clock and re-syncs the tick.");
+ x=7;add(1,"resting",11,"Put 7 in X, rest 10 ticks: the first sample lands 12 ticks (1.5 bits) after the edge, mid d0.");
+ for(let k=0;k<8;k++){const v=line(t);isr=isr.concat([v]);dots.push({j:0,t:t+.5,v});
+  add(2,"doing",1,`IN samples the middle of d${k}: ${v}. The inbox shifts left; the new bit enters on the right.`);
+  add(2,"resting",6,"Rest 6 ticks.");const j=x!==0;add(3,"doing",1,j?`JMP x--: X was ${x}, loop; X becomes ${x-1}.`:"JMP x--: X is 0, all 8 bits in.");x=j?x-1:0}
+ dots.push({j:0,t:t+.5,v:line(t)});add(4,"doing",1,"Middle of the stop bit: JMP !pin0 checks it is 1, else framing error.");
+ add(5,"doing",1,"PUSH. The bits sit LSB first (10000010 = 0x82); the rev_push switch flips the word so the host gets 0x41 = 'A'.");
+ add(6,"doing",1,"Back to idle. Every byte re-syncs on its own start edge.");add(0,"waiting",4,"Waiting for the next byte.");
+ stepper('s2',{label:'UART receiver stepper',full:true,prog:["idle: wait !pin0","      set x, 7     [10]","bit:  in pins, 1   [6]","      jmp x--, bit","      jmp !pin0, ferr","      push","      jmp idle","ferr: flag irq 3"],sigs:["RX"],box:"Inbox (ISR), new bits enter on the right",boxN:8,steps:S})}
+
+/* I2C controller */
+{const P=["start: set pins, 1","       nop side 1","       wait pin1, timeout->err","       set pins, 0","       nop side 0","write: set x, 7","wbit:  out pins, 1","       nop side 1","       wait pin1, timeout->err","       jmp x--, wbit side 0","       set pins, 1","       nop side 1","       wait pin1, timeout->err","       in pins, 1 side 0","       push","stop:  set pins, 0","       nop side 1","       set pins, 1"];
+ const S=[];let e={d:1,c:1},g={d:1,c:1},x=0,sent="";
+ const who=(a,b)=>!a&&!b?"both":!a?"engine":!b?"target":"nobody";
+ const add=(pc,ph,cap)=>S.push({pc,ph,cap,sig:[e.c&&g.c?1:0,e.d&&g.d?1:0],reg:`X = ${x}`,info:`SCL held by ${who(e.c,g.c)}, SDA by ${who(e.d,g.d)}${sent?' · sent '+sent:''}`});
+ add(0,"doing","Let go of SDA. Open-drain: letting go means the resistor pulls it high.");
+ add(1,"doing","Let go of SCL with side-set (the action is an empty NOP).");
+ add(2,"doing","WAIT: make sure SCL really is high; another chip might hold it.");
+ e.d=0;add(3,"doing","Pull SDA low while SCL is high: the START signal.");e.c=0;add(4,"doing","Pull SCL low. The bus is ours.");
+ x=7;add(5,"doing","Put 7 in X: count 8 bits.");
+ for(let k=0;k<8;k++){const b=(0xA0>>(7-k))&1;e.d=b;sent+=b;add(6,"doing",`OUT puts bit ${k+1} of 0xA0 (${b}) on SDA. SCL is low, so this is allowed.`);
+  e.c=1;if(k===3){g.c=0;add(7,"doing","Let go of SCL, but the target is busy and holds it low: clock stretching.");add(8,"waiting","WAIT: SCL still low, so the engine just waits, checking every clock.");add(8,"waiting","Still waiting. Too long and the timeout would jump to err.");g.c=1;add(8,"doing","The target lets go; SCL rises and the engine wakes on that exact clock.")}
+  else{add(7,"doing","Let go of SCL: it rises.");add(8,"doing","WAIT sees SCL high at once. The target reads the bit.")}
+  e.c=0;const j=x!==0;add(9,"doing",j?`JMP x--: pull SCL low (side 0). X was ${x}, loop; X becomes ${x-1}.`:"JMP x--: pull SCL low. X is 0: all 8 bits sent.");x=j?x-1:0}
+ e.d=1;g.d=0;add(10,"doing","Let go of SDA. The target pulls it low: ACK.");e.c=1;add(11,"doing","Let go of SCL for the 9th clock.");add(12,"doing","WAIT confirms SCL is high.");
+ e.c=0;add(13,"doing","IN reads SDA = 0 (ACK) at the instant the line starts, before side 0 drops SCL.");g.d=1;add(14,"doing","PUSH the ACK bit to the host. The target lets go of SDA.");
+ e.d=0;add(15,"doing","STOP part 1: pull SDA low while SCL is low.");e.c=1;add(16,"doing","Let go of SCL.");e.d=1;add(17,"doing","Let go of SDA while SCL is high: STOP. The bus is free.");
+ stepper('s3',{label:'I2C controller stepper',prog:P,sigs:["SCL","SDA"],box:null,steps:S})}
+
+/* I2C target */
+{const P=["idle:   wait evA consume","rstart: mov isr, null","        set x, 7","abit:   wait rise1, evA -> rst","        in pins, 1","        jmp x--, abit","        mov y, isr","        alu z, y & 1","        alu y, y >> 1","        set x, 0x50","        jmp x!=y, idle","        wait fall1","        set pins, 0","        wait rise1","        wait fall1","        jmp z, tx","rx:     set pins, 1","        mov isr, null","        set x, 7","rbit:   wait rise1, evA -> rst","        in pins, 1","        jmp x--, rbit","        push noblock","        wait fall1","        set pins, 0","        wait rise1","        wait fall1","        jmp rx"];
+ const S=[];let c={c:1,d:1},tg=1,isr=[],x="-";const sig=()=>[c.c,c.d&&tg?1:0];
+ const add=(pc,ph,cap,extra)=>S.push(Object.assign({pc,ph,cap,sig:sig(),box:isr.slice(-8),reg:`X = ${x}`},extra||{}));
+ add(0,"waiting","Bus idle. The target waits for event A, which hardware sets when SDA falls while SCL is high.");
+ c.d=0;add(0,"doing","The controller sends START. Event A is latched and the WAIT wakes; consume clears the latch.");
+ add(1,"doing","Empty the inbox.");x=7;add(2,"doing","Count 8 address bits.");
+ const bytes=[0xA0,0x5A];
+ const rxbyte=(byte,pw,pi,pj,label)=>{for(let k=0;k<8;k++){const b=(byte>>(7-k))&1;c.c=0;c.d=b;add(pw,"waiting",`The controller pulls SCL low and sets SDA to ${b}. The target waits for SCL to rise.`);
+   c.c=1;add(pw,"doing",`SCL rises: wake on that exact clock (escape to rst if a repeated START comes instead).`);
+   isr=isr.concat([b]);add(pi,"doing",`IN samples SDA = ${b} (${label} bit ${k+1}).`);const j=x!==0;add(pj,"doing",j?`JMP x--: X was ${x}, loop; X becomes ${x-1}.`:"JMP x--: X is 0: byte complete.");x=j?x-1:0}};
+ rxbyte(bytes[0],3,4,5,"address");
+ add(6,"doing","Copy the inbox to Y: 0xA0 = address 0x50 shifted left, plus the R/W bit (0 = write).");add(7,"doing","Z = R/W bit = 0 (the controller wants to write).");
+ add(8,"doing","Y = 0x50, the 7-bit address.");x=0x50;add(9,"doing","X = our own address, 0x50.");add(10,"doing","X equals Y: it is for us, so no jump back to idle.");
+ c.c=0;add(11,"doing","WAIT for SCL to fall after the 8th bit.");tg=0;add(12,"doing","Pull SDA low: ACK.");
+ c.c=1;add(13,"doing","The controller clocks the ACK (SCL rises and it reads SDA = 0).");c.c=0;add(14,"doing","SCL falls: ACK done.");
+ add(15,"doing","Z = 0 (write), so no jump to the transmit part: go receive.");tg=1;add(16,"doing","Let go of SDA.");isr=[];add(17,"doing","Empty the inbox.");x=7;add(18,"doing","Count 8 data bits.");
+ rxbyte(bytes[1],19,20,21,"data");
+ add(22,"doing","PUSH: the host's RX mailbox gets 0x5A.");c.c=0;add(23,"doing","SCL falls after the 8th bit.");tg=0;add(24,"doing","Pull SDA low: ACK the data byte.");
+ c.c=1;add(25,"doing","The controller clocks the ACK.");c.c=0;add(26,"doing","SCL falls.");add(27,"doing","Back to rx for the next byte.");tg=1;add(16,"doing","Let go of SDA.");
+ isr=[];add(17,"doing","Empty the inbox.");x=7;add(18,"doing","Count 8 bits.");c.d=0;add(19,"waiting","The controller prepares STOP: SDA low while SCL is low.");
+ c.c=1;add(19,"doing","SCL rises; the target samples a bit it will never use.");c.d=1;add(20,"waiting","SDA rises while SCL is high: STOP. No code needed: the next WAIT just sits until the next START, which escapes to rst.");
+ stepper('s4',{label:'I2C target stepper',prog:P,sigs:["SCL","SDA"],box:"Inbox (ISR)",boxN:8,steps:S})}
+}
+</script>
+</body>
+</html>

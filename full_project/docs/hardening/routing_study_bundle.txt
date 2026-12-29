@@ -1,0 +1,419 @@
+# Local routing-study scripts (24 Dec 2026). Split on '=== FILE: path ==='. Setup: see hardening/02_routing_study.md
+
+=== FILE: synth.sh ===
+#!/bin/bash
+# synth.sh NAME RTLDIR STRATEGY : run LibreLane 3.1.0rc1's own synthesis step (same config as the laptop run)
+set -e; N=$1; R=$2; S=$3; O=/home/claude/sweep/$N; mkdir -p $O/syn; . /home/claude/ttvenv/bin/activate
+python3 - "$O" "$R" "$S" <<'P'
+import json,sys,re,os
+O,R,S=sys.argv[1:4]; D='/home/claude/diag1/runs/wokwi/06-yosys-synthesis/'
+P='/home/claude/ext/pdkl/'
+c=json.load(open(D+'config.json')); c['SYNTH_STRATEGY']=S
+c['VERILOG_FILES']=[R+'/'+f for f in('project.v','ptv_engine_skel.v','ptv_dp.v','ptv_comb.v','ptv_filler.v','sram_bb.v')]
+for k in list(c):
+    if k.endswith('_MAP') and isinstance(c[k],str): c[k]=P+os.path.basename(c[k])
+json.dump(c,open(O+'/syn/config.json','w'))
+e=json.load(open(D+'extra.json'))
+fix=lambda l:[P+os.path.basename(x) for x in l if '_io_' not in x]
+for k in('blackbox_models','libs_synth','all_libs'): e[k]=fix(e[k])
+json.dump(e,open(O+'/syn/extra.json','w'))
+P
+L=$(python -c "import librelane,os;print(os.path.dirname(librelane.__file__))")
+cd $O/syn && python $L/scripts/pyosys/synthesize.py --config-in config.json --extra-in extra.json --output nl.v > synth.log 2>&1 || { tail -20 synth.log; exit 1; }
+grep -E "cells$|Chip area" reports/stat.rpt | tail -2; grep -cE "conflicting" synth.log || true
+
+=== FILE: pnr.tcl ===
+# env: N(name dir) DENS ADJ MACROS(tcl file) OBS HOLD
+set P /home/claude/ext/pdkl; set O /home/claude/sweep/$::env(N)
+proc tick {m} { puts "== [clock format [clock seconds] -format %H:%M:%S] $m" }
+define_corners typ slow
+foreach {c s} {typ typ_1p20V_25C slow slow_1p08V_125C} {
+  read_liberty -corner $c $P/sg13cmos5l_stdcell_$s.lib
+  read_liberty -corner $c $P/RM_IHPSG13_1P_64x16_c2_$s.lib }
+read_lef $P/sg13cmos5l_tech.lef; read_lef $P/sg13cmos5l_stdcell.lef; read_lef $P/RM_IHPSG13_1P_64x16_c2.lef
+read_verilog $O/syn/nl.v; link_design tt_um_ptv32_skeleton
+initialize_floorplan -die_area {0 0 1724.16 710.64} -core_area {2.88 3.78 1721.28 706.86} -site CoreSite
+foreach l {Metal1 Metal2 Metal3 Metal4} { make_tracks $l -x_offset 0.48 -x_pitch 0.48 -y_offset 0.42 -y_pitch 0.42 }
+make_tracks TopMetal1 -x_offset 1.64 -x_pitch 2.28 -y_offset 1.64 -y_pitch 2.28
+source $::env(MACROS)
+source /home/claude/sweep/pins.tcl
+cut_rows -halo_width_x 2 -halo_width_y 2
+add_global_connection -net VPWR -pin_pattern {^VDD.*} -power
+add_global_connection -net VGND -pin_pattern {^VSS.*} -ground
+global_connect; set_voltage_domain -name CORE -power VPWR -ground VGND
+define_pdn_grid -name g -starts_with POWER -voltage_domain CORE
+add_pdn_stripe -grid g -layer Metal4 -width 2.1 -pitch 44.96 -offset 6.15 -spacing 3.52 -starts_with POWER
+add_pdn_stripe -grid g -layer Metal1 -width 0.44 -followpins
+add_pdn_connect -grid g -layers {Metal1 Metal4}
+if {[catch pdngen e]} { puts "PDN: $e" }
+create_clock -name clk -period 16.667 [get_ports clk]
+set_clock_uncertainty 0.25 clk; set_input_delay 3.333 -clock clk [all_inputs]; set_output_delay 3.333 -clock clk [all_outputs]
+set_load 0.006 [all_outputs]; set_max_fanout 10 [current_design]
+foreach l {Metal1 Metal2 Metal3 Metal4} {}
+set_wire_rc -signal -layer Metal3; set_wire_rc -clock -layer Metal4
+foreach c {sg13cmos5l_lgcp_1 sg13cmos5l_dfrbp_2 sg13cmos5l_sighold sg13cmos5l_dlygate4sd1_1} { catch {set_dont_use $c} }
+set_routing_layers -signal Metal2-Metal4 -clock Metal2-Metal4
+set_global_routing_layer_adjustment Metal2-Metal4 $::env(ADJ)
+set_macro_extension 0
+tick gpl
+global_placement -density $::env(DENS) {*}$::env(GPLARGS) -pad_right 0 -pad_left 0 -init_wirelength_coef 0.25
+estimate_parasitics -placement
+tick repair
+repair_design -max_wire_length 0 -slew_margin 20 -cap_margin 20
+tick dpl
+set_placement_padding -global -right 0 -left 0
+detailed_placement; catch {optimize_mirroring}
+if {$::env(CTS)} { tick cts
+  set_wire_rc -clock -layer Metal4
+  repair_clock_inverters
+  clock_tree_synthesis -buf_list {sg13cmos5l_buf_8 sg13cmos5l_buf_4 sg13cmos5l_buf_2} -root_buf sg13cmos5l_buf_16 -sink_clustering_enable
+  set_propagated_clock [all_clocks]; detailed_placement; estimate_parasitics -placement
+  tick hold
+  repair_timing -hold -slack_margin 0.15 -max_buffer_percent 50
+  detailed_placement }
+if {$::env(NOGRT)} {write_db $O/$::env(TAG).odb; report_worst_slack -max; report_design_area; exit}
+tick grt
+write_db $O/$::env(TAG).odb
+global_route -congestion_iterations $::env(ITERS) -verbose -allow_congestion
+tick sta
+estimate_parasitics -global_routing
+puts "SLACK_SLOW [sta::worst_slack_corner [sta::find_corner slow] max]"
+report_worst_slack -max; report_checks -path_delay max -corner typ -format summary
+report_design_area; puts "INSTS [llength [get_cells *]]"
+write_guides $O/route.guide
+tick done
+exit
+
+=== FILE: pnr.sh ===
+#!/bin/bash
+export N=$1 DENS=${DENS:-0.6} ADJ=${ADJ:-0.3} MACROS=${MACROS:-/home/claude/sweep/macros_base.tcl} CTS=${CTS:-0} ITERS=${ITERS:-50} GPLARGS="${GPLARGS--routability_driven}"
+export TAG=${TAG:-pnr} NOGRT=${NOGRT:-0}
+timeout ${TMO:-1500} /home/claude/orenv/or -exit -no_init -threads ${THR:-1} /home/claude/sweep/pnr.tcl > /home/claude/sweep/$N/$TAG.log 2>&1; echo "rc $?"
+
+=== FILE: grt.tcl ===
+set P /home/claude/ext/pdkl; set O /home/claude/sweep/$::env(N)
+define_corners typ slow
+foreach {c s} {typ typ_1p20V_25C slow slow_1p08V_125C} { read_liberty -corner $c $P/sg13cmos5l_stdcell_$s.lib; read_liberty -corner $c $P/RM_IHPSG13_1P_64x16_c2_$s.lib }
+read_db $O/$::env(TAG).odb
+create_clock -name clk -period 16.667 [get_ports clk]; set_clock_uncertainty 0.25 clk; set_input_delay 3.333 -clock clk [all_inputs]; set_output_delay 3.333 -clock clk [all_outputs]; set_load 0.006 [all_outputs]
+set_wire_rc -signal -layer Metal3; set_wire_rc -clock -layer Metal4
+set_routing_layers -signal Metal2-Metal4 -clock Metal2-Metal4
+set_global_routing_layer_adjustment Metal2-Metal4 $::env(ADJ)
+global_route -guide_file $O/$::env(TAG).guide -congestion_iterations $::env(ITERS) -verbose -allow_congestion
+estimate_parasitics -global_routing
+report_worst_slack -max
+report_checks -path_delay max -corner slow -fields {slew cap net fanout}
+report_checks -path_delay max -corner typ -format end
+write_db $O/$::env(TAG)_grt.odb
+exit
+
+=== FILE: grtx.tcl ===
+set P /home/claude/ext/pdkl; set O /home/claude/sweep/$::env(N)
+define_corners typ slow
+foreach {c s} {typ typ_1p20V_25C slow slow_1p08V_125C} { read_liberty -corner $c $P/sg13cmos5l_stdcell_$s.lib; read_liberty -corner $c $P/RM_IHPSG13_1P_64x16_c2_$s.lib }
+read_db $O/$::env(TAG).odb
+create_clock -name clk -period 16.667 [get_ports clk]; set_clock_uncertainty 0.25 clk; set_input_delay 3.333 -clock clk [all_inputs]; set_output_delay 3.333 -clock clk [all_outputs]; set_load 0.006 [all_outputs]
+set_wire_rc -signal -layer Metal3; set_wire_rc -clock -layer Metal4
+set_routing_layers -signal Metal2-Metal4 -clock Metal2-Metal4
+set_global_routing_layer_adjustment Metal2-Metal4 $::env(ADJ)
+foreach x {273.12 677.76 1082.40 1352.16} { foreach y {3.78 638.82} { set l [[ord::get_db_tech] findLayer Metal4]; odb::dbObstruction_create [ord::get_db_block] $l [expr int(($x)*1000)] [expr int($y*1000)] [expr int(($x+236.8)*1000)] [expr int(($y+64.36)*1000)] } }
+global_route -guide_file $O/$::env(TAG)x.guide -congestion_iterations $::env(ITERS) -verbose -allow_congestion
+estimate_parasitics -global_routing
+report_worst_slack -max
+report_checks -path_delay max -corner slow -fields {slew cap net fanout}
+report_checks -path_delay max -corner typ -format end
+write_db $O/$::env(TAG)x_grt.odb
+exit
+
+=== FILE: drt.tcl ===
+set O /home/claude/sweep/$::env(N)
+read_db $O/$::env(TAG)_grt.odb
+read_guides $O/$::env(TAG).guide
+set_thread_count 2
+detailed_route -output_drc $O/$::env(TAG)_drc.rpt -output_maze $O/maze.log -bottom_routing_layer Metal2 -top_routing_layer Metal4 -droute_end_iter $::env(EI) -verbose 1
+write_db $O/$::env(TAG)_drt.odb
+exit
+
+=== FILE: metric.py ===
+# openroad -python metric.py : horizontal/vertical wire demand vs real track supply, from place.odb
+import sys,os,odb
+import openroad as ord
+n=os.environ['N']; db=ord.get_db() if hasattr(ord,'get_db') else odb.dbDatabase.create()
+db=odb.dbDatabase.create() if db is None else db
+odb.read_db(db,f'/home/claude/sweep/{n}/{os.environ.get("ODB","place.odb")}')
+b=db.getChip().getBlock()
+# Steiner/HPWL correction by degree (Cheng 1994)
+q=[1,1,1,1,1.0828,1.1536,1.2206,1.2823,1.3385,1.3991,1.4493]
+def Q(k): return q[k] if k<=10 else 1.4493+(k-10)*0.0283
+BX,BY=20,8; W,H=1724160,710640
+hb=[[0.0]*BX for _ in range(BY)]; vb=[[0.0]*BX for _ in range(BY)]
+Ht=Vt=0; nn=0
+for net in b.getNets():
+    if net.getSigType() in('POWER','GROUND'): continue
+    k=net.getITermCount()+net.getBTermCount()
+    if k<2: continue
+    if k>200: continue
+    bb=net.getTermBBox(); dx,dy=bb.dx(),bb.dy(); s=Q(k); nn+=1
+    h,v=dx*s/1e3,dy*s/1e3; Ht+=h; Vt+=v
+    x0,x1=int(bb.xMin()*BX/W),min(BX-1,int(bb.xMax()*BX/W)); y0,y1=int(bb.yMin()*BY/H),min(BY-1,int(bb.yMax()*BY/H))
+    c=(x1-x0+1)*(y1-y0+1)
+    for y in range(max(0,y0),y1+1):
+        for x in range(max(0,x0),x1+1): hb[y][x]+=h/c; vb[y][x]+=v/c
+# supply: M3 tracks 0.42 um; macros block M3
+mac=[i.getBBox() for i in b.getInsts() if i.getMaster().isBlock()]
+sup=[[0.0]*BX for _ in range(BY)]; tot=0
+for y in range(BY):
+    for x in range(BX):
+        X0,X1,Y0,Y1=x*W/BX,(x+1)*W/BX,y*H/BY,(y+1)*H/BY; a=(X1-X0)*(Y1-Y0)
+        for m in mac:
+            a-=max(0,min(X1,m.xMax())-max(X0,m.xMin()))*max(0,min(Y1,m.yMax())-max(Y0,m.yMin()))
+        sup[y][x]=a/420/1e3; tot+=sup[y][x]
+std=[i for i in b.getInsts() if not i.getMaster().isBlock()]
+area=sum(i.getMaster().getWidth()*i.getMaster().getHeight() for i in std)/1e6
+r=sorted((hb[y][x]/sup[y][x] for y in range(BY) for x in range(BX) if sup[y][x]>20),reverse=True)
+print(f"METRIC {n:10s} insts {len(std)} area {area/1e3:.0f}k nets {nn} H {Ht/1e6:.3f}m V {Vt/1e6:.3f}m | M3 track fill {100*Ht/tot:.1f}% worst10%bins {100*sum(r[:len(r)//10])/(len(r)//10):.0f}% | V fill (M2+M4) {100*Vt/(2*tot*0.42/0.48):.1f}%")
+if '-m' in sys.argv or os.environ.get('MAP'):
+    for y in range(BY-1,-1,-1): print(' '.join(f"{100*hb[y][x]/sup[y][x]:4.0f}" if sup[y][x]>20 else '   .' for x in range(BX)))
+
+=== FILE: macros_base.tcl ===
+foreach {n x y o} {sram_e0_lo 273.12 3.78 MX sram_e0_hi 542.88 3.78 MX sram_e1_lo 812.64 3.78 MX sram_e1_hi 1082.40 3.78 MX sram_e2_lo 273.12 638.82 R0 sram_e2_hi 542.88 638.82 R0 sram_e3_lo 812.64 638.82 R0 sram_e3_hi 1082.40 638.82 R0} { place_cell -inst_name $n -cell RM_IHPSG13_1P_64x16_c2 -origin [list $x $y] -orient $o -status FIRM }
+
+=== FILE: macros_colB.tcl ===
+foreach {n x y o} {sram_e0_lo 273.12 3.78 MX sram_e0_hi 273.12 638.82 R0 sram_e1_lo 677.76 3.78 MX sram_e1_hi 677.76 638.82 R0 sram_e2_lo 1082.40 3.78 MX sram_e2_hi 1082.40 638.82 R0 sram_e3_lo 1352.16 3.78 MX sram_e3_hi 1352.16 638.82 R0} { place_cell -inst_name $n -cell RM_IHPSG13_1P_64x16_c2 -origin [list $x $y] -orient $o -status FIRM }
+
+=== FILE: repo/src/config.json ===
+{
+  "//": "DO NOT EDIT THIS FILE before reading the comments below:",
+
+  "//": "This is the default configuration for Tiny Tapeout projects. It should fit most designs.",
+  "//": "If you change it, please make sure you understand what you are doing. We are not responsible",
+  "//": "if your project fails because of a bad configuration.",
+
+  "//": "!!! DO NOT EDIT THIS FILE unless you know what you are doing !!!",
+
+  "//": "If you get stuck with this config, please open an issue or get in touch via the discord.",
+
+  "//": "Here are some of the variables you may want to change:",
+
+  "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
+  "//": "Users have reported that values up to 80 worked well for them.",
+  "PL_TARGET_DENSITY_PCT": 60,
+
+  "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
+  "//": "The value is in nanoseconds: 16.667 ns = 60 MHz, the competition clock (PTV-32 HLD).",
+  "CLOCK_PERIOD": 16.667,
+
+  "//": "v4 (21 Dec): run 0 was routing-limited (Metal3 = the only horizontal signal layer, demand 133% of",
+  "//": "capacity) while setup slack was +4.2 ns. Trade slack for area: 30.4k cells instead of 40.4k (DELAY 4).",
+  "SYNTH_STRATEGY": "AREA 0",
+
+  "//": "Hold slack margin - Increase them in case you are getting hold violations.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+
+  "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
+  "RUN_LINTER": 1,
+  "LINTER_INCLUDE_PDK_MODELS": 1,
+
+  "//": "If you need a custom clock configuration, read the following documentation first:",
+  "//": "https://tinytapeout.com/faq/#how-can-i-map-an-additional-external-clock-to-one-of-the-gpios",
+  "CLOCK_PORT": "clk",
+
+
+  "//": "======== IHP SRAM macros: 8 x RM_IHPSG13_1P_64x16_c2 (PTV-32: 2 per engine) ========",
+  "//": "Adapted from TinyTapeout/ttihp-cmos5l-sram-example (Apache-2.0).",
+  "//": "Project.ExtendPowerStripes (librelane_plugin_sram_pdn.py) runs after the PDN generator and powers the macros.",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+
+  "//": "Floorplan v5 (24 Dec, hardening/02_routing_study.md): ONE COLUMN PER ENGINE, lo macro at the bottom (FS, pins",
+  "//": "up), hi macro at the top (N, pins down). Metal3 is the only horizontal signal layer while Metal2 and Metal4 are",
+  "//": "both vertical, so wiring inside an engine must run vertically. x = 273.12 + n x 134.88 um keeps the macros on",
+  "//": "the 0.48 um site grid AND on the 44.96 um power-stripe pitch. The top-left corner (I/O pins) stays free.",
+  "MACROS": {
+    "RM_IHPSG13_1P_64x16_c2": {
+      "instances": {
+        "sram_e0_lo": { "location": [273.12, 3.78], "orientation": "FS" },
+        "sram_e0_hi": { "location": [273.12, 638.82], "orientation": "N" },
+        "sram_e1_lo": { "location": [677.76, 3.78], "orientation": "FS" },
+        "sram_e1_hi": { "location": [677.76, 638.82], "orientation": "N" },
+        "sram_e2_lo": { "location": [1082.40, 3.78], "orientation": "FS" },
+        "sram_e2_hi": { "location": [1082.40, 638.82], "orientation": "N" },
+        "sram_e3_lo": { "location": [1352.16, 3.78], "orientation": "FS" },
+        "sram_e3_hi": { "location": [1352.16, 638.82], "orientation": "N" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_slow_1p08V_125C.lib"]
+      }
+    }
+  },
+
+  "//": "Each macro has two supply rails (VDD!, VDDARRAY!) and one ground rail (VSS!).",
+  "PDN_MACRO_CONNECTIONS": [
+    "sram_e0_lo VPWR VGND VDD! VSS!",
+    "sram_e0_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e0_hi VPWR VGND VDD! VSS!",
+    "sram_e0_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e1_lo VPWR VGND VDD! VSS!",
+    "sram_e1_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e1_hi VPWR VGND VDD! VSS!",
+    "sram_e1_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e2_lo VPWR VGND VDD! VSS!",
+    "sram_e2_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e2_hi VPWR VGND VDD! VSS!",
+    "sram_e2_hi VPWR VGND VDDARRAY! VSS!",
+    "sram_e3_lo VPWR VGND VDD! VSS!",
+    "sram_e3_lo VPWR VGND VDDARRAY! VSS!",
+    "sram_e3_hi VPWR VGND VDD! VSS!",
+    "sram_e3_hi VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "//": "pdngen checks the SRAM power connections before ExtendPowerStripes makes them: errors expected there.",
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+  "//": "Magic DRC flags the macro internals; the TT precheck runs the full KLayout DRC deck on the final GDS.",
+  "RUN_MAGIC_DRC": 0,
+  "//": "Magic sees stripes over the macro's Metal4 obstruction (LEF abstract) as illegal overlaps.",
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+
+  "//": "No signal wires on Metal4 over the SRAMs: 64 of the last 66 violations of the 24 Dec routing trial were there",
+  "//": "(shorts to the macro power columns). The SRAM signal pins are on Metal2, so access is not affected.",
+  "ROUTING_OBSTRUCTIONS": [["Metal4", 273.12, 3.78, 509.92, 68.14], ["Metal4", 273.12, 638.82, 509.92, 703.18], ["Metal4", 677.76, 3.78, 914.56, 68.14], ["Metal4", 677.76, 638.82, 914.56, 703.18], ["Metal4", 1082.4, 3.78, 1319.2, 68.14], ["Metal4", 1082.4, 638.82, 1319.2, 703.18], ["Metal4", 1352.16, 3.78, 1588.96, 68.14], ["Metal4", 1352.16, 638.82, 1588.96, 703.18]],
+
+  "//": "PDN stripes matched to the macro Metal4 power columns (11.24 um pitch; VPWR->VGND 5.62 um).",
+  "//": "PDN stripes matched to the macro columns (see PDN_VPITCH below): VPWR->VGND 5.62 um, first VPWR at 9.03 um.",
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
+
+  "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
+
+  "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+  "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
+  "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+
+  "//": "Save some time",
+  "RUN_KLAYOUT_XOR": 0,
+  "RUN_KLAYOUT_DRC": 0,
+
+  "//": "Don't put clock buffers on the outputs",
+  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
+
+  "//": "Reduce wasted space",
+  "TOP_MARGIN_MULT": 1,
+  "BOTTOM_MARGIN_MULT": 1,
+  "LEFT_MARGIN_MULT": 6,
+  "RIGHT_MARGIN_MULT": 6,
+
+  "//": "Absolute die size",
+  "FP_SIZING": "absolute",
+
+  "GRT_ALLOW_CONGESTION": 1,
+
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+
+  "//": "SRAM: pitch 44.96 = 4 x the macro's 11.24 um power-column pitch (TT SRAM example); 2.1 um fits the 2.81 um columns.",
+  "PDN_VPITCH": 44.96,
+  "PDN_VWIDTH": 2.1,
+
+  "//": "Clock",
+  "RUN_CTS": 1,
+
+  "//": "Don't generate power rings",
+  "PDN_MULTILAYER": 0,
+
+  "//": "MAGIC_DEF_LABELS may cause issues with LVS",
+  "MAGIC_DEF_LABELS": 0,
+
+  "//": "Only export pin area in LEF (without any connected nets)",
+  "MAGIC_WRITE_LEF_PINONLY": 1
+}
+
+=== FILE: repo/.github/workflows/gds.yaml ===
+name: gds
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  gds:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build GDS
+        uses: TinyTapeout/tt-gds-action@ttihp27a
+        with:
+          pdk: ihp-sg13cmos5l # or ihp-sg13g2
+
+  precheck:
+    needs: gds
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Run Tiny Tapeout Precheck
+        uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
+
+  # gl_test removed: the skeleton is not functional (no cocotb test). Restore it with the real RTL.
+
+  # viewer job removed: it needs GitHub Pages enabled on the repository. Copy it back from ttihp-verilog-template when wanted.
+
+=== FILE: repo/.github/workflows/sweep.yaml ===
+name: sweep
+# Same flow as gds.yaml (tt-gds-action@ttihp27a) at other design sizes. One job per FILL value.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  harden:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        fill: [0, 14]
+    env:
+      PDK: ihp-sg13cmos5l
+      PDK_ROOT: /home/runner/pdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r tt/requirements.txt librelane==3.1.0rc1
+      - name: Set design size
+        run: |
+          sed -i -E "s/(parameter FILL = )[0-9]+/\\1${{ matrix.fill }}/" src/project.v
+          grep "parameter FILL = ${{ matrix.fill }})" src/project.v
+      - run: ./tt/tt_tool.py --create-user-config --pdk $PDK
+      - name: Harden
+        run: ./tt/tt_tool.py --harden --pdk $PDK
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## FILL=${{ matrix.fill }}"; echo '```'; ./scripts/congestion.sh; python3 scripts/report.py runs/wokwi || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs_fill${{ matrix.fill }}
+          path: |
+            runs/wokwi/**/*.log
+            runs/wokwi/**/*.rpt
+            runs/wokwi/**/*.json
+            runs/wokwi/final/gds/

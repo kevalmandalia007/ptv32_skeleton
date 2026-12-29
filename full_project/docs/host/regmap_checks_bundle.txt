@@ -1,0 +1,432 @@
+Host register map: checking scripts (26 Dec 2026). Unpack with isa_final/unpack.py into /home/claude/hostmap (paths are fixed); needs the engine bundle in /home/claude/ptv (setup_tools.sh, sim/build.sh).
+Main runs: pypy3 soak.py 0 6000 | pypy3 margins.py | python3 area_est.py | EXT=60000 bash run_link.sh burst 4 | EXT=90000 pypy3 pack.py stream 4 | EXT=20000 pypy3 stream.py tdm X
+=== FILE: hostmodel.py ===
+"""Clock-level reference model of the proposed host link + a PIO-like host at arbitrary phase. Time unit: 1 clock = 16.667 ns.
+Checks every rule of the register map spec and measures the timing numbers in it."""
+import random, sys
+NS = 1 / 16.667; IN, OUT = 5 * NS, 8 * NS          # pad in; clock-to-q + mux + pad out (estimates: ~10 ns pads + 3 ns logic)
+REG, FIFO, MEM = 0, 1, 2
+class Chip:
+    def __init__(s, r):
+        s.r = r; s.s1 = s.s2 = (1, 0, 0); s.sck3 = 0; s.sh = 0; s.m = 0; s.n = 8; s.hdr = 1; s.cmd = 0; s.addr = 0; s.st1 = s.st2 = 0
+        s.bus = 0; s.bus_to = 0; s.tx = [[] for _ in range(4)]; s.rx = [[] for _ in range(4)]; s.mem = [None] * 256; s.ctrl = s.owner = 0; s.flags = 0
+        s.pend = [0] * 4; s.cause = [0] * 4; s.err = 0; s.irq = 0; s.taken = [[] for _ in range(4)]; s.pin = lambda t: (1, 0, 0); s.t = 0; s.out = 0; s.log = []; s.linkq = []
+        s.eat = [0.02] * 4; s.steps = 0; s.pc = [0] * 4; s.tl = []; s.commit = None; s.linkwait = 0; s.linkmax = 0; s.irqev = []
+    room = lambda s, k: len(s.tx[k]) + (s.bus_to >> k & 1) < 2
+    def status(s): return sum((len(s.tx[k]) | bool(s.rx[k]) << 2 | s.pend[k] << 4 | s.cause[k] << 5) << 8 * k for k in range(4))
+    def clock(s):
+        s.t += 1; cs, sck, mosi = s.s2; sp, R, W = s.cmd & 3, s.cmd >> 2 & 1, s.cmd >> 3 & 1; e = s.addr >> 6
+        rise = sck and not s.sck3 and not cs; first = rise and s.n == 0 and not s.hdr; last = rise and s.n == 31
+        load = first and R; hostrx = load and sp == FIFO
+        rd = 0
+        if sp == FIFO: rd = s.rx[e][0] if s.rx[e] else 0xDEAD
+        elif sp == REG: rd = [s.status(), sum(p << 8 * k for k, p in enumerate(s.pc)), s.flags | s.err << 8 | 0x3213 << 16, 0][s.addr & 3]
+        word = (s.sh << 1 | s.m) & 0xFFFFFFFF
+        nx = {}
+        if rise: nx["sh"] = rd if load else word; nx["m"] = mosi; nx["n"] = (s.n + 1) & 31
+        # consumers of the word (st1: into the bus register; st2: written)
+        hold = hostrx or s.st1; pops = [False] * 4; setirq = {}
+        if hostrx and s.rx[e]: pops[e] = True
+        push = {}
+        if s.st2 and W and sp == MEM: s.mem[s.addr] = s.bus; s.commit = s.t
+        if s.st1 and not s.hdr_w and W and sp == REG:
+            a = s.addr & 3
+            if a == 0: s.ctrl = word & 0xFF0FFF; s.steps += bin(word >> 12 & 15).count("1"); s.commit = s.t
+            if a == 1: s.owner = word & 0x3FFFFFFF
+            if a == 2: nx["flags"] = s.flags & ~(word >> 8 & 255) | word & 255
+        for k in range(4):
+            if s.bus_to >> k & 1: push[k] = s.bus
+        drop = s.st1 and not s.hdr_w and W and sp == FIFO and not s.room(e)
+        # link traffic from engines
+        go = None
+        if s.linkq and not hold:
+            v, d = s.linkq[0]
+            if s.room(d): go = s.linkq.pop(0); s.linkwait = 0
+        elif s.linkq: s.linkwait += 1; s.linkmax = max(s.linkmax, s.linkwait)
+        if s.st1 and not s.hdr_w: nx["bus"] = word; nx["bus_to"] = 1 << e if W and sp == FIFO and s.room(e) else 0
+        elif go: nx["bus"] = go[0]; nx["bus_to"] = 1 << go[1]
+        else: nx["bus"] = s.r.getrandbits(32); nx["bus_to"] = 0
+        # header, address
+        if s.st1 and s.hdr_w: nx["cmd"] = word >> 16 & 15; nx["addr"] = word & 255
+        elif s.st2: nx["addr"] = (s.addr & 0xC0 | (s.addr + 1) & 63) if sp == FIFO else (s.addr + 1) & 255
+        adv = s.st1 and not s.hdr_w
+        clr = load and sp == REG and s.addr & 3 == 0; clre = load and sp == REG and s.addr & 3 == 2
+        # irq from programs
+        for k in range(4):
+            if s.r.random() < 0.0005: setirq[k] = s.r.randrange(8); s.irqev.append((k, setirq[k]))
+        for k in range(4):
+            if clr: s.pend[k] = 0
+            if k in setirq: s.pend[k] = 1; s.cause[k] = setirq[k]
+        s.err = (0 if clre else s.err) | bool(drop)
+        # engines take TX words
+        for k in range(4):
+            if s.tx[k] and s.r.random() < s.eat[k]: s.taken[k].append(s.tx[k].pop(0))
+            if pops[k]: s.rx[k].pop(0)
+            if k in push: assert len(s.tx[k]) < 2, "overflow"; s.tx[k].append(push[k])
+        # flops
+        s.hdr_w = s.hdr; 
+        if last: s.hdr = 0
+        s.st2, s.st1 = (1 if adv else 0), int(bool(last))
+        for k, v in nx.items(): setattr(s, k, v)
+        if cs: s.n = 8; s.hdr = 1
+        s.sck3 = sck; s.s2 = s.s1; s.s1 = s.pin(s.t)
+        cs, sck, _ = s.s2; ready = 1
+        if s.cmd & 3 == FIFO: ready = int((not s.cmd >> 3 & 1 or s.room(s.addr >> 6)) and (not s.cmd >> 2 & 1 or bool(s.rx[s.addr >> 6])))
+        s.miso = s.irq if cs else ready if s.n == 0 and not s.hdr and not sck else s.sh >> 31
+        s.irq = int(any(s.pend) or s.err or any(bool(s.rx[k]) and s.ctrl >> 16 + k & 1 for k in range(4)) or any(s.room(k) and s.ctrl >> 20 + k & 1 for k in range(4)))
+        s.tl.append((s.t + OUT, s.miso))
+    hdr_w = 1
+class Host:
+    """events on pads; samples MISO at SCK rise + D"""
+    def __init__(s, chip, T, D, r): s.c = chip; s.T = T; s.D = D; s.t = chip.t + 3 + r.random(); s.lv = [1, 0, 0]; s.ev = [(0, (1, 0, 0))]; chip.pin = s.pin; s.r = r; s.gapok = 80 * NS
+    def pin(s, t):
+        t -= IN
+        while len(s.ev) > 1 and s.ev[1][0] <= t: s.ev.pop(0)
+        return s.ev[0][1]
+    def set(s, **k):
+        for i, n in enumerate(("cs", "sck", "mosi")):
+            if n in k: s.lv[i] = k[n]
+        s.ev.append((s.t, tuple(s.lv)))
+    def wait(s, dt): s.t += dt; 
+    def at(s, t):                                      # MISO level at time t
+        while s.c.t + 1 <= t: s.c.clock()
+        v = None
+        for x, m in reversed(s.c.tl):
+            if x <= t: v = m; break
+        if len(s.c.tl) > 4000: del s.c.tl[:2000]
+        return v
+    def bits(s, v, n):
+        got = 0; ts = []
+        for i in range(n - 1, -1, -1):
+            s.set(sck=0, mosi=v >> i & 1); s.wait(s.T / 2); s.set(sck=1); ts.append(s.t + s.D); s.wait(s.T / 2)
+        end = max(s.t, ts[-1])                         # keep SCK high until the last bit has been sampled
+        for t in ts[:-1]: got = got << 1 | s.at(t)
+        got = got << 1 | s.at(ts[-1]); s.t = end; s.set(sck=0); return got
+    def begin(s, cmd, addr): s.set(cs=0); s.wait(3); s.bits(cmd << 16 | addr, 24)
+    def ready(s, limit=60000):
+        s.wait(s.gapok)
+        for _ in range(limit):
+            if s.at(s.t): return True
+            s.wait(1)
+        return False
+    def word(s, v=0): assert s.ready(); return s.bits(v, 32)
+    def end(s): s.wait(max(0, 2 - s.T / 2 + 0)); s.set(cs=1); s.wait(6 + s.r.random())
+def trial(seed, T, D):
+    r = random.Random(seed); c = Chip(r); 
+    for _ in range(5): c.clock()
+    h = Host(c, T, D, r); w32 = lambda: r.getrandbits(32); shadow = [None] * 256
+    def idle(n):
+        t = h.t + n; h.at(t); h.t = t
+    # memory burst with echo
+    a = r.randrange(256); ws = [w32() for _ in range(r.randrange(2, 12))]; h.begin(0x0A, a); prev = None
+    for i, w in enumerate(ws):
+        e = h.word(w); shadow[(a + i) % 256] = w
+        if i: assert e == prev, ("echo", hex(e), hex(prev))
+        else: assert e & 0xFFFFFF == 0x0A0000 | a, ("header echo", hex(e))
+        prev = w
+    h.end(); idle(6); assert c.mem == shadow, "mem"
+    # registers
+    v = w32() & 0x000FFF; h.begin(0x08, 0); h.word(v); own = w32() & 0x3FFFFFFF; h.word(own); h.word(0xA5); h.end(); idle(6); assert (c.ctrl, c.owner, c.flags) == (v, own, 0xA5), "regs"
+    c.pc = [r.randrange(256) for _ in range(4)]; h.begin(0x04, 1); assert h.word() == sum(p << 8 * k for k, p in enumerate(c.pc)); q = h.word(); assert q & 255 == 0xA5 and q >> 16 == 0x3213, hex(q); h.end()
+    # FIFO stream with READY only, link words from engines in between
+    for mode in ("W", "R", "X"):
+        k = r.randrange(4); c.eat = [r.choice((.004, .02, .2))] * 4; c.taken = [[] for _ in range(4)]; src = [w32() for _ in range(12)]; back = [w32() for _ in range(12)]; feed = list(back); other = (k + 1) % 4; lw = [w32() for _ in range(40)]; c.linkq = [(x, other) for x in lw]
+        clk0 = c.clock
+        def clk():
+            clk0()
+            if feed and len(c.rx[k]) < 2 and r.random() < .02 and mode != "W": c.rx[k].append(feed.pop(0))
+        c.clock = clk; h.begin({"W": 9, "R": 5, "X": 13}[mode], k << 6 | r.randrange(64)); got = []
+        for x in src: got.append(h.word(x))
+        h.end(); idle(3000 if min(c.eat) < .01 else 1200); c.clock = clk0
+        if mode != "R": assert c.taken[k] + c.tx[k] == src, ("tx", mode)
+        if mode != "W": assert got == back, ("rx", mode, [hex(x) for x in got[:3]], [hex(x) for x in back[:3]])
+        assert not c.err; c.linkq = []; idle(4); c.tx = [[] for _ in range(4)]      # let the last link word land first
+    # overrun without READY is dropped and flagged
+    c.eat = [0] * 4; h.begin(0x09, 0x40)
+    ws = [w32() for _ in range(4)]
+    for x in ws: h.wait(h.gapok); h.bits(x, 32)
+    h.end(); idle(8); assert c.tx[1] == ws[:2] and c.err; h.begin(0x04, 2); assert h.word() >> 8 & 1; h.end(); idle(5); assert not c.err
+    # no-ops: all zeros, all ones, reserved
+    snap = (list(c.mem), c.ctrl, c.owner, c.flags, [list(x) for x in c.tx])
+    for cmd, ad in ((0, 0), (0xFF, 0xFFFF), (0x0B, 3), (0x04, 3), (0x06, 5)):
+        h.begin(cmd, ad); x = h.word(0xFFFFFFFF if cmd == 0xFF else 0); x2 = h.word(0xFFFFFFFF if cmd == 0xFF else 0); h.end(); idle(8)
+        if cmd in (4, 6): assert x == 0
+    assert snap == (list(c.mem), c.ctrl, c.owner, c.flags, [list(x) for x in c.tx]), "no-op"
+    # aborted word does nothing
+    h.begin(0x08, 0); h.ready(); h.bits(0x7FFFFFFF, 31); h.end(); idle(8); assert c.ctrl == snap[1]
+    # interrupts: every cause is seen, or replaced by a newer one of the same engine
+    return c.linkmax
+if __name__ == "__main__":
+    N = int(sys.argv[1]); ok = {}
+    for T in map(float, sys.argv[2:]):
+        for D in (66, 75, 88, 100, 110):
+            bad = 0; why = ""
+            for sd in range(N):
+                try: trial(sd * 1000 + int(T * 100) + D, T, D * NS)
+                except AssertionError as e: bad += 1; why = str(e)[:40]
+            ok[T, D] = bad
+        print(f"SCK {60 / T:5.1f} MHz: failures of {N} by sample point " + "  ".join(f"{D} ns: {ok[T, D]}" for D in (66, 75, 88, 100, 110)), flush=True)
+=== FILE: margins.py ===
+import hostmodel as M, sys
+NS=M.NS; H=M.Host
+def run(T=4,D=85,n=25,**k):
+    bad=0
+    for sd in range(n):
+        lead,hold,high,gap=k.get("lead",5),k.get("hold",2),k.get("high",6),k.get("gap",80*NS)
+        def begin(s,cmd,a): s.set(cs=0); s.wait(max(0,lead-T/2)); s.bits(cmd<<16|a,24)
+        def end(s):
+            # bits() returns with SCK low at rise + max(T/2, D); measure hold from the last rising edge when shorter is asked
+            s.wait(max(0,hold-T/2)) ; s.set(cs=1); s.wait(high+s.r.random())
+        def init(s,c,T_,D_,r,o=OI): o(s,c,T_,D_,r); s.gapok=gap
+        H.begin,H.end,H.__init__=begin,end,init
+        try: M.trial(7000+sd,T,D*NS)
+        except AssertionError as e: bad+=1
+    return bad
+OI=H.__init__
+f=lambda name,vals,key,conv=lambda x:x: print(name,"  ".join(f"{v}: {run(**{key:conv(v)})}" for v in vals),flush=True)
+f("sample point ns, 15 MHz, failures of 25:",(56,58,60,62,64,66,100,106,108,110,112,114,116),"D")
+f("READY looked at, ns after SCK low:",(0,15,25,35,45,50,55,60,65,70,80),"gap",lambda x:x*NS)
+f("CS low to first SCK rise, clocks:",(2,2.5,3,3.5,4,5),"lead")
+f("CS high time, clocks:",(1,1.5,2,2.5,3,4,6),"high")
+=== FILE: soak.py ===
+import hostmodel as h, sys
+b=0
+for sd in range(int(sys.argv[1]), int(sys.argv[2])):
+    T,D=((4.0,88),(4.0,75),(4.37,100),(5.5,88),(8,88))[sd%5]
+    try: h.trial(sd,T,D*h.NS)
+    except AssertionError as e: b+=1; print(sd,T,D,e)
+print("trials",int(sys.argv[2])-int(sys.argv[1]),"failures",b)
+=== FILE: area_est.py ===
+"""Cell estimate of the host block from the map, with IHP slow-library cell areas (um2). An estimate: no RTL exists yet."""
+A=dict(ff=48.99,mux2=18.14,mux4=38.10,a22oi=10.85,a21oi=9.07,nand2=7.26,nand3=9.07,nor2=7.26,nor4=10.89,and2=9.07,xor2=14.52,inv=5.44,cg=27.22,a221oi=14.52)
+flops=dict(shift=32,mosi_extra=1,sck_delay=1,bit_counter=5,header_flag=1,command=4,address=8,strobes=2,CTRL=20,OWNER=30,irq_pending=4,irq_cause=12,err=2,irq_out=1)
+g=lambda **k:k
+gates={
+ "bit counter + preset":g(xor2=4,nand3=3,a21oi=5,inv=2),"edge, first, last":g(nand2=4,nor2=4,nor4=2,inv=2),"command + address":g(mux2=12,xor2=8,nand2=5,cg=1),
+ "shift register load":g(a22oi=64,nand2=32,cg=1),"INFO word":g(a21oi=18),"write strobes, clock gates":g(nand3=5,cg=3),"step pulses":g(and2=4),
+ "flag set / clear":g(and2=16,nand2=16),"irq pending, cause":g(a21oi=4,inv=4,mux2=12),"irq line":g(a22oi=4,nand2=2,nor4=2),"READY":g(mux4=2,a21oi=3,inv=2),
+ "error flags":g(a21oi=3,mux4=1,nand2=8,nor4=1),"MISO select":g(mux2=2,nor4=1,nor2=1),"host leg on the link bus":g(a21oi=32,nand2=32)}
+ff=sum(flops.values()); fa=ff*A["ff"]; ga={k:sum(A[c]*n for c,n in v.items()) for k,v in gates.items()}; gc=sum(sum(v.values()) for v in gates.values())
+print("flops",ff,round(fa)); [print(f"  {k:28s}{v:7.0f}") for k,v in ga.items()]
+t=fa+sum(ga.values()); print("gates",gc,round(sum(ga.values())),"total",round(t),"with 15 % buffers",round(fa+1.15*sum(ga.values())),"cells ~",ff+round(gc*1.15))
+print("--- left out, area each would add")
+ff_=A["ff"]
+for k,v in {"READ_MEM path (4 x 32 selects)":128*A["a22oi"]/2+32*A["nand4"] if "nand4" in A else 128*A["a22oi"]*.5+32*10.89,"separate MISO shift register":32*(ff_+A["nand2"]),
+ "pad enables (15)":15*(ff_+A["nand2"]),"read-back of CTRL + OWNER":50*7.3,"time base read, 48 bits":48*7.3,"16 separate irq masks instead of 8":8*(ff_+A["nand2"]),
+ "glitch filter, 3 clocks, 20 pins":20*(2*ff_+25+A["mux2"]+ff_),"inversion, 20 in + 15 out":35*(A["xor2"]+ff_),"1-flop fast input, 20 pins":20*(A["mux2"]+ff_)}.items(): print(f"  {k:38s}{v:6.0f}")
+=== FILE: linkmodel.py ===
+"""Host link in front of the protocol tests: every chip has ONE serial link; a word moves only when the link has carried its bits.
+usage: linkmodel.py MODE CLOCKS_PER_BIT  (MODE: ideal | word = new header for every word | burst = map as proposed | noxchg = burst without exchange)
+Bursts stay on one FIFO while READY; READY gap 5 clocks; CS high + header = 8 + 24 bits; a change of FIFO needs one STATUS read first."""
+import sys, os
+sys.path.insert(0, "/home/claude/ptv/sim"); sys.path.insert(0, "/home/claude/ptv/isa")
+import cosim, ptv
+from ptv import DEPTH
+MODE, BIT = sys.argv[1], float(sys.argv[2]); JIT = float(sys.argv[3]) if len(sys.argv) > 3 else 0; GAP = 5
+import random
+STAT = dict(words=0, xchg=0, polls=0)
+class Host(cosim.Host):
+    def __init__(s, chip, cosim=True):
+        super().__init__(chip, False); s.t = 0; s.busy = 0; s.cur = None; s.job = None; s.first = True; s.known = None; s.r = random.Random(5)
+    def ok(s, k, d):
+        e = s.c.engines[k]
+        return (d != "R" or bool(e.rxf and e.rxf[0].tag & 16)) if d == "R" else bool(s.q[k]) and len(e.txf) + (s.c.bus is not None and k in s.c.bus[1]) < DEPTH
+    def step(s):
+        c = s.c; E = c.engines; s.t += 1
+        if s.first:                                     # two words per TX FIFO are loaded before the start
+            s.first = False
+            if MODE != "ideal":
+                for k, e in enumerate(E):
+                    while s.q[k] and len(e.txf) < DEPTH: e.txf.append(s.q[k].pop(0))
+        if MODE == "ideal":
+            push = [s.ok(k, "W") for k in range(len(E))]; pop = [s.ok(k, "R") for k in range(len(E))]
+        else:
+            push = [False] * len(E); pop = [False] * len(E)
+            if s.job and s.t >= s.job[0]:
+                if s.ok(s.job[1], "W") : push[s.job[1]] = True
+                s.job = None
+            if s.t >= s.busy and not s.job:
+                pick = None
+                if s.cur and MODE != "word":
+                    k = s.cur[0]; w, r = s.ok(k, "W"), s.ok(k, "R")
+                    if s.cur[1] == "X" and w and r: pick = s.cur
+                    elif s.cur[1] == "W" and w: pick = s.cur
+                    elif s.cur[1] == "R" and r: pick = s.cur
+                if pick: s.word(pick, 0, pop)
+                elif s.known:                          # address chosen from the last STATUS
+                    k = s.known; s.known = None; s.cur = k; s.word(k, 0, pop)
+                else:
+                    cand = []
+                    for k in range(len(E)):
+                        w, r = s.ok(k, "W"), s.ok(k, "R")
+                        if w and r and MODE == "burst": cand.append((k, "X"))
+                        elif r: cand.append((k, "R"))
+                        elif w: cand.append((k, "W"))
+                    if cand:                           # IRQ or free link -> STATUS (8 + 24 + 32 bits), then header of the FIFO transaction
+                        i = next((x for x in cand if s.cur and x[0] > s.cur[0]), cand[0]); s.known = i
+                        if i == s.cur: s.known = None; s.word(i, 0, pop); i = None          # still on this FIFO: READY alone is enough
+                    if cand and i:
+                        STAT["polls"] += 1; s.busy = s.t + int(BIT * (24 + 32) + 16 + BIT * 24 + 16 + (s.r.random() * JIT))
+        head = [e.rxf[0] if e.rxf else None for e in E]
+        c.hold = any(push) or any(pop) and MODE != "ideal" or any(push); 
+        c.step(); go = c.bus
+        for k, e in enumerate(E):
+            if push[k]: e.txf.append(s.q[k].pop(0))
+            if pop[k]:
+                s.rx[k].append(int(head[k])); left = head[k].tag & ~16 & ~(sum(1 << d for d in go[1]) if go and c.last == k else 0)
+                if e.rxf and e.rxf[0].tag & 16 and int(e.rxf[0]) == int(head[k]):
+                    if left: e.rxf[0] = ptv.Word(head[k], left)
+                    else: e.rxf.pop(0)
+    def word(s, a, extra, pop):
+        k, d = a; STAT["words"] += 1; STAT["xchg"] += d == "X"; n = int(32 * BIT + GAP + extra + s.r.random() * JIT * (s.r.random() < .1)); s.busy = s.t + n
+        if d in "RX": pop[k] = True
+        if d in "WX": s.job = (s.t + int(32 * BIT) + 2, k)
+        elif d == "R": s.job = None
+cosim.Host = Host
+import board; board.Host = Host; board.Board.cosim = False
+EXT = int(float(os.environ.get("EXT", 0)))
+_run = board.Board.run
+def run(s, n, until=None):
+    _run(s, n, until)
+    if EXT:
+        idle = 0                                        # let the link finish: until nothing has moved for 1500 clocks, at most EXT
+        for _ in range(EXT):
+            a = [(len(q), len(r)) for h in s.hosts for q, r in zip(h.q, h.rx)] + [len(e.rxf) for c in s.chips for e in c.engines]
+            s.step(); b = [(len(q), len(r)) for h in s.hosts for q, r in zip(h.q, h.rx)] + [len(e.rxf) for c in s.chips for e in c.engines]
+            idle = 0 if a != b else idle + 1
+            if idle > 1500: break
+board.Board.run = run
+=== FILE: run_link.sh ===
+for t in regress risk families; do
+cat > r_$t.py <<P
+import sys; sys.argv=["x"]+"$*".split()
+exec(open("/home/claude/hostmap/linkmodel.py").read()); import $t as M, time
+tot=[]
+for n,f in M.T.items():
+    for k in STAT: STAT[k]=0
+    try: f(); r="PASS"
+    except Exception as e: r="FAIL "+type(e).__name__+": "+str(e)[:160]
+    if r!="PASS": print("$t",n,r,dict(STAT),flush=True)
+    tot.append(r=="PASS")
+print("$t", sum(tot),"of",len(tot))
+P
+pypy3 r_$t.py & done; wait
+=== FILE: demand.py ===
+import sys
+T0=sys.argv[1]; sys.argv=["x","ideal","4"]
+exec(open("/home/claude/hostmap/linkmodel.py").read())
+import importlib; M=importlib.import_module(T0)
+log={}; 
+base=Host.step
+def step(s):
+    a=[(len(q),len(r)) for q,r in zip(s.q,s.rx)]; base(s)
+    for k,(x,(q,r)) in enumerate(zip(a,zip(s.q,s.rx))):
+        if len(q)<x[0]: log.setdefault((id(s),k,'TX'),[]).append(s.t)
+        if len(r)>x[1]: log.setdefault((id(s),k,'RX'),[]).append(s.t)
+board.Host.step=step; Host.step=step
+W=6
+for n,f in M.T.items():
+    log.clear(); 
+    try: f()
+    except Exception as e: pass
+    out=[]
+    for (h,k,d),t in log.items():
+        t=t[2:] if d=='TX' else t          # two words are preloaded
+        if len(t)>W: out.append((min((t[i+W]-t[i])/W for i in range(len(t)-W)),d,k,len(t)))
+    chips={}
+    for (h,k,d),t in log.items(): 
+        if d=='RX' or len(t)>2: chips.setdefault(h,[]).extend(t if d=='RX' else t[2:])
+    ch=[]
+    for h,t in chips.items():
+        t.sort(); 
+        if len(t)>2*W: ch.append(min((t[i+2*W]-t[i])/(2*W) for i in range(len(t)-2*W)))
+    print(f"{n:16s} tightest FIFO {min(out)[0] if out else 9999:7.0f} {min(out)[1:] if out else ''}   tightest chip {min(ch) if ch else 9999:7.0f}")
+=== FILE: pack.py ===
+"""Packed SPI (4 bytes per FIFO word, thresholds 32, no new hardware) and full-duplex UART behind the modelled link."""
+import sys, os
+sys.argv = ["x"] + sys.argv[1:]
+exec(open("/home/claude/hostmap/linkmodel.py").read())
+from board import *; import random
+if MODE.startswith("stream"):                      # one engine, host knows the job is full duplex; it only waits for READY, no STATUS polls
+    XCH = MODE == "stream"
+    def step(s):
+        c = s.c; E = c.engines; s.t += 1; e = E[0]; k = 0
+        if s.first:
+            s.first = False; s.out = 0
+            while s.q[0] and len(e.txf) < DEPTH: e.txf.append(s.q[0].pop(0))
+            s.sent = len(e.txf) - s.hdr
+        push = pop = False
+        if s.job and s.t >= s.job[0]: push = True; s.job = None
+        if s.t >= s.busy and not s.job:
+            w, r = s.ok(0, "W"), s.ok(0, "R"); owed = s.sent - len(s.rx[0])
+            if s.q[0]: d = ("X" if XCH else "R") if owed >= 2 else "W"
+            else: d = "R"
+            if d != s.cur: s.cur = d; s.busy = s.t + int(BIT * 24 + 16)                       # new header
+            elif (d in "R" or w) and (d == "W" or r):
+                STAT["words"] += 1; STAT["xchg"] += d == "X"; s.busy = s.t + int(32 * BIT) + GAP; pop = d in "RX"
+                if d in "WX": s.job = (s.t + int(32 * BIT) + 2,); s.sent += 1
+        head = e.rxf[0] if e.rxf else None; c.hold = push; c.step()
+        if push:
+            assert len(e.txf) < DEPTH; e.txf.append(s.q[0].pop(0))
+        if pop: s.rx[0].append(int(head)); e.rxf.pop(0)
+    Host.step = step; Host.hdr = 0
+def spi(D, n=64, thr=32):
+    pk = lambda b: [int.from_bytes(bytes(b[i:i + thr // 8]), "big") << (32 - thr) for i in range(0, len(b), thr // 8)]
+    b = Board(); r = random.Random(D); tx = [r.randrange(256) for _ in range(n)]; rep = [r.randrange(256) for _ in range(n)]; w, l = load("spi_ctrl", D=D); A = b.chip(); B = b.chip()
+    _, ra = b.eng(A, w, [13, 14, 15], [rev32(n * 8 - 1)] + pk(tx), in_base=0, out_base=13, set_base=15, side_base=14, side_count=1, rev_pull=True, autopull=(thr, True), autopush=(thr, True), wrap=(l["loop"], len(w) - 1), init_val={15: 1})
+    w, l = load("spi_tgt"); q = pk(rep); e, rb = b.eng(B, w, [5], q[2:], in_base=0, out_base=5, set_base=5, rev_pull=True, autopull=(thr, False), autopush=(thr, False), side_base=5, side_count=1, side_roles=[1, 0, 0, 0, 0], wrap=(l["bit"], l["desel"] - 1), evA=rel(2, "rise"))
+    e.txf += q[:2]
+    for nm, p, t in (("mosi", 13, 0), ("sck", 14, 1), ("cs", 15, 2)): b.net(nm, (A, p), (B, t))
+    b.hosts[0].hdr = 1; b.hosts[1].hdr = 0
+    b.net("miso", (B, 5), (A, 0)); b.run(n * 16 * (D + 1) + 400)
+    t0 = b.clk; un = lambda x: [y for v in x for y in (v & (2 ** thr - 1)).to_bytes(thr // 8, "big")]
+    print(f"SPI D={D} thr={thr}: controller got {'OK ' if un(ra) == rep else 'BAD'} target got {'OK ' if un(rb) == tx else 'BAD'} words {STAT['words']} exchange {STAT['xchg']}")
+    for k in STAT: STAT[k] = 0
+for D in (4, 6): spi(D, thr=32)
+spi(4, thr=8)
+=== FILE: stream.py ===
+import sys, os
+TEST = sys.argv[1]; KIND = sys.argv[2]; sys.argv = ["x", "stream", "4"]
+exec(open("/home/claude/hostmap/linkmodel.py").read())
+from board import *; import random
+if MODE.startswith("stream"):                      # one engine, host knows the job is full duplex; it only waits for READY, no STATUS polls
+    XCH = MODE == "stream"
+    def step(s):
+        c = s.c; E = c.engines; s.t += 1; e = E[0]; k = 0
+        if s.first:
+            s.first = False; s.out = 0
+            while s.q[0] and len(e.txf) < DEPTH: e.txf.append(s.q[0].pop(0))
+            s.sent = len(e.txf) - s.hdr
+        push = pop = False
+        if s.job and s.t >= s.job[0]: push = True; s.job = None
+        if s.t >= s.busy and not s.job:
+            w, r = s.ok(0, "W"), s.ok(0, "R"); owed = s.sent - len(s.rx[0])
+            if s.q[0]: d = "X" if KIND == "X" and owed >= 2 else "W"
+            else: d = "R"
+            if d != s.cur: s.cur = d; s.busy = s.t + int(BIT * 24 + 16)                       # new header
+            elif (d in "R" or w) and (d == "W" or r):
+                STAT["words"] += 1; STAT["xchg"] += d == "X"; s.busy = s.t + int(32 * BIT) + GAP; pop = d in "RX"
+                if d in "WX": s.job = (s.t + int(32 * BIT) + 2,); s.sent += 1
+        head = e.rxf[0] if e.rxf else None; c.hold = push; c.step()
+        if push:
+            assert len(e.txf) < DEPTH; e.txf.append(s.q[0].pop(0))
+        if pop: s.rx[0].append(int(head)); e.rxf.pop(0)
+    Host.step = step; Host.hdr = 0
+
+import regress, risk, families
+for M in (regress, risk, families):
+    if TEST in M.T:
+        try: print(TEST, KIND, "PASS", M.T[TEST]() or "", dict(STAT))
+        except AssertionError as e: print(TEST, KIND, "FAIL", str(e)[:200], dict(STAT))
+=== FILE: stall.py ===
+import sys; sys.argv=["x"]+sys.argv[1:]
+exec(open("/home/claude/hostmap/linkmodel.py").read())
+from board import *; import random
+r = random.Random(9); nib = [r.randrange(16) for _ in range(64)]; b = Board(); w, _ = load("sd4_rd", N=4); _, rx = b.eng(b.chip(), w, [13], [63], in_base=0, side_base=13, side_count=1, autopull=(32, True), autopush=(32, True))
+[b.net(f"d{i}", (0, i)) for i in range(4)]; b.net("ck", (0, 13)); s = dict(p=0, k=-6, pend=[])
+def card(c, lv):
+    if s["p"] and not lv["ck"]: s["k"] += 1; s["pend"].append((c + 1, 0 if s["k"] == 0 else nib[s["k"] - 1] if 1 <= s["k"] <= 64 else 15))
+    s["p"] = lv["ck"]
+    while s["pend"] and s["pend"][0][0] <= c: s["v"] = s["pend"].pop(0)[1]
+    return {f"d{i}": s.get("v", 15) >> i & 1 for i in range(4)}
+b.model(card); b.run(500); print("want", "".join("%x" % x for x in nib)); print("got ", "".join("%08x" % x for x in rx))

@@ -1,0 +1,200 @@
+# 10BASE-T on PTV-32 v1.0 (19 Dec 2026). Same unpack format as isa_final_code_bundle.txt; needs that bundle's isa/ptv.py and programs/tb.py.
+===== FILE: isa_final/programs/eth10_tx.s =====
+; 10BASE-T transmitter, pure software. Tick = 1 clock (div 1): bit = 6 ticks = 100 ns exactly.
+; OUT/SET window = 2 pins (TD+, TD-) on uo_out. The host stores the whole frame (preamble, SFD,
+; DA, SA, type, payload, FCS) in the borrowed neighbour SRAM (words 64..127) as bit pairs (b, ~b),
+; 16 bits per word, plus one pad word (the prefetch reads one past the end), and queues one TX word = number of words - 1.
+; Manchester: first half = ~bit (mov pins, ~osr gives TD+ = ~b, TD- = b), second half = bit (out pins, 2).
+; Every bit takes 6 ticks on every path; the next word is prefetched inside the bit (LOAD = 2 ticks).
+idle:   set pins, 0                  ; 0 V differential
+        set y, NLP
+        alu y, y << 5
+        cfg TIMER, y                 ; link-pulse interval (NLP << 5 ticks; 29297 -> 15.6 ms)
+nwait:  jmp txne, start              ; frame queued?
+        jmp !timer, nwait
+        set pins, 1          [4]     ; normal link pulse: TD+ high, TD- low, 100 ns (6 ticks with the jmp)
+        jmp idle
+start:  pull block
+        out x, 32                    ; X = words - 1
+        set w, 64
+        load y, [w + 0]
+        mov osr, y                   ; word 0
+        alu w, w + 1                 ; W = address of the next word
+bitB:   mov pins, ~osr               ; t0  first half (~b)
+        load y, [w + 0]              ; t1-t2  prefetch next word
+        out pins, 2                  ; t3  second half (b)
+        jmp !osre, back              ; t4  word not finished
+        jmp !x, eop                  ; t5  last word done
+bitA:   mov pins, ~y                 ; t0  first bit of the new word, straight from Y
+        mov osr, y                   ; t1  refill
+        alu w, w + 1                 ; t2
+        out pins, 2                  ; t3
+        jmp x--, bitB        [1]     ; t4-t5
+back:   jmp bitB                     ; t5
+eop:    set pins, 1          [15]    ; TP_IDL: positive for ~317 ns (2.5-4.5 bit times)
+        nop                  [1]
+        set pins, 0
+        set timer, IFG
+        wait timer                   ; inter-frame gap >= 96 bit times
+        jmp idle
+===== FILE: isa_final/programs/eth10_rx.s =====
+; 10BASE-T receiver, pure software, clock recovered by WAITing on levels. Tick = 1 clock.
+; IN pin0 = RD (output of an external differential comparator). After each mid-bit edge:
+;   m1  sample the second half = the bit
+;   m4  look at the first half of the next bit: low -> next bit is 1 (wait for high), high -> 0
+; Level WAITs re-time every bit (no DPLL needed). A missing mid-bit edge (timer) = end of frame.
+; RX: bits LSB-first in 32-bit words (autopush 32, rev_push); at the end the partial word, then the bit count.
+hunt:   wait pin0                    ; idle: first edge of the preamble = mid-bit of a '1' (no timeout)
+        in pins, 1
+        set timer, T
+        alu z, z + 1
+        jmp !pin0, w1
+        jmp w0
+w1:     wait pin0, timeout -> eop    ; m0  rising mid-bit edge: bit 1
+        in pins, 1                   ; m1
+        set timer, T                 ; m2
+        alu z, z + 1                 ; m3  bit count
+        jmp !pin0, w1                ; m4  next first half low -> next bit 1
+w0:     wait !pin0, timeout -> eop   ; m0  falling mid-bit edge: bit 0
+        in pins, 1
+        set timer, T
+        alu z, z + 1
+        jmp !pin0, w1                ; (else wrap -> w0)
+eop:    push noblock                 ; partial word (or empty)
+        mov isr, ::z                 ; count, pre-reversed (rev_push reverses it back)
+        push noblock                 ; bit count
+        set z, 0
+        mov isr, null
+        wait !pin0                   ; back to idle level, then hunt for the next frame
+        jmp hunt
+===== FILE: isa_final/programs/test_eth10.py =====
+"""10BASE-T between two chips: chip A transmits (eth10_tx.s), a channel adds clock offset (ppm)
+and edge jitter, chip B receives (eth10_rx.s). Checks: TX waveform against 802.3 timing with an
+independent Manchester decoder, then bit-exact reception and the FCS."""
+import random, zlib
+from tb import load, Chip
+TDP, TDN, RD = 13, 14, 0
+CLK_NS = 1000 / 60
+
+def frame(payload, src=b"\x02\x00\x00\x00\x00\x01", dst=b"\xff" * 6, etype=b"\x88\xb5"):
+    body = dst + src + etype + payload.ljust(46, b"\x00")
+    return b"\x55" * 7 + b"\xd5" + body + zlib.crc32(body).to_bytes(4, "little")
+
+def bits_of(data): return [(b >> i) & 1 for b in data for i in range(8)]
+
+def encode_pairs(bits):            # host packing: (b, ~b) pairs, 16 bits per word
+    words = []
+    for k in range(0, len(bits), 16):
+        w = 0
+        for i, b in enumerate(bits[k:k + 16]): w |= (b << (2 * i)) | ((1 - b) << (2 * i + 1))
+        words.append(w)
+    return words
+
+def transmit(frames, nlp=40, ifg=560, gap_clk=3000):
+    words, L, _ = load("eth10_tx.s", dict(NLP=nlp, IFG=ifg))
+    A = Chip(); e = A.add(words, dict(out_base=TDP, out_count=2, set_base=TDP, set_count=2), owns=[TDP, TDN])
+    trans, prev, t_queue, bad_pair = [], (0, 0), [], 0
+    sched = []; t = 200
+    for f in frames: sched.append(t); t += len(f) * 8 * 6 + gap_clk
+    pending = list(zip(sched, frames)); loaded = None; active = False
+    for clk in range(t + 2000):
+        if pending and clk >= pending[0][0] and not e.txf and e.pc in (L["nwait"], L["nwait"] + 1):
+            _, f = pending.pop(0); enc = encode_pairs(bits_of(f))
+            for i, w in enumerate(enc + [0]): e.mem[64 + i] = w  # host loads the frame buffer + 1 pad word (prefetch)
+            e.txf.append(len(enc) - 1)
+        A.step()
+        st = (A.pad[TDP], A.pad[TDN])
+        if st != prev: trans.append((clk, st))
+        prev = st
+    return trans
+
+def check_tx(trans, frames):
+    """Independent decoder: split into bursts; inside a frame both pins must be complementary,
+    edges only 3 or 6 clocks apart; mid-bit edge direction = bit."""
+    out, report, i = [], dict(intervals=set(), tp_idl=[], nlp=[]), 0
+    bursts, cur = [], []
+    for k, (c, st) in enumerate(trans):
+        cur.append((c, st))
+        if st == (0, 0): bursts.append(cur); cur = []
+    for b in bursts:
+        if len(b) <= 2:                                    # (1,0) then (0,0): a link pulse
+            report["nlp"].append(b[-1][0] - b[0][0]); continue
+        times = [c for c, _ in b]; levels = [st for _, st in b]
+        assert all(s[0] != s[1] for s in levels[:-1]), "TD+/TD- not complementary"
+        start = times[0]
+        # first transition = start of bit 0's first half; sample the line in each half
+        n = (times[-2] - start) // 6
+        seq = []
+        lv = lambda t: [s for c, s in b if c <= t][-1]
+        for k in range(n):
+            h1, h2 = lv(start + 6 * k + 1), lv(start + 6 * k + 4)
+            assert h1 != h2, f"no mid-bit edge in bit {k}"
+            seq.append(1 if h2 == (1, 0) else 0)
+        report["intervals"] |= {y - x for x, y in zip(times[:-2], times[1:-1])}
+        report["tp_idl"].append(times[-1] - (start + 6 * n))
+        out.append(seq)
+    ok = out == [bits_of(f) for f in frames]
+    return ok, dict(frames=len(out), edge_spacings_clk=sorted(report["intervals"]),
+                    tp_idl_ns=[round(x * CLK_NS) for x in report["tp_idl"]], nlp_ns=sorted({round(x * CLK_NS) for x in report["nlp"]}))
+
+class Channel:
+    """Comparator output (TD+ > TD-) seen by chip B, with B's clock off by ppm and random edge jitter."""
+    def __init__(s, trans, ppm, jitter_ns, seed=1):
+        rnd = random.Random(seed); s.ev = []
+        for c, st in trans:
+            t_ns = c * CLK_NS + rnd.uniform(-jitter_ns, jitter_ns)
+            s.ev.append((t_ns / CLK_NS * (1 + ppm * 1e-6), 1 if st == (1, 0) else 0))
+        s.ev.sort(); s.v = 0
+    def drive(s, clk, pad):
+        while s.ev and s.ev[0][0] <= clk: s.v = s.ev.pop(0)[1]
+        return {RD: s.v}
+
+def receive(trans, ppm, jitter, end):
+    words, L, _ = load("eth10_rx.s", dict(T=8))
+    B = Chip(); e = B.add(words, dict(in_base=RD, autopush=(32, False), rev_push=True, wrap=(L["w0"], L["eop"] - 1)))
+    B.ext.append(Channel(trans, ppm, jitter))
+    rx = []
+    for _ in range(int(end * (1 + ppm * 1e-6)) + 3000):
+        while e.rxf: rx.append(e.rxf.pop(0))
+        B.step()
+    while e.rxf: rx.append(e.rxf.pop(0))
+    return rx
+
+def parse(rx):
+    """Full words, then the partial word, then the bit count -> list of frames (bit lists)."""
+    frames, buf = [], []
+    i = 0
+    while i < len(rx):
+        buf.append(rx[i]); i += 1
+        # a frame ends when a word equals the number of bits implied so far (count word)
+        nfull = len(buf) - 2
+        if len(buf) >= 2 and nfull >= 0 and buf[-1] == 32 * nfull + (buf[-1] % 32) and buf[-1] // 32 == nfull:
+            z = buf[-1]; k = z % 32; bits = []
+            for w in buf[:nfull]: bits += [(w >> j) & 1 for j in range(32)]
+            pw = buf[nfull]; bits += [(pw >> (32 - k + j)) & 1 for j in range(k)] if k else []
+            frames.append(bits); buf = []
+    return frames
+
+def to_bytes(bits): return bytes(sum(bits[8 * i + j] << j for j in range(8)) for i in range(len(bits) // 8))
+
+def run(ppm, jitter, frames):
+    trans = transmit(frames)
+    txok, txinfo = check_tx(trans, frames)
+    got = parse(receive(trans, ppm, jitter, trans[-1][0] + 1000))
+    data = [f for f in got if len(f) >= 512]                 # ignore link pulses
+    ok_bits = [b == bits_of(f) for b, f in zip(data, frames)]
+    fcs = []
+    for b in data:
+        by = to_bytes(b); body = by[8:-4]
+        fcs.append(by[:8] == b"\x55" * 7 + b"\xd5" and zlib.crc32(body).to_bytes(4, "little") == by[-4:])
+    return txok, txinfo, dict(frames_rx=len(data), bit_exact=ok_bits, fcs_ok=fcs)
+
+if __name__ == "__main__":
+    rnd = random.Random(7)
+    frames = [frame(b"PTV-32 says hello over 10BASE-T"), frame(bytes(rnd.randrange(256) for _ in range(60)))]
+    txok, txinfo, _ = run(0, 0, frames)
+    print("TX waveform:", "PASS" if txok else "FAIL", txinfo)
+    for ppm, jit in ((0, 0), (100, 0), (-100, 0), (100, 5), (-100, 10), (100, 15), (0, 20), (1000, 5)):
+        _, _, r = run(ppm, jit, frames)
+        ok = r["frames_rx"] == 2 and all(r["bit_exact"]) and all(r["fcs_ok"])
+        print(f"RX ppm {ppm:+5d} jitter +-{jit:2d} ns:", "PASS" if ok else "FAIL", r)

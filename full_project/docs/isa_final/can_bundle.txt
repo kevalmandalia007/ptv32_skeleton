@@ -1,0 +1,445 @@
+# CAN add-on bundle (20 Dec 2026). Unpack: python3 -c "import re,sys;s=open(sys.argv[1]).read();[open(n,'w').write(b) for n,b in re.findall(r'^=== FILE (\S+) ===\n(.*?)(?=^=== FILE |\Z)',s,re.S|re.M)]" can_bundle.txt  (run from isa_final/)
+# Results: ARBITRATION + ACK PASS (2 chips, 0x120 beats 0x123, receiver CRC-15 OK), stuffing-heavy 0x7FF FF FF PASS (7 stuff bits), no-ACK -> IRQ 4 PASS. can_tx.s = 64 words (fits one engine).
+# Also changed: checks/audit.py now covers can_tx.s, eth10_tx.s, eth10_rx.s (20 programs, 471 instructions, PASS); programs/test_eth10.py check_tx takes the frame length from the known frame (a final 1 merges into TP_IDL), TX waveform PASS.
+=== FILE programs/can_tx.s ===
+; CAN 2.0A transmitter: NRZ, bit stuffing (after 5 identical bits insert the complement), CRC-15 by
+; the CRC helper on the OUT path, arbitration-loss / bit-error detection, ACK check.
+; Every bit is paced by the TIMER, so all code paths through a bit take the same time with no padding.
+; div 1: bit = TS + TR + 6 clocks (500 kbit/s: TS 88, TR 26 -> 120 clocks, sample point 75%).
+; TXD = OUT/SET pin (to the transceiver), RXD = IN pin0 (bus, from the transceiver).
+; Host: nbits (SOF .. last data bit), then the bits in transmission order, LSB first (autopull 32).
+; RX: 0 = sent and ACKed. IRQ 4 = no ACK, 5 = arbitration lost / bit error (line released).
+; W = level on the wire, X = bits left in the field, Y = identical bits still allowed, ISR[0] = phase (0 data, 1 CRC)
+start:  set pins, 1                  ; recessive
+        pull block
+        out x, 32                    ; X = nbits
+        set z, 3
+        cfg CRC_CTL, z               ; CRC on + reset (after the header word)
+        mov isr, null                ; phase: data
+        set w, 1                     ; the idle bus is recessive
+        set y, 5
+        set timer, 40
+        jmp next
+cell:   mov pins, w                  ; drive this bit
+        set timer, TS
+        wait timer                   ; until the sample point
+        set timer, TR                ; rest of the bit, from a common point on every path
+        jmp !w, decide
+        jmp !pin0, lost              ; sent recessive but the bus is dominant
+decide: jmp !y, stuff                ; 5 identical bits sent: next is a stuff bit
+        jmp !x, fend
+next:   alu x, x - 1
+        jmp osrbit, n1
+n0:     out null, 1                  ; consume a 0 (the CRC helper sees it)
+        jmp !w, same
+        set w, 0
+        set y, 4
+        jmp wend
+n1:     out null, 1                  ; consume a 1
+        jmp w, same
+        set w, 1
+        set y, 4
+        jmp wend
+same:   alu y, y - 1
+wend:   wait timer
+        jmp cell
+stuff:  alu w, w ^ 1                 ; complement, no data consumed, not fed to the CRC
+        set y, 4
+        jmp wend
+fend:   jmp isrbit, tail             ; CRC sent too: unstuffed tail
+        mov isr, ~null               ; phase: CRC
+        cfg z, CRC_VAL
+        mov osr, ::z
+        out null, 17                 ; CRC bit 14 now in OSR[0]: MSB first
+        set x, 15
+        jmp next
+tail:   wait timer                   ; end of the last CRC (or stuff) bit
+        nop
+        set pins, 1                  ; CRC delimiter
+        set timer, BT-3
+        wait timer
+        set timer, TS                ; ACK slot (we send recessive)
+        wait timer
+        set timer, TR
+        nop
+        jmp pin0, noack              ; a receiver must pull the bus dominant here
+        wait timer
+        nop
+        set timer, 11*BT-3           ; ACK delimiter, EOF (7), intermission (3)
+        wait timer
+        mov isr, null
+        push block                   ; 0 = sent and acknowledged
+        jmp start
+noack:  flag irq 4
+        jmp start
+lost:   flag irq 5                   ; we lost while sending recessive, so TXD is already released
+        jmp start
+=== FILE programs/test_can.py ===
+"""CAN 2.0A on two chips: both start a frame at once, the lower ID wins arbitration, a receiver model
+destuffs, checks CRC-15 and ACKs. Also a no-ACK case. Trace per bit for illustration."""
+import json
+from tb import load, Chip
+TX, RX = 13, 0
+BT, TS, TR = 120, 88, 26
+
+def crc15(bits):
+    c = 0
+    for b in bits:
+        fb = ((c >> 14) & 1) ^ b; c = (c << 1) & 0x7FFF
+        if fb: c ^= 0x4599
+    return c
+
+def frame_bits(ident, data):
+    bits = [0] + [(ident >> (10 - i)) & 1 for i in range(11)] + [0, 0, 0] + [(len(data) >> (3 - i)) & 1 for i in range(4)]
+    for d in data: bits += [(d >> (7 - i)) & 1 for i in range(8)]
+    return bits
+
+def host_words(bits):
+    return [len(bits)] + [sum(b << i for i, b in enumerate(bits[k:k + 32])) for k in range(0, len(bits), 32)]
+
+class Receiver:
+    """CAN node that only receives: hard sync on SOF, resync on recessive->dominant edges, samples at
+    75%, destuffs, checks CRC-15, drives ACK in the ACK slot when the CRC is good."""
+    def __init__(s, ack=True):
+        s.ack = ack; s.state = "idle"; s.prev = 1; s.idle_run = 99; s.frames = []; s.ack_until = (0, 0); s.log = []
+    def dominant(s, clk): return s.ack_until[0] <= clk < s.ack_until[1]
+    def step(s, clk, bus):
+        if s.prev == 1 and bus == 0 and s.state in ("idle", "frame"):
+            if s.state == "idle":
+                s.state = "frame"; s.bits = []; s.raw = []; s.run = 0; s.last = None; s.need = None
+            s.next_sample = clk + int(0.75 * BT)          # (re)sync: this edge starts a bit
+        s.prev = bus
+        if s.state == "frame" and clk == s.next_sample:
+            s.next_sample += BT; b = bus
+            stuffed = s.run == 5
+            s.log.append(dict(t=clk, bus=b, stuff=stuffed, n=len(s.bits)))
+            if stuffed:
+                s.run = 1; s.last = b; return
+            s.run = s.run + 1 if b == s.last else 1; s.last = b; s.bits.append(b)
+            n = len(s.bits)
+            if n == 19: s.dlc = sum(s.bits[15 + i] << (3 - i) for i in range(4)); s.need = 19 + 8 * s.dlc + 15
+            if s.need and n == s.need:
+                body, crc = s.bits[:-15], sum(s.bits[-15 + i] << (14 - i) for i in range(15))
+                s.ok = crc == crc15(body); s.state = "tail"; s.tail_n = 0
+                s.ident = sum(s.bits[1 + i] << (10 - i) for i in range(11))
+                s.data = [sum(s.bits[19 + 8 * k + i] << (7 - i) for i in range(8)) for k in range(s.dlc)]
+        elif s.state == "tail" and clk == s.next_sample:
+            s.next_sample += BT; s.tail_n += 1
+            s.log.append(dict(t=clk, bus=bus, stuff=False, n=-s.tail_n))
+            if s.tail_n == 1:                                   # CRC delimiter sampled: ACK slot next
+                start = clk - int(0.75 * BT) + BT
+                if s.ok and s.ack: s.ack_until = (start, start + BT)
+            if s.tail_n == 10:
+                s.frames.append(dict(id=s.ident, data=s.data, crc_ok=s.ok)); s.state = "idle"
+
+def run(frames, ack=True, start_skew=0):
+    words, L, _ = load("can_tx.s", dict(TS=TS, TR=TR, BT=BT))
+    chips = []
+    for k, (ident, data) in enumerate(frames):
+        c = Chip(); e = c.add(words, dict(out_base=TX, set_base=TX, in_base=RX, autopull=(32, True),
+                                          crc=dict(width=15, poly=0x4599, init=0, reflect=False, src="out"), init_val={TX: 1}), owns=[TX])
+        chips.append((c, e, host_words(frame_bits(ident, data)), k * start_skew))
+    rcv = Receiver(ack); bus = 1; trace = []
+    class BusIn:
+        def drive(self, clk, pad): return {RX: bus}
+    for c, e, _, _ in chips: c.ext.append(BusIn())
+    total = 120 * (19 + 64 + 40) + 4000
+    for clk in range(total):
+        for c, e, q, t0 in chips:
+            if clk >= 200 + t0 and q and len(e.txf) < 4: e.txf.append(q.pop(0))
+        txs = [c.out_reg[TX][0] if c.out_reg[TX] else 1 for c, e, _, _ in chips]
+        bus = 0 if (0 in txs or rcv.dominant(clk)) else 1
+        trace.append((txs, bus, rcv.dominant(clk)))
+        rcv.step(clk, bus)
+        for c, e, _, _ in chips: c.step()
+    results = []
+    for c, e, _, _ in chips:
+        results.append(dict(rx=list(e.rxf), irq=[i[1] for i in c.sh.irq], halted=e.halted))
+    return rcv, results, trace
+
+if __name__ == "__main__":
+    A, B = (0x123, [0x11, 0x22]), (0x120, [0x5A, 0xF0, 0x0F])
+    rcv, res, trace = run([A, B])
+    win = rcv.frames[0] if rcv.frames else None
+    print("arbitration: receiver got", None if not win else dict(id=hex(win["id"]), data=[hex(d) for d in win["data"]], crc_ok=win["crc_ok"]))
+    print("  node A (0x123):", res[0], "\n  node B (0x120):", res[1])
+    ok1 = win and win["id"] == 0x120 and win["data"] == B[1] and win["crc_ok"] and res[1]["rx"] == [0] and res[0]["irq"] == [5]
+    # bit-time check: every receiver sample is 120 clocks apart within the frame (no resync drift needed)
+    print("ARBITRATION + ACK:", "PASS" if ok1 else "FAIL")
+    rcv2, res2, _ = run([(0x7FF, [0xFF, 0xFF])])
+    f = rcv2.frames[0] if rcv2.frames else {}
+    ok2 = f.get("id") == 0x7FF and f.get("data") == [0xFF, 0xFF] and f.get("crc_ok") and res2[0]["rx"] == [0]
+    print("stuffing-heavy frame 0x7FF FF FF:", "PASS" if ok2 else "FAIL", f, "stuff bits:", sum(1 for x in rcv2.log if x["stuff"]))
+    rcv3, res3, _ = run([(0x100, [0x01])], ack=False)
+    print("no receiver ACK -> IRQ 4:", "PASS" if res3[0]["irq"] == [4] else "FAIL", res3[0])
+    json.dump(dict(log=rcv.log, trace=[t for t in trace[::10]], A=A, B=B), open("/tmp/can_trace.json", "w"))
+=== FILE checks/audit.py ===
+"""PTV-32 v1.0 encoding audit + static usage histogram over every program (run: python3 audit.py)."""
+import os, sys, random, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "isa"))
+from ptv import decode, assemble, Illegal, OPNAME, SPR, SPR_R, SPR_W
+
+RIDERS = [("E", 27, 27, None), ("side", 26, 22, None), ("delay", 21, 18, None)]
+LAYOUT = {   # opcode: [(field, hi, lo, legal values)]
+ 0: [("inv", 17, 17, None), ("cond", 16, 11, lambda v: v != 3), ("target", 10, 4, None), ("consume", 3, 3, None)],
+ 1: [("inv", 17, 17, None), ("cond", 16, 11, lambda v: v != 3 and not 8 <= v <= 11), ("target", 10, 4, None), ("esc", 3, 2, None), ("consume", 1, 1, None)],
+ 2: [("src", 17, 15, None), ("n", 14, 10, None)],
+ 3: [("dst", 17, 14, lambda v: v <= 9), ("n", 13, 9, None)],
+ 4: [("pull", 17, 17, None), ("block", 16, 16, None), ("iff", 15, 15, None)],
+ 5: [("dst", 17, 15, None), ("src", 14, 12, None), ("mop", 11, 10, lambda v: v != 3)],
+ 6: [("dst", 17, 15, lambda v: v != 7), ("imm", 14, 0, None)],
+ 7: [("d", 17, 16, None), ("a", 15, 14, None), ("aop", 13, 11, lambda v: v != 7), ("bi", 10, 10, None), ("b", 9, 0, None)],
+ 8: [("act", 17, 16, lambda v: v != 3), ("n", 15, 13, None)],
+ 9: [("st", 17, 17, None), ("r", 16, 15, None), ("ar", 14, 13, None), ("off", 12, 6, None), ("size", 5, 4, lambda v: v != 3)],
+ 10: [("rd", 17, 17, None), ("r", 16, 15, None), ("spr", 14, 10, None)],
+}
+out = []
+def say(*a): out.append(" ".join(str(x) for x in a))
+fails = 0
+def check(ok, msg):
+    global fails
+    if not ok: fails += 1; say("FAIL:", msg)
+
+# 1. field geometry
+for op, fl in LAYOUT.items():
+    used = 0
+    for name, hi, lo, _ in RIDERS + fl:
+        m = ((1 << (hi - lo + 1)) - 1) << lo
+        check(used & m == 0, f"{OPNAME[op]} field {name} overlaps"); used |= m
+    check(used < (1 << 28), f"{OPNAME[op]} fields exceed [27:0]")
+    LAYOUT[op] = (fl, (~used) & 0x3FFFF)
+say("1. geometry: fields of every opcode disjoint, inside [27:0]; riders fixed at [27:18] for all 11 opcodes")
+say("   reserved operand bits per opcode:", {OPNAME[o]: f"{LAYOUT[o][1]:#07x}" for o in LAYOUT})
+
+def legal_fields(op, rnd):
+    fl, _ = LAYOUT[op]
+    while True:
+        f = {n: rnd.randrange(1 << (hi - lo + 1)) for n, hi, lo, _ in fl}
+        if all(ok is None or ok(f[n]) for n, hi, lo, ok in fl):
+            if op == 7 and not f["bi"]: f["b"] &= 3
+            if op == 10 and f["spr"] not in (SPR_R if f["rd"] else SPR_W): continue
+            return f
+def build(op, f, E, side, delay):
+    w = (op << 28) | (E << 27) | ((side if E else 0) << 22) | (delay << 18)
+    for n, hi, lo, _ in LAYOUT[op][0]: w |= f[n] << lo
+    return w
+
+# 2. random round trip
+rnd = random.Random(7); N = 0
+for op in LAYOUT:
+    for _ in range(6000):
+        f = legal_fields(op, rnd); E = rnd.randrange(2); side = rnd.randrange(32); dl = rnd.randrange(16)
+        w = build(op, f, E, side, dl); d = decode(w); N += 1
+        for n, v in f.items():
+            key = {"n": "n"}.get(n, n)
+            got = d[key]
+            if n == "n" and op in (2, 3): got = got & 31
+            check(got == v, f"{OPNAME[op]} {n}: {v} -> {got} (w={w:#010x})")
+        check(d["E"] == E and d["delay"] == dl and d["side"] == (side if E else 0), f"riders {w:#x}")
+say(f"2. round trip: {N} random legal words encode -> decode -> identical fields")
+
+# 3. reserved encodings must halt (Illegal)
+R = 0
+for op in LAYOUT:
+    fl, rmask = LAYOUT[op]
+    bits = [b for b in range(18) if rmask >> b & 1]
+    for _ in range(500):
+        w = build(op, legal_fields(op, rnd), 0, 0, 0)
+        if bits:
+            b = rnd.choice(bits); R += 1
+            try: decode(w | (1 << b)); check(False, f"{OPNAME[op]} reserved bit {b} accepted")
+            except Illegal: pass
+        R += 1
+        try: decode(w | (3 << 22)); check(False, "side bits with E=0 accepted")
+        except Illegal: pass
+bad_values = [(0, "cond", 3), (1, "cond", 3), (1, "cond", 8), (1, "cond", 11), (3, "dst", 10), (3, "dst", 15), (5, "mop", 3),
+              (6, "dst", 7), (7, "aop", 7), (8, "act", 3), (9, "size", 3)]
+for op, fld, v in bad_values:
+    f = legal_fields(op, rnd); f[fld] = v; R += 1
+    try: decode(build(op, f, 0, 0, 0)); check(False, f"{OPNAME[op]} {fld}={v} accepted")
+    except Illegal: pass
+for spr in range(32):
+    for rd in (0, 1):
+        f = dict(rd=rd, r=0, spr=spr); w = build(10, f, 0, 0, 0); R += 1
+        ok = spr in (SPR_R if rd else SPR_W)
+        try: decode(w); check(ok, f"CFG {'rd' if rd else 'wr'} {spr} accepted")
+        except Illegal: check(not ok, f"CFG {'rd' if rd else 'wr'} {spr} rejected")
+for op in range(11, 16):
+    R += 1
+    try: decode(op << 28); check(False, f"opcode {op} accepted")
+    except Illegal: pass
+say(f"3. reserved: {R} reserved-bit / reserved-value / opcode 11-15 / CFG-access probes all halt (Illegal)")
+
+# 4. every program: assemble, decode, re-encode, histogram
+P = os.path.join(HERE, "..", "programs")
+PROGS = {"uart_fd.s": dict(N=4, W0=4, NB=8), "spi_ctrl.s": dict(D=1), "i2c_ctrl.s": dict(QL=4, QH=6, T=4000),
+         "i2c_target.s": dict(ADDR=0x50), "ws2812.s": dict(T1=3, T2=4, T3=3), "onewire.s": {}, "hdq.s": {},
+         "rcmm.s": dict(T0=100), "unio.s": dict(H=10, HDR=5, SB=600), "usb_ls_tx.s": {}, "table_4b5b.s": {},
+         "table_hist.s": {}, "flag_sync.s": {}, "slip_enc.s": {}, "tpi_tx.s": dict(D=7), "crc_tx.s": {}, "timestamp.s": {},
+         "can_tx.s": dict(TS=88, TR=26, BT=120), "eth10_tx.s": dict(NLP=200, IFG=60), "eth10_rx.s": dict(T=8)}
+H = collections.Counter(); sizes = {}; total = 0
+for fn, prm in PROGS.items():
+    words, labels, listing = assemble(open(os.path.join(P, fn)).read(), prm)
+    code = [(a, w) for a, w, line in listing if not line.startswith(".word")]
+    sizes[fn] = (len(code), len(words) - len(code))
+    for a, w in code:
+        d = decode(w); total += 1
+        op = OPNAME[d["op"]]; H["op:" + op] += 1
+        if d["E"]: H["rider:side-set"] += 1
+        if d["delay"]: H["rider:delay"] += 1
+        if d["op"] in (0, 1):
+            H[f"cond:{d['cond']:#04x}{'~' if d['inv'] else ''}"] += 1
+            if d["op"] == 1 and d["esc"]: H[f"wait:esc{d['esc']}"] += 1
+            if d["consume"]: H["consume"] += 1
+        if d["op"] == 2: H[f"in:src{d['src']}"] += 1
+        if d["op"] == 3: H[f"out:dst{d['dst']}"] += 1
+        if d["op"] == 4: H[f"pp:{'pull' if d['pull'] else 'push'}{'' if d['block'] else '-noblock'}{'-if' if d['iff'] else ''}"] += 1
+        if d["op"] == 5: H[f"mov:{d['dst']}<-{d['src']}{['', '~', '::'][d['mop']]}"] += 1
+        if d["op"] == 6: H[f"set:dst{d['dst']}"] += 1
+        if d["op"] == 7: H[f"alu:{'+-&|^<>'[d['aop']]}{'i' if d['bi'] else 'r'}"] += 1
+        if d["op"] == 8: H[f"flag:{['set', 'clr', 'irq'][d['act']]}"] += 1
+        if d["op"] == 9: H[f"ldst:{'store' if d['st'] else 'load'}"] += 1
+        if d["op"] == 10: H[f"cfg:{'rd' if d['rd'] else 'wr'}{d['spr']}"] += 1
+        f = {n: d[n] & (31 if n == "n" else -1) for n, _, _, _ in LAYOUT[d["op"]][0]}
+        check(build(d["op"], f, d["E"], d["side"], d["delay"]) == w, f"{fn}@{a} re-encode")
+say(f"4. {len(PROGS)} programs, {total} instructions: every word decodes and re-encodes bit-exactly")
+say("   sizes (code words, table words):", sizes)
+say("   static usage:", dict(sorted(H.items())))
+say(f"   riders: side-set on {H['rider:side-set']}/{total} = {100*H['rider:side-set']/total:.0f}%, delay on {H['rider:delay']}/{total} = {100*H['rider:delay']/total:.0f}% of instructions")
+unused_ops = [n for n in OPNAME.values() if H["op:" + n] == 0]
+say("   opcodes never used:", unused_ops or "none")
+say(f"RESULT: {'PASS' if fails == 0 else 'FAIL'} ({fails} failures)")
+open(os.path.join(HERE, "audit.out"), "w").write("\n".join(out) + "\n")
+print("\n".join(out))
+=== FILE programs/test_eth10.py ===
+"""10BASE-T between two chips: chip A transmits (eth10_tx.s), a channel adds clock offset (ppm)
+and edge jitter, chip B receives (eth10_rx.s). Checks: TX waveform against 802.3 timing with an
+independent Manchester decoder, then bit-exact reception and the FCS."""
+import random, zlib
+from tb import load, Chip
+TDP, TDN, RD = 13, 14, 0
+CLK_NS = 1000 / 60
+
+def frame(payload, src=b"\x02\x00\x00\x00\x00\x01", dst=b"\xff" * 6, etype=b"\x88\xb5"):
+    body = dst + src + etype + payload.ljust(46, b"\x00")
+    return b"\x55" * 7 + b"\xd5" + body + zlib.crc32(body).to_bytes(4, "little")
+
+def bits_of(data): return [(b >> i) & 1 for b in data for i in range(8)]
+
+def encode_pairs(bits):            # host packing: (b, ~b) pairs, 16 bits per word
+    words = []
+    for k in range(0, len(bits), 16):
+        w = 0
+        for i, b in enumerate(bits[k:k + 16]): w |= (b << (2 * i)) | ((1 - b) << (2 * i + 1))
+        words.append(w)
+    return words
+
+def transmit(frames, nlp=40, ifg=560, gap_clk=3000):
+    words, L, _ = load("eth10_tx.s", dict(NLP=nlp, IFG=ifg))
+    A = Chip(); e = A.add(words, dict(out_base=TDP, out_count=2, set_base=TDP, set_count=2), owns=[TDP, TDN])
+    trans, prev, t_queue, bad_pair = [], (0, 0), [], 0
+    sched = []; t = 200
+    for f in frames: sched.append(t); t += len(f) * 8 * 6 + gap_clk
+    pending = list(zip(sched, frames)); loaded = None; active = False
+    for clk in range(t + 2000):
+        if pending and clk >= pending[0][0] and not e.txf and e.pc in (L["nwait"], L["nwait"] + 1):
+            _, f = pending.pop(0); enc = encode_pairs(bits_of(f))
+            for i, w in enumerate(enc + [0]): e.mem[64 + i] = w  # host loads the frame buffer + 1 pad word (prefetch)
+            e.txf.append(len(enc) - 1)
+        A.step()
+        st = (A.pad[TDP], A.pad[TDN])
+        if st != prev: trans.append((clk, st))
+        prev = st
+    return trans
+
+def check_tx(trans, frames):
+    """Independent decoder: split into bursts; inside a frame both pins must be complementary,
+    edges only 3 or 6 clocks apart; mid-bit edge direction = bit."""
+    out, report, i = [], dict(intervals=set(), tp_idl=[], nlp=[]), 0
+    bursts, cur = [], []
+    for k, (c, st) in enumerate(trans):
+        cur.append((c, st))
+        if st == (0, 0): bursts.append(cur); cur = []
+    for b in bursts:
+        if len(b) <= 2:                                    # (1,0) then (0,0): a link pulse
+            report["nlp"].append(b[-1][0] - b[0][0]); continue
+        times = [c for c, _ in b]; levels = [st for _, st in b]
+        assert all(s[0] != s[1] for s in levels[:-1]), "TD+/TD- not complementary"
+        start = times[0]
+        # first transition = start of bit 0's first half; sample the line in each half
+        n = len(bits_of(frames[len(out)])) if len(out) < len(frames) else (times[-2] - start) // 6   # known length: a final 1 merges into TP_IDL
+        seq = []
+        lv = lambda t: [s for c, s in b if c <= t][-1]
+        for k in range(n):
+            h1, h2 = lv(start + 6 * k + 1), lv(start + 6 * k + 4)
+            assert h1 != h2, f"no mid-bit edge in bit {k}"
+            seq.append(1 if h2 == (1, 0) else 0)
+        report["intervals"] |= {y - x for x, y in zip(times[:-2], times[1:-1])}
+        report["tp_idl"].append(times[-1] - (start + 6 * n))
+        out.append(seq)
+    ok = out == [bits_of(f) for f in frames]
+    return ok, dict(frames=len(out), edge_spacings_clk=sorted(report["intervals"]),
+                    tp_idl_ns=[round(x * CLK_NS) for x in report["tp_idl"]], nlp_ns=sorted({round(x * CLK_NS) for x in report["nlp"]}))
+
+class Channel:
+    """Comparator output (TD+ > TD-) seen by chip B, with B's clock off by ppm and random edge jitter."""
+    def __init__(s, trans, ppm, jitter_ns, seed=1):
+        rnd = random.Random(seed); s.ev = []
+        for c, st in trans:
+            t_ns = c * CLK_NS + rnd.uniform(-jitter_ns, jitter_ns)
+            s.ev.append((t_ns / CLK_NS * (1 + ppm * 1e-6), 1 if st == (1, 0) else 0))
+        s.ev.sort(); s.v = 0
+    def drive(s, clk, pad):
+        while s.ev and s.ev[0][0] <= clk: s.v = s.ev.pop(0)[1]
+        return {RD: s.v}
+
+def receive(trans, ppm, jitter, end):
+    words, L, _ = load("eth10_rx.s", dict(T=8))
+    B = Chip(); e = B.add(words, dict(in_base=RD, autopush=(32, False), rev_push=True, wrap=(L["w0"], L["eop"] - 1)))
+    B.ext.append(Channel(trans, ppm, jitter))
+    rx = []
+    for _ in range(int(end * (1 + ppm * 1e-6)) + 3000):
+        while e.rxf: rx.append(e.rxf.pop(0))
+        B.step()
+    while e.rxf: rx.append(e.rxf.pop(0))
+    return rx
+
+def parse(rx):
+    """Full words, then the partial word, then the bit count -> list of frames (bit lists)."""
+    frames, buf = [], []
+    i = 0
+    while i < len(rx):
+        buf.append(rx[i]); i += 1
+        # a frame ends when a word equals the number of bits implied so far (count word)
+        nfull = len(buf) - 2
+        if len(buf) >= 2 and nfull >= 0 and buf[-1] == 32 * nfull + (buf[-1] % 32) and buf[-1] // 32 == nfull:
+            z = buf[-1]; k = z % 32; bits = []
+            for w in buf[:nfull]: bits += [(w >> j) & 1 for j in range(32)]
+            pw = buf[nfull]; bits += [(pw >> (32 - k + j)) & 1 for j in range(k)] if k else []
+            frames.append(bits); buf = []
+    return frames
+
+def to_bytes(bits): return bytes(sum(bits[8 * i + j] << j for j in range(8)) for i in range(len(bits) // 8))
+
+def run(ppm, jitter, frames):
+    trans = transmit(frames)
+    txok, txinfo = check_tx(trans, frames)
+    got = parse(receive(trans, ppm, jitter, trans[-1][0] + 1000))
+    data = [f for f in got if len(f) >= 512]                 # ignore link pulses
+    ok_bits = [b == bits_of(f) for b, f in zip(data, frames)]
+    fcs = []
+    for b in data:
+        by = to_bytes(b); body = by[8:-4]
+        fcs.append(by[:8] == b"\x55" * 7 + b"\xd5" and zlib.crc32(body).to_bytes(4, "little") == by[-4:])
+    return txok, txinfo, dict(frames_rx=len(data), bit_exact=ok_bits, fcs_ok=fcs)
+
+if __name__ == "__main__":
+    rnd = random.Random(7)
+    frames = [frame(b"PTV-32 says hello over 10BASE-T"), frame(bytes(rnd.randrange(256) for _ in range(60)))]
+    txok, txinfo, _ = run(0, 0, frames)
+    print("TX waveform:", "PASS" if txok else "FAIL", txinfo)
+    for ppm, jit in ((0, 0), (100, 0), (-100, 0), (100, 5), (-100, 10), (100, 15), (0, 20), (1000, 5)):
+        _, _, r = run(ppm, jit, frames)
+        ok = r["frames_rx"] == 2 and all(r["bit_exact"]) and all(r["fcs_ok"])
+        print(f"RX ppm {ppm:+5d} jitter +-{jit:2d} ns:", "PASS" if ok else "FAIL", r)

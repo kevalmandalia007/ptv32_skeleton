@@ -1,0 +1,1 @@
+foreach {n x y o} {sram_e0_lo 273.12 68.14 MX sram_e0_hi 273.12 638.82 R0 sram_e1_lo 677.76 68.14 MX sram_e1_hi 677.76 638.82 R0 sram_e2_lo 1082.40 68.14 MX sram_e2_hi 1082.40 638.82 R0 sram_e3_lo 1352.16 68.14 MX sram_e3_hi 1352.16 638.82 R0} { place_cell -inst_name $n -cell RM_IHPSG13_1P_64x16_c2 -origin [list $x $y] -orient $o -status FIRM }
